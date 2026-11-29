@@ -5058,8 +5058,10 @@ body.locked .header-actions button {
         <button class="icon-btn share-btn" id="calBtn" onclick="openCalendar()" title="تقویم شمسی">📅</button>
         <button class="icon-btn share-btn" id="contactsBtn" onclick="openContacts()" title="بانک اطلاعاتی اشخاص"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg></button>
         <button class="icon-btn share-btn" id="notesBtn" onclick="openNotes()" title="یادداشت">📝</button>
-        <!-- 🔧 v209: کلید حسابداری — بخش تمام‌صفحهٔ دارایی = بدهی + سرمایه -->
-        <button class="icon-btn share-btn" id="accBtn" onclick="accIconTap()" title="حسابداری">💼</button>
+        <!-- 🔧 v209: کلید حسابداری — بخش تمام‌صفحهٔ دارایی = بدهی + سرمایه
+             🔧 v285.0 (الزام کاربر): آیکن حسابداری پیش‌فرض مخفی است؛ با ۶۰ لمس
+             متوالی در هر جای برنامه ظاهر می‌شود و همیشه ظاهر می‌ماند -->
+        <button class="icon-btn share-btn" id="accBtn" onclick="accIconTap()" title="حسابداری" style="display:none;">💼</button>
         <!-- دکمه بازگردانی به هدر گروه‌ها منتقل شد (در منوی همبرگری هر گروه) -->
 <button class="icon-btn share-btn" id="resetOrderBtn" onclick="resetAllTaskPositions()" title="برگرداندن همه تسک‌ها به ترتیب اصلی" style="display:none;">↩</button>
         <!-- 🔧 v209: این سه دکمه به منوی همبرگری منتقل شدند؛ در DOM می‌مانند
@@ -8884,7 +8886,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v284.0-2026-11-28-fast-boot';
+const APP_VERSION = 'v285.0-2026-11-29-acc-reveal';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -20066,31 +20068,60 @@ function accNodeDocTotal(node, docId, section, records) {
 
 // ─── باز و بستن بخش حسابداری ───
 
-// 🔧 BA-214 (v241 — الزام کاربر): قفل حسابداری کاملاً نامرئی است — «رمز
-// است که کسی نباید ببیند و بفهمد؛ هیچ صفحه‌ای نباید نشان داده شود؛
-// برنامه خودش در پس‌زمینه چک کند». شمارش فقط روی خودِ آیکن حسابداری
-// انجام می‌شود و در هیچ حالتی هیچ بازخورد دیداری یا صوتی‌ای وجود ندارد؛
-// به دیگران آیکن «بدون پاسخ» به نظر می‌رسد و از وجود قفل چیزی فهمیده
-// نمی‌شود. هیچ unlock ذخیره نمی‌شود: هر بار ورود، قفل از نو فعال است.
-//
-// 🔧 BA-217 (v243 — الزام کاربر): «قفل لمسی رمزی حسابداری به ۳۰ لمس
-// متوالی تغییر کند» — ریتم نسبی ۱-۲-۱-۲ (v239/v241) حذف شد؛ رمز اکنون
-// شمارش سادهٔ بی‌صدا است: ۳۰ لمس متوالی روی خودِ آیکن حسابداری،
-// حسابداری را بی‌صدا باز می‌کند. «متوالی» یعنی مکث بین لمس‌ها نباید بیش
-// از ۲ ثانیه شود؛ مکث طولانی‌تر = شروع دوبارهٔ بی‌صدای شمارنده (کسی که
-// وسط رمز مکث کند، از صفر شمرده می‌شود). پیشرفت شمارش، ریست و ورود
-// نادرست — همه کاملاً بی‌صدا هستند.
-var _accLockTaps = 0;
-var _accLockLastTap = 0;
+// 🔧 v285.0 (الزام کاربر): «قفل ۳۰ بار کلیک حسابداری حذف شود و بجای آن
+// مخفی شود و در صورت ۶۰ بار لمس متوالی در هدر ظاهر شود و همیشه ظاهر بماند».
+//  • آیکن 💼 در هدر پیش‌فرض مخفی است (display:none در HTML).
+//  • قفل ۳۰ لمسی BA-217 کامل حذف شد — accIconTap حالا فقط باز می‌کند
+//    (آیکن فقط وقتی کلیک‌پذیر دیده می‌شود که آشکار شده باشد).
+//  • ۶۰ لمس متوالی در «هر جای برنامه» آیکن را در هدر ظاهر می‌کند؛
+//    «متوالی» یعنی مکث بین لمس‌ها نباید بیش از ۲ ثانیه شود (همان قاعدهٔ
+//    قدیمی) — تایپ معمولی هرگز تصادفی فعال نمی‌کند.
+//  • لمس روی فیلدهای تایپ (input/textarea/select/contenteditable) شمرده
+//    نمی‌شود تا نوشتن یادداشت اشتباهی شمارنده را بالا نبرد.
+//  • یک‌بار ظاهرشده برای همیشه می‌ماند — فلگ acc_revealed_v1 در
+//    localStorage ذخیره می‌شود و در هر بوت دوباره اعمال می‌گردد.
+var ACC_REVEAL_KEY = 'acc_revealed_v1';
+var ACC_REVEAL_NEED = 60;
+var _accRevealTaps = 0;
+var _accRevealLast = 0;
+
+function accRevealShow() {
+    try { localStorage.setItem(ACC_REVEAL_KEY, '1'); } catch(e) {}
+    var b = document.getElementById('accBtn');
+    if (b) { b.style.display = ''; }
+    try { showToast('💼 حسابداری فعال شد — آیکن در هدر ظاهر شد'); } catch(e) {}
+}
+
+(function accRevealBoot() {
+    try {
+        // «همیشه ظاهر بماند»: اگر قبلاً آشکار شده، در هر بوت دوباره نمایش داده می‌شود
+        if (localStorage.getItem(ACC_REVEAL_KEY) === '1') {
+            var b0 = document.getElementById('accBtn');
+            if (b0) { b0.style.display = ''; }
+        }
+        document.addEventListener('pointerdown', function(e) {
+            try {
+                if (e.target && e.target.closest && e.target.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) {
+                    _accRevealTaps = 0;
+                    return;
+                }
+            } catch(e2) {}
+            var now = Date.now();
+            if (_accRevealTaps > 0 && now - _accRevealLast > 2000) _accRevealTaps = 0;
+            _accRevealTaps++;
+            _accRevealLast = now;
+            if (_accRevealTaps >= ACC_REVEAL_NEED) {
+                _accRevealTaps = 0;
+                var b = document.getElementById('accBtn');
+                if (b && b.style.display !== '') accRevealShow();
+            }
+        }, { passive: true });
+    } catch(e) {}
+})();
 
 function accIconTap() {
-    const now = Date.now();
-    // مکث بیش از ۲ ثانیه بین لمس‌ها = رها کردن رمز — شروع دوبارهٔ بی‌صدا
-    if (_accLockTaps > 0 && now - _accLockLastTap > 2000) _accLockTaps = 0;
-    _accLockTaps++;
-    _accLockLastTap = now;
-    if (_accLockTaps >= 30) { _accLockTaps = 0; openAccounting(); }
-    // کمتر از ۳۰ لمس: هیچ اتفاقی نمی‌افتد — کاملاً بی‌صدا
+    // 🔧 v285.0: قلمرو قفل حذف شد — آیکن آشکارشده، با هر کلیک مستقیم باز می‌شود
+    openAccounting();
 }
 
 // 🔧 BA-212 (v240 — الزام کاربر): کلید تعطیلات = «اجرای جستجو برای سال
