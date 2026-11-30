@@ -8886,7 +8886,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v286.0-2026-11-29-secure-net';
+const APP_VERSION = 'v286.2-2026-11-30-net-recover';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -20820,6 +20820,45 @@ function netBackendToggle() {
 // ایمیل/رمز، بی‌صدا) و عضویت‌های قدیمی‌اش با RPC net_bind به همان هویت
 // گره می‌خورد. از این پس RLS سخت‌گیر است: بدون هویت، هیچ ردیفی از سرور
 // به دست نمی‌آید — کلید عمومی برنامه به‌تنهایی هیچ داده‌ای نمی‌دهد.
+// ═══ 🔧 v286.2: بازیابی خودکار گروه‌ها (سه لایه) ═══
+// ۱) net_reclaim: عضویت‌های گره‌نخوردهٔ «هم‌نامِ من» به هویت فعلی برمی‌گردند
+//    (درمانِ عوض‌شدن شناسهٔ محلی دستگاه — «گروه رویدادها برگشت ولی گروهِ خودم نه»)
+// ۲) جوین مجدد بی‌صدای گروه‌های شناخته‌شدهٔ همین دستگاه (idempotent)
+// ۳) بازخوانی فهرست گروه‌ها از سرور — اگر رکورد محلی پاک شده باشد بازمی‌گردد
+async function netReclaimMine() {
+    const sb = NET_STATE.sb;
+    if (!sb) return;
+    const nm = (NET_STATE.myName || '').trim();
+    if (!nm) return;
+    try {
+        const rc = await sb.rpc('net_reclaim', { p_name: nm, p_local_uid: netMyUid() });
+        if (rc && !rc.error && (rc.data || {}).count) {
+            console.log('[Net v286.2] reclaim →', (rc.data || {}).count, 'عضویت برگشت:', ((rc.data || {}).groups || []).join(', '));
+        }
+    } catch (e) {}
+}
+async function netRejoinLocalGroups() {
+    const sb = NET_STATE.sb;
+    if (!sb) return;
+    const codes = netMyGroups().map(function(g) { return g && g.code; }).filter(Boolean);
+    for (let i = 0; i < codes.length; i++) {
+        try { await sb.rpc('net_join', { p_code: codes[i], p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' }); } catch (e) {}
+    }
+}
+async function netBootstrapGroups() {
+    const sb = NET_STATE.sb;
+    if (!sb) return;
+    try {
+        const gr = await sb.from('net_groups').select('id,code,name,created_by');
+        if (gr && gr.error) return;
+        const rows = gr.data || [];
+        for (let i = 0; i < rows.length; i++) {
+            const g = rows[i];
+            if (!g || !g.code) continue;
+            netEnsureGroupInMain({ id: g.id, code: g.code, name: g.name }, g.created_by === netMyUid());
+        }
+    } catch (e) {}
+}
 async function netSecureAuth() {
     if (!NET_STATE.sb || NET_STATE.secureAuthDone) return true;
     try {
@@ -20834,6 +20873,10 @@ async function netSecureAuth() {
             if (em.indexOf('AUTH_REQUIRED') >= 0) throw new Error('ورود بی‌صدا روی سرور فعال نیست');
             throw new Error(em);
         }
+        // 🔧 v286.2: بازیابی سه‌لایهٔ گروه‌های قدیمی بعد از گره‌زدن هویت
+        try { await netReclaimMine(); } catch (e0) {}
+        try { await netRejoinLocalGroups(); } catch (e0) {}
+        try { await netBootstrapGroups(); } catch (e0) {}
         NET_STATE.secureAuthDone = true;
         return true;
     } catch (e) {
@@ -24275,7 +24318,13 @@ async function netLoadTasksAll() {
         const gm = list[i];
         try {
             const gr0 = await NET_STATE.sb.from('net_groups').select('*').eq('code', gm.code).limit(1);
-            const g = (gr0.data || [])[0];
+            if (gr0.error) continue;   // 🔧 v286.2: خطای خواندن موقتی است — هرگز گروه را حذف نکن
+            let g = (gr0.data || [])[0];
+            if (!g) {   // 🔧 v286.2: اول جوین امنِ بی‌صدا (عضویتِ گره‌نخورده)، بعد تصمیم به حذف
+                try { await NET_STATE.sb.rpc('net_join', { p_code: gm.code, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' }); } catch (e2) {}
+                const gr1 = await NET_STATE.sb.from('net_groups').select('*').eq('code', gm.code).limit(1);
+                g = (gr1.data || [])[0];
+            }
             if (!g) { netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد'); continue; }
             const fresh = netMyGroups().find(function(x) { return x.code === gm.code; });
             if (fresh) { fresh.name = g.name || gm.name; fresh.isOwner = g.created_by === netMyUid(); netGroupsSave(netMyGroups()); }
