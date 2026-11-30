@@ -8886,7 +8886,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v286.3-2026-11-30-stale-reclaim';
+const APP_VERSION = 'v286.4-2026-11-30-recover-by-code';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -16072,6 +16072,22 @@ function importDatabase() {
                         // بدون لاشهٔ اکانت قبلی). قبل از هر کاری نوشته شود.
                         try { if (typeof netMyUid === 'function' && netMyUid() !== importNet.uid) localStorage.setItem('net_uid', importNet.uid); } catch(e) {}
                     }
+                    // 🔧 v286.4: کدهای گروه‌های بکاپ واقعاً در لیست محلی نوشته
+                    // شوند — تا حالا فقط در پیام تأیید «شمرده» می‌شدند و بعد از
+                    // بازیابی هیچ‌وقت عضو نمی‌شدند (همان «بکاپ گروه‌ها را قطع می‌کند»).
+                    try {
+                        if (importNet && Array.isArray(importNet.joined) && importNet.joined.length) {
+                            const cur = JSON.parse(localStorage.getItem('net_groups_v1') || '[]');
+                            importNet.joined.forEach(function(jg) {
+                                const code = String((jg && jg.code) || jg || '').trim().toUpperCase();
+                                if (!code) return;
+                                const ex = cur.find(function(x) { return x && x.code === code; });
+                                if (ex) { if (jg && jg.name) ex.name = jg.name; if (jg && jg.isOwner !== undefined) ex.isOwner = !!jg.isOwner; }
+                                else cur.push({ code: code, id: code, name: (jg && jg.name) || ('گروه ' + code), isOwner: !!(jg && jg.isOwner) });
+                            });
+                            localStorage.setItem('net_groups_v1', JSON.stringify(cur));
+                        }
+                    } catch (eJ) {}
                 } else {
                     throw new Error('ساختار فایل نامعتبر است');
                 }
@@ -23582,7 +23598,11 @@ function netGroupsHtml() {
     h += '<div class="net-card"><h4>پیوستن با کد دعوت</h4>'
         + '<div class="net-field"><label>کد دعوت</label><input id="netJoinCode" style="direction:ltr;text-align:center;letter-spacing:2px;" placeholder="مثلاً K7M2PQ"></div>'
         + '<button class="net-btn" onclick="netJoinGroup()">🔑 پیوستن به گروه</button>'
-        + '<div class="net-empty" style="margin-top:6px;">سازندهٔ گروه کد ۶ حرفی را برایتان می‌فرستد؛ آن را این‌جا وارد و «🔑 پیوستن» را بزنید — گروه بلافاصله در صفحهٔ اصلی برنامه هم ساخته می‌شود.</div></div>';
+        + '<div class="net-empty" style="margin-top:6px;">سازندهٔ گروه کد ۶ حرفی را برایتان می‌فرستد؛ آن را این‌جا وارد و «🔑 پیوستن» را بزنید — گروه بلافاصله در صفحهٔ اصلی برنامه هم ساخته می‌شود.</div></div>'
+        + '<div class="net-card"><h4>🛟 بازیابی گروه‌ها با کد (چندتایی)</h4>'
+        + '<div class="net-field"><label>کد دعوت‌ها — هر خط یکی، یا با ویرگول جدا کنید</label><textarea id="netRecoverCodes" rows="3" style="direction:ltr;text-align:center;letter-spacing:1px;" placeholder="AWGXNF, MQZBFD, ..."></textarea></div>'
+        + '<button class="net-btn" onclick="netRecoverByCodes()">🛟 بازیابی همهٔ کدها</button>'
+        + '<div class="net-empty" style="margin-top:6px;">اگر عضویت گروهی روی سرور از دست رفته، با کد دعوتش دوباره عضو می‌شوید — عضویت تازه با هویت همین دستگاه گره می‌خورد و گروه برمی‌گردد. کدها در داشبورد: Table Editor ← net_groups.</div></div>';
     return h;
 }
 async function netLoadMembers() {
@@ -23660,6 +23680,29 @@ async function netCreateGroup() {
         netRenderTab();
         showToast('✅ گروه ساخته شد — کد دعوت: ' + code);
     } catch(e) { showToast('⚠️ ' + (e.message || e)); }
+}
+// 🔧 v286.4: بازیابی چندگروهی با کد دعوت — برای عضویت‌هایی که ردیفشان
+// روی سرور از بین رفته است؛ net_join دوباره می‌سازد و به هویت فعلی گره می‌زند.
+async function netRecoverByCodes() {
+    if (!NET_STATE.sb) { showToast('⚠️ ابتدا «تست و اتصال» را بزنید'); return; }
+    const ta = document.getElementById('netRecoverCodes');
+    const raw = ((ta && ta.value) || '').trim();
+    if (!raw) { showToast('⚠️ کد یا کدها را بچسبانید'); return; }
+    const codes = raw.split(/[\s,;،]+/).map(function(x) { return x.trim().toUpperCase(); }).filter(Boolean);
+    if (!codes.length) { showToast('⚠️ کد معتبری پیدا نشد'); return; }
+    let okN = 0; const fails = [];
+    for (let i = 0; i < codes.length; i++) {
+        const c = codes[i];
+        try {
+            const jr = await NET_STATE.sb.rpc('net_join', { p_code: c, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+            const d = (jr && jr.data) || {};
+            if (jr.error || !d.ok) { fails.push(c); continue; }
+            netEnsureGroupInMain({ id: d.id || c, code: c, name: d.name || ('گروه ' + c) }, !!d.creator);
+            okN++;
+        } catch (e) { fails.push(c); }
+    }
+    showToast('✅ بازیابی: ' + okN + ' گروه' + (fails.length ? (' — ناموفق: ' + fails.join('، ')) : ''));
+    if (okN) { try { await NET_subscribe(); } catch (e1) {} netLoadTasksAll(); netRenderTab(); }
 }
 async function netJoinGroup() {
     const inp = document.getElementById('netJoinCode');
@@ -24340,7 +24383,7 @@ async function netLoadTasksAll() {
                 const gr1 = await NET_STATE.sb.from('net_groups').select('*').eq('code', gm.code).limit(1);
                 g = (gr1.data || [])[0];
             }
-            if (!g) { netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد'); continue; }
+            if (!g) { continue; }   // 🔧 v286.4: هرگز خودکار حذف نشود — فقط بی‌صدا رد شو؛ بازیابی با کد یا از بکاپ
             const fresh = netMyGroups().find(function(x) { return x.code === gm.code; });
             if (fresh) { fresh.name = g.name || gm.name; fresh.isOwner = g.created_by === netMyUid(); netGroupsSave(netMyGroups()); }
             const r = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', g.id).order('created_at', { ascending: true });
