@@ -1,134 +1,292 @@
 // ════════════════════════════════════════════════════════════════════
-// 🛡️ سرویس ورکر (Service Worker) برنامهٔ «کاوشگر قیمت»
+// 🛡️  سرویس ورکر (Service Worker) برنامهٔ «یادآور صوتی»
 // ════════════════════════════════════════════════════════════════════
 //
 // 📌 سرویس ورکر چیست؟
-//    یک «مغز پنهان» در پس‌زمینهٔ مرورگر که حتی وقتی صفحه بسته است
-//    هم کار می‌کند. کارهای مهم این فایل:
+//    سرویس ورکر یک «مغز پنهان» در پس‌زمینهٔ مرورگر است که حتی وقتی
+//    صفحه بسته باشد هم کار می‌کند. کارهای مهم این فایل:
 //
 //    1) ذخیرهٔ آفلاین: وقتی اینترنت قطع است، برنامه از حافظهٔ پنهان
-//       (cache) بارگذاری می‌شود و آخرین نتایجِ ذخیره‌شده قابل دیدن است.
+//       (cache) بارگذاری می‌شود و کاربر می‌تواند یادآورهای قبلی را ببیند.
 //
-//    2) آپدیت خودکار: هر بار صفحه باز می‌شود، نسخهٔ تازه از گیت‌هاب
-//       چک می‌شود (فایل سبک version.txt ~۵۰ بایت) و اگر نسخه عوض
-//       شده باشد، کش به‌روز و صفحه رفرش می‌شود.
+//    2) اعلان‌های پس‌زمینه: وقتی سررسید یک یادآور نزدیک می‌شود، حتی اگر
+//       مرورگر بسته باشد، یک اعلان به کاربر نشان داده می‌شود.
 //
-// 🚨 مهم‌ترین قانون این سرویس‌ورکر (BA-019):
-//    در «هیچ» درخواستی که به دامنهٔ دیگری می‌رود (API سایت‌ها و
-//    واسطه‌های CORS) مداخله نمی‌کنیم — نه کش می‌کنیم، نه پاسخ دستکاری
-//    می‌کنیم. return بدون respondWith = رفتار پیش‌فرض مرورگر (شبکهٔ
-//    خالص). این کار جواب‌های جستجو را هرگز «کهنه» نمی‌کند.
+//    3) همگام‌سازی دوره‌ای: هر چند ساعت یک‌بار مرورگر این فایل را بیدار
+//       می‌کند تا یادآورها را بررسی کند و اعلان‌های لازم را بفرستد.
+//
+// ⚠️  نکتهٔ مهم: این فایل کاملاً جدا از صفحهٔ اصلی (HTML) اجرا می‌شود
+//    و از طریق «پیام» (postMessage) با صفحه ارتباط برقرار می‌کند.
 // ════════════════════════════════════════════════════════════════════
 
 
 // ────────────────────────────────────────────────────────────────────
-// 📦 بخش ۱: تنظیمات پایه
+// 📦 بخش ۱: تنظیمات پایه و نام‌گذاری
 // ────────────────────────────────────────────────────────────────────
-// نام «نسخهٔ حافظهٔ پنهان». هر بار که کد تغییر کرد و در گیت‌هاب گذاشتید،
-// این را بالا ببرید تا مرورگر فایل‌های جدید را دوباره دانلود کند.
-// 🔧 باید با APP_VERSION در index.html و version.txt هماهنگ بماند (BA-023).
-const CACHE_NAME = 'pricescout-cache-v100';
+// این متغیرها در سراسر فایل استفاده می‌شوند. اگر مقدار یکی را تغییر
+// دادید، حتماً همان تغییر را در فایل HTML هم انجام دهید تا صفحه و
+// سرویس ورکر با هم هماهنگ بمانند.
 
-// فهرست «پوستهٔ برنامه» (App Shell) — فقط همین‌ها در کش نصب اولیه می‌آیند.
-// ⚠️ عمداً هیچ فایل بیرونی (CDN/فونت) در لیست نیست — برنامه ۱۰۰٪ از
-//    حافظهٔ دستگاه بالا می‌آید.
+// نام «نسخهٔ حافظهٔ پنهان». هر بار که کد را تغییر دادید و در گیت‌هاب
+// گذاشتید، این عدد را یکی بالا ببرید (مثلاً v17 → v18) تا مرورگر
+// بداند باید فایل‌های جدید را دوباره دانلود کند.
+// 🔧 v203: هماهنگ با APP_VERSION — Worker restart loop + MediaRecorder bg capture
+// + pagehide wake-up full set (KEEPALIVE/CHECK_DEADLINES/SCHEDULE_TRIGGERS/sync).
+// 🔧 v205: fresh audit — ممیزی کامل دوباره؛ تنها تغییر: اصلاح نویسهٔ چینی در کامنت بخش ۳.
+// 🔧 v208: گارد حذف شخصِ دارای ارجاع در تسک‌ها (یکپارچگی داده) — تغییر فقط در HTML.
+const CACHE_NAME = 'yadavar-cache-v2860';
+
+// نام پایگاه دادهٔ IndexedDB. این پایگاه داده بین سرویس ورکر و صفحهٔ
+// HTML مشترک است و یادآورها + تاریخچهٔ اعلان‌ها را در خود نگه می‌دارد.
+const IDB_NAME = 'yadavar_db';
+
+// شمارهٔ نسخهٔ ساختار پایگاه داده. اگر ساختار جدول‌ها را تغییر دادید،
+// این عدد را بالا ببرید. ⚠️  حتماً باید با مقدار داخل فایل HTML یکی باشد.
+const IDB_VERSION = 2;
+
+// نام سه «جدول» (object store) داخل پایگاه داده:
+//   - reminders : یادآورها (یک ردیف برای هر یادآور)
+//   - notif_log : تاریخچهٔ اعلان‌های ارسال‌شده (تا دوبار نفرستیم)
+//   - backup    : نسخهٔ پشتیبان کامل دیتابیس (برای بازگردانی)
+const STORE_REMINDERS = 'reminders';
+const STORE_NOTIF_LOG = 'notif_log';
+const STORE_BACKUP = 'backup';
+
+
+// ────────────────────────────────────────────────────────────────────
+// 📚 بخش ۲: فهرست منابعی که هنگام نصب، در حافظهٔ پنهان ذخیره می‌شوند
+// ────────────────────────────────────────────────────────────────────
+// این فهرست «پوستهٔ برنامه» (App Shell) نام دارد. وقتی سرویس ورکر
+// برای اولین بار نصب می‌شود، تمام این فایل‌ها را دانلود و ذخیره
+// می‌کند تا برنامه حتی بدون اینترنت هم باز شود.
 const APP_SHELL = [
-  './',                       // صفحهٔ ریشه
-  './index.html',             // صفحهٔ اصلی برنامه
-  './manifest.json',          // معرفی PWA
-  './version.txt'             // رشتهٔ نسخه (~۵۰ بایت — مبنای چک آپدیت)
+  './',                                  // صفحهٔ ریشه
+  './speech-to-text-reminder.html',      // صفحهٔ اصلی برنامه
+  './version.txt',                       // 🔧 v189: فایل کوچک نسخه (~50 bytes) — برای چک سبک
+  './manifest.json',                     // فایل معرفی PWA
+  './icon-192.png',                      // آیکون‌های مختلف
+  './icon-512.png',
+  './icon-maskable-192.png',
+  './icon-maskable-512.png',
+  './apple-touch-icon.png',
+  './favicon-32.png',
+  './favicon-16.png',
+  // 🔧 v284.0: فونت وزیرمتن محلی شد (fonts/ کنار برنامه) — precache از
+  // حافظهٔ دستگاه؛ Sortable و Supabase هم درون‌خطی در HTML هستند و
+  // هیچ URL بیرونی در APP_SHELL باقی نمی‌ماند
+  './fonts/Vazirmatn-Light.woff2',
+  './fonts/Vazirmatn-Regular.woff2',
+  './fonts/Vazirmatn-Medium.woff2',
+  './fonts/Vazirmatn-SemiBold.woff2',
+  './fonts/Vazirmatn-Bold.woff2',
+  './fonts/Vazirmatn-ExtraBold.woff2',
+  './fonts/Vazirmatn-Black.woff2'
 ];
 
 
-// ────────────────────────────────────────────────────────────────────
-// ♻️ بخش ۲: رویداد «نصب» (Install)
-// ────────────────────────────────────────────────────────────────────
-// فقط یک‌بار اجرا می‌شود: دانلود پوستهٔ برنامه و ذخیره در کش.
-// شکست دانلود یک فایل، کل نصب را نمی‌شکند (Promise.allSettled).
+// ════════════════════════════════════════════════════════════════════
+// 🗄️  بخش ۳: کمک‌توابع کار با IndexedDB
+// ════════════════════════════════════════════════════════════════════
+// IndexedDB یک پایگاه دادهٔ داخلی مرورگر است که می‌تواند حجم زیادی
+// داده را به‌صورت کلید-مقدار ذخیره کند. این توابع، کارهای رایج را
+// ساده می‌کنند: باز کردن پایگاه داده، خواندن همه، افزودن/به‌روزرسانی،
+// حذف و پاک‌سازی.
+//
+// ⚠️  همهٔ این توابع «async» هستند چون کار با دیسک زمان‌بر است و
+//    نباید صفحه را متوقف کنند.
+
+// باز کردن (یا ساختن) پایگاه داده. اگر نسخهٔ جدید است، onupgradeneeded
+// اجرا می‌شود و جدول‌ها ساخته می‌شوند.
+function openDB() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+    req.onupgradeneeded = (e) => {
+      const db = e.target.result;
+      // جدول یادآورها — با کلید اصلی 'id' و دو ایندکس برای جستجوی سریع
+      if (!db.objectStoreNames.contains(STORE_REMINDERS)) {
+        const store = db.createObjectStore(STORE_REMINDERS, { keyPath: 'id' });
+        store.createIndex('deadline', 'deadline', { unique: false });
+        store.createIndex('done', 'done', { unique: false });
+      }
+      // جدول تاریخچهٔ اعلان‌ها — کلید اصلی 'key' است
+      if (!db.objectStoreNames.contains(STORE_NOTIF_LOG)) {
+        db.createObjectStore(STORE_NOTIF_LOG, { keyPath: 'key' });
+      }
+      // جدول پشتیبان — بدون کلید مشخص (کلید به‌صورت دستی داده می‌شود)
+      if (!db.objectStoreNames.contains(STORE_BACKUP)) {
+        db.createObjectStore(STORE_BACKUP);
+      }
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+// خواندن تمام ردیف‌های یک جدول (به‌صورت آرایه)
+async function idbGetAll(storeName) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([storeName], 'readonly');
+    const req = tx.objectStore(storeName).getAll();
+    req.onsuccess = () => resolve(req.result || []);
+    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => db.close();
+  });
+}
+
+// افزودن یا به‌روزرسانی یک ردیف در جدول (اگر کلید تکراری باشد، جایگزین می‌شود)
+async function idbPut(storeName, value) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([storeName], 'readwrite');
+    const req = tx.objectStore(storeName).put(value);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => db.close();
+  });
+}
+
+// حذف یک ردیف با کلید مشخص
+async function idbDelete(storeName, key) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([storeName], 'readwrite');
+    const req = tx.objectStore(storeName).delete(key);
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => db.close();
+  });
+}
+
+// پاک کردن کامل یک جدول (تمام ردیف‌ها حذف می‌شوند)
+async function idbClear(storeName) {
+  const db = await openDB();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([storeName], 'readwrite');
+    const req = tx.objectStore(storeName).clear();
+    req.onsuccess = () => resolve();
+    req.onerror = () => reject(req.error);
+    tx.oncomplete = () => db.close();
+  });
+}
+
+
+// ════════════════════════════════════════════════════════════════════
+// 🚀 بخش ۴: رویداد «نصب» (Install)
+// ════════════════════════════════════════════════════════════════════
+// این رویداد فقط یک‌بار و هنگام نصب اولیهٔ سرویس ورکر اجرا می‌شود.
+// کار اصلی: دانلود تمام فایل‌های «پوستهٔ برنامه» و ذخیره در حافظهٔ پنهان.
+// اگر دانلود یکی از فایل‌ها شکست خورد، نصب کل سرویس ورکر شکست نمی‌خورد
+// (به‌خاطر Promise.allSettled) — فقط آن فایل ذخیره نمی‌شود.
 self.addEventListener('install', (event) => {
-  console.log('[PSW] Installing...');
+  console.log('[SW] Installing...');
   event.waitUntil(
     (async () => {
       const cache = await caches.open(CACHE_NAME);
+      // هر فایل را جدا دانلود کن تا شکست یکی، بقیه را خراب نکند
       await Promise.allSettled(
         APP_SHELL.map(async (url) => {
           try {
-            const res = await fetch(url, { cache: 'no-store' });
+            const res = await fetch(url, { mode: url.startsWith('http') ? 'cors' : 'same-origin' });
             if (res.ok || res.type === 'opaque') {
               await cache.put(url.startsWith('./') ? new Request(url) : url, res.clone());
             }
           } catch(e) {
-            console.warn('[PSW] Cache failed for', url, e);
+            console.warn('[SW] Cache failed for', url, e);
           }
         })
       );
-      // بلافاصله فعال شو — بدون انتظار برای بسته شدن تب‌های دیگر
+      // بلافاصله سرویس ورکر را فعال کن (بدون انتظار برای بسته شدن همهٔ تب‌ها)
       await self.skipWaiting();
     })()
   );
 });
 
 
-// ────────────────────────────────────────────────────────────────────
-// ♻️ بخش ۳: رویداد «فعال‌سازی» (Activate)
-// ────────────────────────────────────────────────────────────────────
-// پاک‌سازی کش‌های نسخهٔ قدیمی + به‌دست گرفتن کنترل صفحات باز +
-// آپدیت proactive پوسته در پس‌زمینه.
+// ════════════════════════════════════════════════════════════════════
+// ♻️ بخش ۵: رویداد «فعال‌سازی» (Activate)
+// ════════════════════════════════════════════════════════════════════
+// این رویداد بعد از نصب (و وقتی سرویس ورکر قدیمی از کار افتاد) اجرا
+// می‌شود. کار اصلی:
+//   1) پاک کردن حافظه‌های پنهان قدیمی (که نامشان با CACHE_NAME فعلی
+//      یکی نیست) تا فضای دیسک اشغال نشود.
+//   2) به‌دست گرفتن کنترل تمام صفحات باز (clients.claim).
+//   3) پیام «بارگذاری دوباره» به تمام صفحات — تا کد جدید را بگیرند.
 self.addEventListener('activate', (event) => {
-  console.log('[PSW] Activating...', CACHE_NAME);
+  console.log('[SW] Activating...', CACHE_NAME);
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
+      console.log('[SW] Existing caches:', keys);
+      // هر کش که نامش با نسخهٔ فعلی یکی نیست را پاک کن
       await Promise.all(
         keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
       );
+      // کنترل تمام صفحات باز را به‌دست بگیر
       await self.clients.claim();
+      console.log('[SW] Activated & claimed clients');
+      // ⚠️  مهم: به تمام صفحات باز پیام بده که خودشان را بارگذاری دوباره
+      // کنند تا از استراتژی جدید fetch استفاده کنند. بدون این کار، صفحه
+      // ممکن است تا بارگذاری بعدی روی رفتار قدیمی سرویس ورکر بماند.
       try {
         const clientList = await clients.matchAll({ includeUncontrolled: true });
+        console.log('[SW] Notifying ' + clientList.length + ' clients to reload');
         clientList.forEach(c => c.postMessage({ type: 'RELOAD_PLEASE', version: CACHE_NAME }));
-      } catch(e) { /* نادیده بگیر */ }
+      } catch(e) {
+        console.warn('[SW] Failed to notify clients:', e);
+      }
+      // 🔧 v184: به‌روزرسانی proactive کش — آخرین نسخهٔ HTML را در پس‌زمینه
+      // دانلود و در کش ذخیره کن تا دفعهٔ بعد (حتی اگر کاربر آفلاین شود)
+      // نسخهٔ تازه در دسترس باشد. این کار best-effort است — اگر شبکه شکست
+      // بخورد، نادیده گرفته می‌شود.
       updateAppShellInBackground();
     })()
   );
 });
 
-// به‌روزرسانی سبک پوسته — اول فقط version.txt (~۵۰ بایت) چک می‌شود؛
-// اگر نسخه فرق داشت، HTML کامل دانلود و کش می‌شود (صرفه‌جویی اینترنت).
+// 🔧 v189: به‌روزرسانی سبک کش — اول فقط version.txt (~50 bytes) را چک کن.
+// اگر نسخهٔ یکسان بود → دانلود کامل HTML (700KB+) را صرف‌نظر کن.
+// فقط اگر نسخه فرق داشت → HTML کامل را دانلود و کش را به‌روزرسانی کن.
+// این کار مصرف اینترنت را به شدت کاهش می‌دهد (50 bytes به‌جای 700KB هر ۲ دقیقه).
 async function updateAppShellInBackground() {
   try {
     const cache = await caches.open(CACHE_NAME);
 
-    // گام ۱: نسخهٔ تازه از شبکه
+    // 🔧 v189: Step 1 — فایل کوچک version.txt را از گیت‌هاب بگیر (~50 bytes)
     const versionRes = await fetch('./version.txt?_rc=1', { cache: 'no-store' });
     if (!versionRes || !versionRes.ok) {
-      console.log('[PSW] version.txt fetch failed — skipping update');
+      console.log('[SW] version.txt fetch failed — skipping update');
       return;
     }
     const freshVersion = (await versionRes.text()).trim();
 
-    // گام ۲: نسخهٔ کش‌شده
-    const versionReq = new Request('./version.txt');
-    const cachedRes = await cache.match(versionReq);
+    // 🔧 v189: Step 2 — نسخهٔ کش‌شده را از cache بخوان
+    const cachedVersionReq = new Request('./version.txt');
+    const cachedVersionRes = await cache.match(cachedVersionReq);
     let cachedVersion = '';
-    if (cachedRes) cachedVersion = (await cachedRes.text()).trim();
+    if (cachedVersionRes) {
+      cachedVersion = (await cachedVersionRes.text()).trim();
+    }
 
-    // گام ۳: اگر یکسان بود — صرف‌نظر
+    // 🔧 v189: Step 3 — مقایسه — اگر یکسان بود، صرف‌نظر کن
     if (freshVersion === cachedVersion && cachedVersion !== '') {
-      console.log('[PSW] Same version (' + freshVersion + ') — skip');
+      console.log('[SW] Same version (' + freshVersion + ') — skip full HTML download (saved ~700KB)');
       return;
     }
 
-    // گام ۴: نسخه فرق داشت — HTML کامل + manifest به‌روزرسانی شود
-    console.log('[PSW] New version: ' + freshVersion + ' — updating shell');
-    const htmlRes = await fetch('./index.html', { cache: 'no-store' });
+    // 🔧 v189: Step 4 — نسخه فرق داشت — HTML کامل را دانلود کن
+    console.log('[SW] New version detected: ' + freshVersion + ' (was: ' + (cachedVersion || 'none') + ') — downloading full HTML');
+    const htmlRes = await fetch('./speech-to-text-reminder.html', { cache: 'no-store' });
     if (htmlRes && htmlRes.ok) {
-      await cache.put(new Request('./index.html'), htmlRes);
-      const vr2 = await fetch('./version.txt?_rc=1', { cache: 'no-store' });
-      if (vr2 && vr2.ok) await cache.put(versionReq, vr2);
-      const manRes = await fetch('./manifest.json', { cache: 'no-store' });
-      if (manRes && manRes.ok) await cache.put(new Request('./manifest.json'), manRes);
+      await cache.put(new Request('./speech-to-text-reminder.html'), htmlRes);
+      // version.txt را هم در کش ذخیره کن
+      const versionRes2 = await fetch('./version.txt?_rc=1', { cache: 'no-store' });
+      if (versionRes2 && versionRes2.ok) {
+        await cache.put(cachedVersionReq, versionRes2);
+      }
+      console.log('[SW] Full HTML cached + version.txt updated to ' + freshVersion);
 
-      // به صفحات باز بگو خودشان را رفرش کنند
+      // به تمام صفحات باز پیام بفرست تا خودکار رفرش شوند
       const clientList = await clients.matchAll({ includeUncontrolled: true, type: 'window' });
       clientList.forEach(c => c.postMessage({
         type: 'RELOAD_PLEASE',
@@ -136,36 +294,96 @@ async function updateAppShellInBackground() {
         reason: 'new_version_from_github'
       }));
     }
+
+    // APP_SHELL的其他 فایل‌ها هم به‌روزرسانی کن (best-effort)
+    // فقط فایل‌های same-origin — CDN فونت را نادیده بگیر
+    const shellPromises = APP_SHELL.filter(url => !url.startsWith('http') && url !== './version.txt').map(async function(url) {
+      try {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (res && res.ok) {
+          await cache.put(new Request(url), res);
+        }
+      } catch(e) { /* best-effort — نادیده بگیر */ }
+    });
+    await Promise.all(shellPromises);
+    console.log('[SW] Background app shell update done');
   } catch(e) {
-    console.log('[PSW] Background update skipped (offline or error):', e.message);
+    console.log('[SW] Background update skipped (offline or error):', e.message);
   }
 }
 
 
-// ────────────────────────────────────────────────────────────────────
-// 🌐 بخش ۴: رویداد «fetch» — مدیریت درخواست‌های شبکه
-// ────────────────────────────────────────────────────────────────────
-// استراتژی:
-//   ۱) cross-origin (API سایت‌ها، واسطه‌های CORS) → هیچ مداخله‌ای (BA-019)
-//   ۲) HTML هم‌دامنه → «اول کش، سپس به‌روزرسانی پس‌زمینه» (بوت لحظه‌ای)
-//   ۳) فایل‌های ثابت هم‌دامنه → «اول کش»
-//   ۴) درخواست‌های _rc / vcheck / fresh → همیشه شبکهٔ خالص
+// ════════════════════════════════════════════════════════════════════
+// 🌐 بخش ۶: رویداد «fetch» — مدیریت تمام درخواست‌های شبکه
+// ════════════════════════════════════════════════════════════════════
+// هر بار که صفحه چیزی از اینترنت بخواهد (HTML، CSS، JS، تصویر، فونت)،
+// این رویداد اجرا می‌شود. ما تصمیم می‌گیریم که:
+//   - از حافظهٔ پنهان بخوانیم (سریع، آفلاین)
+//   - از شبکه بخوانیم (تازه، همگام با گیت‌هاب)
+//   - یا ترکیبی از هر دو
+//
+// استراتژی ما:
+//   1) HTML  → «اول شبکه»: همیشه نسخهٔ تازه را از گیت‌هاب بگیر.
+//              اگر اینترنت قطع است، از حافظهٔ پنهان استفاده کن.
+//   2) فایل‌های ثابت (JS, CSS, تصاویر) → «اول حافظه»: سریع‌تر است.
+//   3) فایل‌های خارجی (CDN فونت) → «اول قدیمی، سپس به‌روزرسانی».
+//
+// ⚠️  در نسخه‌های قدیمی، HTML «اول حافظه» بود که باعث می‌شد کاربر
+//    همیشه کد قدیمی و باگ‌دار را ببیند. به همین دلیل تغییر کرد.
 self.addEventListener('fetch', (event) => {
-  // فقط GET — بقیه دست‌نخورده
+  // فقط درخواست‌های GET را مدیریت می‌کنیم (POST، PUT و ... دست‌نخورده)
   if (event.request.method !== 'GET') return;
 
-  let url;
-  try { url = new URL(event.request.url); } catch(e) { return; }
+  const url = new URL(event.request.url);
+  const isSameOrigin = url.origin === self.location.origin;
 
-  // درخواست‌های غیر HTTP (file:// و ...) را رد کن
+  // درخواست‌های غیر HTTP (مثل file:// یا chrome-extension://) را رد کن
   if (!url.protocol.startsWith('http')) return;
 
-  // 🚨 استثنای مهم ۱: هر درخواست cross-origin بدون مداخله رد می‌شود.
-  //    این‌ها همان API سایت‌ها و واسطه‌های CORS برنامه‌اند؛ پاسخ‌شان
-  //    باید همیشه «تازه» باشد — نه از کش SW.
-  if (url.origin !== self.location.origin) return;
+  // ──────────────────────────────────────────────────────────────────
+  // 🚨 استثنای ۳ (v272 — BA-272): APIهای جستجوی رویدادها از SW عبور نمی‌کنند
+  // ──────────────────────────────────────────────────────────────────
+  // الزام کاربر: «هر گونه فیلتری برای جستجوی سایت را بردار؛ من داخل
+  // ایرانم» — درخواست به api2.anten.ir و www.aparatsport.ir باید مستقیمِ
+  // خالص باشد: بدون کش، بدون پاسخ از حافظه، بدون هیچ مداخلهٔ سرویس‌ورکر.
+  // return بدون respondWith = رفتار پیش‌فرض مرورگر (رفتن به شبکه).
+  // v273 — BA-273: واسطه‌های فقط-واکشیِ پشتیبان anten هم مستثنی شدند تا
+  // پاسخ JSON آنها هرگز در کش SW کهنه نشود.
+  // v274 — BA-274: واسطه‌های جدید زنجیره (cors.lol/codetabs) هم مستثنی.
+  // v275 — BA-275: corsfix (اول زنجیرهٔ واسطه‌ها) هم مستثنی.
+  // v276 — BA-276: API رسمی WST (اسنوکر) + صفحات formula1.com هم مستثنی
+  // (رویدادهای جهانی — بدون کش SW، بدون مداخله).
+  // v277 — BA-277: سرچ تنیس (s.livesport.services) + فید فلش‌اسکور
+  // (global.flashscore.ninja) هم مستثنی — فید با هدر x-fsign است و
+  // نباید پاسخش در SW کش/دستکاری شود.
+  // v278 — BA-278: مسیر دوم تنیس (api.sofascore.com/app — بدون هدر) و
+  // برنامهٔ رسمی F1 مسیر دوم (api.jolpi.ca — Ergast) هم مستثنی.
+  // v279 — BA-279: cors-anywhere (herokuapp) مستثنی — مسیر دوم فید تنیس
+  // (هدر x-fsign را فوروارد می‌کند). sofascore از لیست حذف شد (مرده).
+  // v280 — BA-280: cors-anywhere از لیست حذف شد (دموی آن دیگر فعال نیست —
+  // هر درخواست ۴۰۳ «See /corsdemo»؛ مسیر مرده)؛ تنیس حالا همان زنجیرهٔ
+  // واسطهٔ آنتن (evRelayList) را می‌رود و هاست‌هایش همین‌جا مستثنی‌اند.
+  // v281 — BA-281: دامنهٔ توابع Edge («/functions/v1/…» روی همان هاست
+  // پروژه) هم مستثنی — invoke تابع ev-sync و REST آن نباید در کش بیفتد.
+  if (url.hostname === 'api2.anten.ir' || url.hostname === 'www.aparatsport.ir' ||
+      url.hostname === 'api.allorigins.win' || url.hostname === 'r.jina.ai' ||
+      url.hostname === 'api.cors.lol' || url.hostname === 'api.codetabs.com' ||
+      url.hostname === 'proxy.corsfix.com' ||
+      url.hostname === 'tournaments.snooker.web.gc.wstservices.co.uk' ||
+      url.hostname === 's.livesport.services' ||
+      url.hostname === 'global.flashscore.ninja' ||
+      url.hostname === 'api.jolpi.ca' ||
+      url.hostname === 'www.formula1.com') return;
+  // v281: آدرس توابع هر پروژهٔ Supabase (شکل <ref>.supabase.co) — بدون
+  // کش/مداخله؛ درخواست جدول net_events از همان هاست هم این‌جا می‌گذرد.
+  if (/(^|\.)supabase\.co$/i.test(url.hostname) && url.pathname.indexOf('/functions/v1/') === 0) return;
 
-  // استثنای ۲: چک «واقعی» اتصال (_rc) — باید به شبکه برود
+  // ──────────────────────────────────────────────────────────────────
+  // 🚨 استثنای ۱: درخواست‌های بررسی اتصال (_rc=1)
+  // ──────────────────────────────────────────────────────────────────
+  // این پارامتر مخصوص بررسی «واقعی» اتصال اینترنت است. سرویس ورکر
+  // باید حتماً به شبکه برود تا بفهمیم واقعاً آنلاین هستیم یا نه.
+  // اگر از حافظهٔ پنهان بخوانیم، تشخیص آفلاین بودن خراب می‌شود.
   if (url.searchParams.has('_rc')) {
     event.respondWith(
       fetch(event.request).catch(() => new Response('offline', { status: 503, statusText: 'Offline' }))
@@ -173,12 +391,17 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // استثنای ۳: چک نسخه (vcheck / fresh) — شبکهٔ خالص، بدون کش
+  // ──────────────────────────────────────────────────────────────────
+  // 🚨 استثنای ۲: درخواست‌های بررسی نسخه (?vcheck= یا ?fresh=)
+  // ──────────────────────────────────────────────────────────────────
+  // صفحه از این پارامترها استفاده می‌کند تا مطمئن شود در حال اجرای
+  // آخرین نسخهٔ HTML است. باید حتماً از شبکه بخوانیم.
   if (url.searchParams.has('vcheck') || url.searchParams.has('fresh')) {
     event.respondWith(
       fetch(event.request, { cache: 'no-store' })
         .then(res => {
           if (res && res.ok) {
+            // نسخهٔ تازه را در حافظهٔ پنهان هم ذخیره کن (بدون کوئری استرینگ)
             const cleanUrl = new Request(url.pathname);
             const resClone = res.clone();
             caches.open(CACHE_NAME).then(cache => cache.put(cleanUrl, resClone)).catch(() => {});
@@ -190,7 +413,9 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // تشخیص HTML در برابر فایل ثابت
+  // ──────────────────────────────────────────────────────────────────
+  // تشخیص اینکه آیا این درخواست HTML است یا فایل ثابت
+  // ──────────────────────────────────────────────────────────────────
   const acceptHeader = event.request.headers.get('accept') || '';
   const isHTMLRequest =
     event.request.mode === 'navigate' ||
@@ -199,17 +424,97 @@ self.addEventListener('fetch', (event) => {
     url.pathname === '/' ||
     url.pathname.endsWith('/');
 
-  if (isHTMLRequest) {
-    // ─── HTML: stale-while-revalidate — بوت لحظه‌ای از کش + آپدیت پس‌زمینه
+  // ──────────────────────────────────────────────────────────────────
+  // مسیر ۱: درخواست از همان دامنه (گیت‌هاب)
+  // ──────────────────────────────────────────────────────────────────
+  if (isSameOrigin) {
+    if (isHTMLRequest) {
+      // ─── HTML: «stale-while-revalidate» (v185) ───
+      // 🔧 v185: استراتژی تغییر کرد — قبلاً «اول شبکه» بود (منتظر گیت‌هاب
+      // می‌ماند)، اکنون «اول حافظه، سپس به‌روزرسانی پس‌زمینه» است.
+      //
+      // رفتار:
+      //   ۱) اگر نسخهٔ کش‌شده موجود است → فوراً آن را بده (بدون انتظار شبکه).
+      //      برنامه در میلی‌ثانیه بالا می‌آید — حتی اگر آفلاین باشد.
+      //   ۲) در پس‌زمینه (بدون مسدود کردن صفحه)، آخرین نسخه را از گیت‌هاب
+      //      بگیر. اگر با نسخهٔ کش‌شده فرق داشت، کش را به‌روزرسانی کن و
+      //      پیام RELOAD_PLEASE به صفحه بفرست تا خودکار رفرش شود.
+      //   ۳) اگر نسخهٔ کش‌شده موجود نیست (اولین بار) → از شبکه بخوان.
+      //   ۴) اگر نه شبکه نه حافظه → صفحهٔ آفلاین نشان بده.
+      //
+      // این استراتژی مطابق درخواست کاربر است:
+      // «اول برنامه در کش اجرا شود و منتظر تست اینترنت نشود. بعد که نسخهٔ
+      //  آفلاین بالا آمد و به سرعت لود شد، حالا در پس‌زمینه اگر دسترسی به
+      //  آخرین نسخه در گیت‌هاب پیدا کرد، آن را بصورت اتوماتیک رفرش کند.»
+      event.respondWith(
+        (async () => {
+          // ۱) فوراً از کش بخوان (اگر موجود است)
+          const cached = await caches.match(event.request);
+          if (cached) {
+            // ۲) در پس‌زمینه، نسخهٔ جدید را چک کن — اما فقط version.txt (~50 bytes)
+            //    را دانلود کن، نه کل HTML (700KB+). اگر نسخه فرق داشت،
+            //    updateAppShellInBackground کل HTML را دانلود می‌کند.
+            event.waitUntil(updateAppShellInBackground());
+            // کش را فوراً برگردان — بدون انتظار
+            return cached;
+          }
+          // ۳) کش موجود نیست (اولین بار) — از شبکه بخوان
+          try {
+            const res = await fetch(event.request, { cache: 'no-cache' });
+            if (res && (res.ok || res.type === 'opaque')) {
+              const resClone = res.clone();
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(event.request, resClone);
+            }
+            return res;
+          } catch(e) {
+            // ۴) نه شبکه نه حافظه — صفحهٔ آفلاین نشان بده
+            return new Response(
+              '<!DOCTYPE html><html><head><meta charset="utf-8"><title>آفلاین</title>' +
+              '<body style="font-family:Tahoma;direction:rtl;text-align:center;padding:50px;">' +
+              '<h2>این صفحه آفلاین است</h2>' +
+              '<p>برای دسترسی به این صفحه، ابتدا آن را در حالت آنلاین باز کنید تا کش شود.</p>' +
+              '<p>صفحه اصلی برنامه <a href="./speech-to-text-reminder.html">اینجا</a></p>' +
+              '</body></html>',
+              { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+            );
+          }
+        })()
+      );
+    } else {
+      // ─── فایل‌های ثابت: «اول حافظه» ───
+      // اگر در حافظه هست، همان را بده (سریع‌تر). اگر نبود، از شبکه
+      // بخوان و در حافظه ذخیره کن برای دفعهٔ بعد.
+      event.respondWith(
+        (async () => {
+          const cached = await caches.match(event.request);
+          if (cached) return cached;
+          try {
+            const res = await fetch(event.request);
+            if (res.ok) {
+              const resClone = res.clone();
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(event.request, resClone);
+            }
+            return res;
+          } catch(e) {
+            return new Response('', { status: 504, statusText: 'Offline' });
+          }
+        })()
+      );
+    }
+  } else {
+    // ──────────────────────────────────────────────────────────────────
+    // مسیر ۲: درخواست از دامنهٔ دیگر (CDN فونت)
+    // ──────────────────────────────────────────────────────────────────
+    // «قدیمی را بده، در پس‌زمینه به‌روزرسانی کن»: ابتدا نسخهٔ ذخیره‌شده
+    // را بده تا صفحه سریع باز شود، سپس در پس‌زمینه نسخهٔ تازه را
+    // دانلود و ذخیره کن برای دفعهٔ بعد.
     event.respondWith(
       (async () => {
         const cached = await caches.match(event.request);
-        if (cached) {
-          event.waitUntil(updateAppShellInBackground());
-          return cached;
-        }
         try {
-          const res = await fetch(event.request, { cache: 'no-cache' });
+          const res = await fetch(event.request);
           if (res && (res.ok || res.type === 'opaque')) {
             const resClone = res.clone();
             const cache = await caches.open(CACHE_NAME);
@@ -217,34 +522,8 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         } catch(e) {
-          return new Response(
-            '<!DOCTYPE html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><title>آفلاین</title></head>' +
-            '<body style="font-family:Tahoma;direction:rtl;text-align:center;padding:50px;">' +
-            '<h2>این صفحه آفلاین است</h2>' +
-            '<p>برای دسترسی به این صفحه، ابتدا یک‌بار در حالت آنلاین باز کنید تا کش شود.</p>' +
-            '<p><a href="./index.html">صفحهٔ اصلی کاوشگر قیمت</a></p>' +
-            '</body></html>',
-            { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-          );
-        }
-      })()
-    );
-  } else {
-    // ─── فایل ثابت هم‌دامنه: اول کش، بعد شبکه
-    event.respondWith(
-      (async () => {
-        const cached = await caches.match(event.request);
-        if (cached) return cached;
-        try {
-          const res = await fetch(event.request);
-          if (res.ok) {
-            const resClone = res.clone();
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put(event.request, resClone);
-          }
-          return res;
-        } catch(e) {
-          return new Response('', { status: 504, statusText: 'Offline' });
+          // آفلاین — اگر حافظه بود همان را بده، وگرنه پاسخ خالی
+          return cached || new Response('', { status: 504, statusText: 'Offline' });
         }
       })()
     );
@@ -252,34 +531,464 @@ self.addEventListener('fetch', (event) => {
 });
 
 
-// ────────────────────────────────────────────────────────────────────
-// 📨 بخش ۵: پیام‌های صفحه و آینده
-// ────────────────────────────────────────────────────────────────────
-// در حال حاضر فقط دو پیام لازم است؛ بقیه برای آینده آماده‌اند.
+// ════════════════════════════════════════════════════════════════════
+// 🔔 بخش ۷: رویداد «push» — دریافت اعلان از سرور
+// ════════════════════════════════════════════════════════════════════
+// اگر سرور (در آینده) بخواهد اعلانی بفرستد، این رویداد اجرا می‌شود.
+// در حال حاضر سرور فعال نیست، اما کد آماده است.
+self.addEventListener('push', (event) => {
+  console.log('[SW] Push received:', event.data);
+  let data = {};
+  if (event.data) {
+    try { data = event.data.json(); }
+    catch(e) { data = { body: event.data.text() }; }
+  }
+  event.waitUntil(
+    self.registration.showNotification(data.title || 'یادآور صوتی', {
+      body: data.body || '',
+      icon: 'icon-192.png',
+      badge: 'icon-32.png',
+      dir: 'rtl',           // راست‌چین (فارسی)
+      lang: 'fa-IR',
+      tag: data.tag || 'push-' + Date.now(),
+      vibrate: [200, 100, 200],  // الگوی لرزش (در گوشی‌های پشتیبان)
+      data: data.data || {}
+    })
+  );
+});
+
+
+// ════════════════════════════════════════════════════════════════════
+// 👆 بخش ۸: رویداد «کلیک روی اعلان»
+// ════════════════════════════════════════════════════════════════════
+// وقتی کاربر روی یک اعلان کلیک می‌کند:
+//   1) اگر برنامه باز است، آن را متمرکز (focus) کن.
+//   2) اگر اعلان مربوط به یک یادآور خاص است (تگ با 'reminder-' شروع
+//      می‌شود)، پیامی به صفحه بفرست تا آن یادآور باز/گسترش یابد.
+//   3) اگر برنامه بسته است، آن را باز کن.
+self.addEventListener('notificationclick', (event) => {
+  console.log('[SW] Notification clicked:', event.notification.tag);
+  event.notification.close();
+  event.waitUntil(
+    (async () => {
+      const clientList = await clients.matchAll({ type: 'window', includeUncontrolled: true });
+      let client = clientList.find(c => c.focused) || clientList[0];
+      if (client) {
+        await client.focus();
+        // اگر تگ اعلان با 'reminder-' شروع شود، شناسهٔ یادآور را استخراج کن
+        // و به صفحه بفرست تا آن را گسترش دهد (باز کند).
+        const tag = event.notification.tag || '';
+        if (tag.startsWith('reminder-')) {
+          const id = tag.replace('reminder-', '');
+          client.postMessage({ type: 'expand-reminder', id });
+        }
+      } else {
+        // برنامه بسته است — آن را باز کن
+        await clients.openWindow('./speech-to-text-reminder.html');
+      }
+    })()
+  );
+});
+
+
+// ════════════════════════════════════════════════════════════════════
+// ⏰ بخش ۹: همگام‌سازی پس‌زمینهٔ دوره‌ای (Periodic Background Sync)
+// ════════════════════════════════════════════════════════════════════
+// مرورگر (در کروم دسکتاپ/اندروید) هر چند ساعت یک‌بار سرویس ورکر را
+// بیدار می‌کند تا یادآورها را بررسی کند و اعلان‌های لازم را بفرستد.
+// این کار حتی وقتی برنامه بسته باشد هم انجام می‌شود.
+self.addEventListener('periodicsync', (event) => {
+  console.log('[SW] Periodic sync:', event.tag);
+  if (event.tag === 'check-deadlines') {
+    event.waitUntil(checkDeadlinesBackground());
+  } else {
+    // تگ ناشناخته — کاری نکن
+  }
+});
+
+
+// ════════════════════════════════════════════════════════════════════
+// 🔁 بخش ۱۰: همگام‌سازی پس‌زمینه (Background Sync) — برای زمان اتصال دوباره
+// ════════════════════════════════════════════════════════════════════
+// وقتی اینترنت قطع است و دوباره وصل می‌شود، این رویداد اجرا می‌شود.
+// کاربرد: بررسی یادآورهایی که در مدت آفلاین بودن، سررسیدشان گذشته.
+self.addEventListener('sync', (event) => {
+  if (event.tag === 'check-deadlines-on-reconnect') {
+    event.waitUntil(checkDeadlinesBackground());
+  }
+});
+
+
+// ════════════════════════════════════════════════════════════════════
+// 📨 بخش ۱۱: دریافت پیام از صفحهٔ HTML
+// ════════════════════════════════════════════════════════════════════
+// صفحهٔ HTML از طریق navigator.serviceWorker.controller.postMessage
+// پیام‌هایی به این سرویس ورکر می‌فرستد. ما بر اساس «type» پیام،
+// کار مناسب را انجام می‌دهیم.
 self.addEventListener('message', (event) => {
-  console.log('[PSW] Message:', event.data);
+  console.log('[SW] Message:', event.data);
   if (!event.data) return;
   switch (event.data.type) {
-    // «الان فعال شو» — وقتی نسخهٔ جدیدی منتظر فعال‌سازی است
+    // پیام «الان فعال شو» — وقتی نسخهٔ جدیدی منتظر فعال‌سازی است
     case 'SKIP_WAITING':
       self.skipWaiting();
       break;
 
-    // «کش را به‌روزرسانی کن» — best-effort، اگر آفلاین باشد نادیده گرفته می‌شود
+    // 🔧 v132: پیام «KEEPALIVE» — صفحهٔ HTML هر ۲۵ ثانیه این پیام را
+    // می‌فرستد تا سرویس ورکر در حافظه زنده بماند و اعلان‌های سررسید
+    // سریع‌تر ارسال شوند. هیچ کاری انجام نمی‌دهیم — فقط دریافت پیام
+    // کافی است تا مرورگر تایمر بیکاری را صفر کند.
+    // 🔧 v198: اگر recording=true بود، SW را با interval کوتاه زنده نگه دار
+    case 'KEEPALIVE':
+      console.log('[SW] Keepalive ping received at', event.data.ts, event.data.recording ? '(recording)' : '');
+      // 🔧 v198: هنگام ضبط، در پس‌زمینه هم یادآورها را بررسی کن
+      if (event.data.recording) {
+        event.waitUntil(checkDeadlinesBackground());
+      }
+      break;
+
+    // پیام «یادآورها را بررسی کن» — از طرف صفحه فراخوانی می‌شود
+    // 🔧 v199: بعد از بررسی، نتیجه به صفحات گزارش می‌شود (SW_CHECK_RESULT)
+    case 'CHECK_DEADLINES':
+      event.waitUntil(
+        checkDeadlinesBackground().then((sent) => {
+          return self.clients.matchAll({ includeUncontrolled: true, type: 'window' }).then((cs) => {
+            cs.forEach((c) => c.postMessage({ type: 'SW_CHECK_RESULT', sent: sent }));
+          }).catch(() => {});
+        })
+      );
+      break;
+
+    // 🔧 v199: پیام «اعلان‌های دقیق را زمان‌بندی کن» — اگر مرورگر
+    // Notification Triggers (TimestampTrigger) را پشتیبانی کند، برای هر
+    // یادآور × آستانه یک اعلان دقیق در لحظهٔ آستانه ثبت می‌شود — حتی اگر
+    // مرورگر کاملاً بسته باشد. در مرورگرهای بدون پشتیبانی، بی‌صدا رد می‌شود.
+    case 'SCHEDULE_TRIGGERS':
+      event.waitUntil(scheduleDeadlineTriggers());
+      break;
+
+    // 🔧 v184: پیام «کش را به‌روزرسانی کن» — صفحه HTML این پیام را
+    // هنگام بارگذاری، هنگام بازگشت کاربر به برنامه (visibilitychange)،
+    // و هر ۳۰ دقیقه می‌فرستد. SW در پس‌زمینه آخرین نسخهٔ HTML و
+    // APP_SHELL را از گیت‌هاب دانلود و در کش ذخیره می‌کند.
+    // این کار best-effort است — اگر آفلاین باشد، نادیده گرفته می‌شود.
     case 'UPDATE_CACHE':
+      console.log('[SW] UPDATE_CACHE received — checking for latest version from GitHub');
       event.waitUntil(updateAppShellInBackground());
       break;
 
-    // «تمام کش‌ها را پاک کن»
+    // پیام «اعلان تست بفرست» — برای تست دستی
+    case 'TRIGGER_TEST_NOTIFICATION':
+      event.waitUntil(
+        self.registration.showNotification('یادآور صوتی', {
+          body: event.data.body || 'اعلان تست',
+          icon: 'icon-192.png',
+          badge: 'favicon-32.png',
+          dir: 'rtl',
+          lang: 'fa-IR',
+          tag: 'test-' + Date.now()
+        })
+      );
+      break;
+
+    // پیام «تمام حافظه‌های پنهان را پاک کن» — وقتی اتصال از آفلاین
+    // به آنلاین برمی‌گردد، صفحه این پیام را می‌فرستد تا کاربر حتماً
+    // نسخهٔ تازهٔ گیت‌هاب را ببیند.
     case 'CLEAR_CACHE':
       event.waitUntil(
         (async () => {
-          const keys = await caches.keys();
-          await Promise.all(keys.map(k => caches.delete(k)));
-          const clientList = await clients.matchAll({ includeUncontrolled: true });
-          clientList.forEach(c => c.postMessage({ type: 'CACHE_CLEARED' }));
+          try {
+            const keys = await caches.keys();
+            await Promise.all(keys.map(k => caches.delete(k)));
+            console.log('[SW] All caches cleared:', keys.length, 'caches deleted');
+            // به تمام صفحات اطلاع بده که حافظه پاک شد
+            const clientList = await clients.matchAll({ includeUncontrolled: true });
+            clientList.forEach(c => c.postMessage({ type: 'CACHE_CLEARED' }));
+            console.log('[SW] Sent CACHE_CLEARED to', clientList.length, 'clients');
+          } catch(e) {
+            console.error('[SW] Cache clear failed:', e);
+            // حتی در صورت شکست، به صفحات اطلاع بده تا بارگذاری دوباره کنند
+            const clientList = await clients.matchAll({ includeUncontrolled: true });
+            clientList.forEach(c => c.postMessage({ type: 'CACHE_CLEARED' }));
+          }
         })()
       );
       break;
   }
 });
+
+
+// ════════════════════════════════════════════════════════════════════
+// 🕐 بخش ۱۲: بررسی سررسیدها در پس‌زمینه
+// ════════════════════════════════════════════════════════════════════
+// این تابع از تمام یادآورها می‌گذرد و برای هر کدام که به سررسیدش
+// نزدیک شده (یا گذشته)، یک اعلان می‌فرستد. اعلان‌های قبلاً ارسال‌شده
+// را دوبار نمی‌فرستد (به‌ کمک STORE_NOTIF_LOG).
+
+// سطوح زمانی برای اعلان: هر کدام فقط یک‌بار فرستاده می‌شوند.
+// 🔧 v183: hardcoded NOTIF_THRESHOLDS حذف شد — قبلاً ۳ ساعت و ۱۵ دقیقه و سررسید
+// به‌طور ثابت اینجا تعریف شده بود و بدون تنظیم کاربر زنگ می‌زد. اکنون SW
+// تنظیمات کاربر را از IndexedDB (STORE_BACKUP با کلید 'notif_settings') می‌خواند
+// و فقط همان زمان‌هایی که کاربر انتخاب کرده را در پس‌زمینه اعلان می‌فرستد.
+// اگر کاربر تنظیماتی ذخیره نکرده یا enabled=false باشد، هیچ اعلانی فرستاده نمی‌شود.
+
+// 🔧 v183: خواندن تنظیمات اعلان از IndexedDB
+// 🔧 v199: ⚠️ رفع باگ مرگبار — این تابع `openIDB()` را صدا می‌زد که در SW
+// وجود ندارد (نام درست `openDB()` است — همان که پایین بخش ۳ تعریف شده).
+// ReferenceError در try/catch بلعیده می‌شد و تابع همیشه [] برمی‌گرداند —
+// یعنی از v183 تا v198 سرویس‌ورکر هرگز تنظیمات کاربر را نمی‌خواند و
+// هیچ اعلان پس‌زمینه‌ای نمی‌فرستاد (ریشهٔ اصلی شکایت «نوتیف‌ها عمل نمی‌کند»).
+async function getNotifThresholdsFromIDB() {
+  try {
+    const db = await openDB();
+    return await new Promise((resolve, reject) => {
+      const tx = db.transaction([STORE_BACKUP], 'readonly');
+      const req = tx.objectStore(STORE_BACKUP).get('notif_settings');
+      req.onsuccess = () => {
+        const settings = req.result;
+        if (!settings || !settings.enabled || !settings.times || settings.times.length === 0) {
+          resolve([]);
+          return;
+        }
+        // تبدیل تنظیمات کاربر به فرمت thresholds (بدون repeat — v181)
+        resolve(settings.times.map(function(t) {
+          return { minutes: t.minutes, key: t.key, label: t.label };
+        }));
+      };
+      req.onerror = () => reject(req.error);
+      tx.oncomplete = () => { try { db.close(); } catch(e) {} };
+    });
+  } catch(e) {
+    console.warn('[SW] Failed to read notif settings from IDB:', e);
+    return [];
+  }
+}
+
+// 🔧 v199: تشخیص پشتیبانی Notification Triggers (TimestampTrigger)
+// این API فقط در برخی مرورگرهای Chromium فعال است (معمولاً با فلگ).
+// اگر پشتیبانی نشود، برنامه از مکانیزم‌های دیگر (KEEPALIVE، sync،
+// بازبینی دوره‌ای) استفاده می‌کند — تابع بی‌خطر است و هرگز خطا نمی‌دهد.
+function supportsNotifTriggers() {
+  try {
+    if (typeof self.TimestampTrigger !== 'function') return false;
+    if (!self.Notification || !('showTrigger' in self.Notification.prototype)) return false;
+    return true;
+  } catch(e) { return false; }
+}
+
+// 🔧 v199: زمان‌بندی اعلان‌های دقیق (در لحظهٔ آستانه) برای همهٔ یادآورهای فعال
+// برای هر (یادآور × آستانه) که هنوز ارسال نشده و در آینده است، یک اعلان
+// با showTrigger ثبت می‌شود. تگ هر زمان‌بندی شامل timestamp است تا وقتی
+// کاربر سررسید/تنظیمات را عوض کرد، زمان‌بندی‌های کهنه خودکار بسته شوند.
+async function scheduleDeadlineTriggers() {
+  if (!supportsNotifTriggers()) return; // بی‌صدا — مرورگر پشتیبانی نمی‌کند
+  try {
+    const thresholds = await getNotifThresholdsFromIDB();
+    if (thresholds.length === 0) return;
+    const reminders = await idbGetAll(STORE_REMINDERS);
+    const notifLogEntries = await idbGetAll(STORE_NOTIF_LOG);
+    const sentSet = new Set(notifLogEntries.map(e => e.key));
+    const now = Date.now();
+
+    // زمان‌بندی‌های مطلوب — tag → { ts, title, options }
+    const wanted = new Map();
+    for (const item of reminders) {
+      if (item.done) continue;
+      if (item.cancelled == true) continue;
+      const deadlineMs = new Date(item.deadline).getTime();
+      if (isNaN(deadlineMs)) continue;
+      for (const t of thresholds) {
+        const triggerMs = t.minutes * 60 * 1000;
+        const ts = deadlineMs - triggerMs;
+        if (ts <= now) continue; // گذشته — با چک معمولی اداره می‌شود
+        const notifKey = `${item.id}_${t.key}`;
+        if (sentSet.has(notifKey)) continue; // قبلاً فرستاده شده
+        const text = item.text.length > 40 ? item.text.substring(0, 40) + '...' : item.text;
+        const tag = 'trig-' + notifKey + '-' + ts;
+        wanted.set(tag, {
+          ts: ts,
+          title: `${t.label} تا سررسید: ${text}`,
+          options: {
+            body: 'یادآور شما نزدیک سررسید است',
+            icon: 'icon-192.png',
+            badge: 'favicon-32.png',
+            dir: 'rtl',
+            lang: 'fa-IR',
+            tag: tag,
+            requireInteraction: true,
+            vibrate: [300, 100, 300, 100, 300],
+            silent: false,
+            data: { itemId: item.id }
+          }
+        });
+      }
+    }
+
+    // موجودی فعلی — شامل اعلان‌های هنوز-زمان‌بندی‌نشده (triggered)
+    let existing = [];
+    try {
+      existing = await self.registration.getNotifications({ includeTriggered: true });
+    } catch(e) {
+      try { existing = await self.registration.getNotifications(); } catch(e2) {}
+    }
+    const existingTags = new Set(existing.map(n => n.tag || ''));
+
+    // بستن زمان‌بندی‌های کهنه (تسک حذف/انجام/ویرایش شده یا آستانه عوض شده)
+    for (const n of existing) {
+      if (n.tag && n.tag.indexOf('trig-') === 0 && !wanted.has(n.tag)) {
+        try { n.close(); } catch(e) {}
+      }
+    }
+
+    // ثبت زمان‌بندی‌های جدید
+    let scheduled = 0;
+    for (const [tag, sched] of wanted) {
+      if (existingTags.has(tag)) continue; // قبلاً ثبت شده
+      try {
+        const opts = Object.assign({}, sched.options);
+        opts.showTrigger = new TimestampTrigger(sched.ts);
+        await self.registration.showNotification(sched.title, opts);
+        scheduled++;
+      } catch(e) {
+        // بعضی نسخه‌ها showTrigger را قبول نمی‌کنند — کل زمان‌بندی را رها کن
+        console.warn('[SW] Trigger scheduling failed:', e.message);
+        return;
+      }
+    }
+    if (scheduled > 0) console.log('[SW] Scheduled', scheduled, 'timestamp triggers');
+  } catch(e) {
+    console.warn('[SW] scheduleDeadlineTriggers failed:', e);
+  }
+}
+
+async function checkDeadlinesBackground() {
+  try {
+    // ۱) تمام یادآورها و تاریخچهٔ اعلان‌ها را از پایگاه داده بخوان
+    const reminders = await idbGetAll(STORE_REMINDERS);
+    const notifLogEntries = await idbGetAll(STORE_NOTIF_LOG);
+    const sentSet = new Set(notifLogEntries.map(e => e.key));
+    const now = Date.now();
+
+    // 🔧 v183: thresholds را از تنظیمات کاربر (IndexedDB) بخوان — نه hardcoded
+    const thresholds = await getNotifThresholdsFromIDB();
+    if (thresholds.length === 0) {
+      // کاربر تنظیماتی ذخیره نکرده یا enabled=false — هیچ اعلانی نفرست
+      console.log('[SW] No notif settings found (user has not configured notifications) — skipping background check');
+      return 0;
+    }
+
+    console.log(`[SW] Background check: ${reminders.length} reminders, ${thresholds.length} thresholds, ${sentSet.size} sent notifs`);
+
+    // 🔧 v200: تگ‌های اعلان‌های در حال نمایش — یک‌بار خوانده می‌شود + prefix-match.
+    // قبلاً getNotifications({tag:'trig-'+key}) هرگز match نمی‌شد چون تگ واقعی
+    // تریگرها پسوند ts دارد ('trig-...-ts').
+    let shownTags = [];
+    try {
+      shownTags = (await self.registration.getNotifications()).map(n => n.tag || '');
+    } catch(e) { /* getNotifications همه‌جا نیست — نادیده بگیر */ }
+
+    let notificationsSent = 0;
+
+    // 🔧 v284.0 — الزام کاربر: «اگر برنامه باز شد و چند تسک زمان اعلان‌شان
+    // فرا رسیده بود یک اعلان برای همه کافی است». اول همهٔ موارد سررسیده جمع
+    // می‌شوند؛ بعد فقط «یک» اعلان (تکی یا تجمیعی) فرستاده می‌شود.
+    const _fa = (n) => String(n).replace(/\d/g, d => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    const dueList = [];
+
+    // ۲) روی هر یادآور و هر سطح زمانی بگذر — فقط جمع‌آوری
+    for (const item of reminders) {
+      if (item.done) continue;
+      if (item.cancelled == true) continue;
+      const deadlineMs = new Date(item.deadline).getTime();
+      if (isNaN(deadlineMs)) continue;
+      const remaining = deadlineMs - now;
+
+      for (const t of thresholds) {
+        const triggerMs = t.minutes * 60 * 1000;
+        const notifKey = `${item.id}_${t.key}`;
+        if (sentSet.has(notifKey)) continue;
+        try {
+          if (shownTags.some(tag => tag.indexOf('trig-' + notifKey) === 0)) {
+            await idbPut(STORE_NOTIF_LOG, { key: notifKey, ts: now });
+            sentSet.add(notifKey);
+            continue;
+          }
+        } catch(e) { /* نادیده بگیر */ }
+        if (remaining <= triggerMs && remaining > triggerMs - 24 * 60 * 60 * 1000) {
+          dueList.push({
+            item: item, t: t, notifKey: notifKey,
+            isOverdue: remaining <= 0,
+            text: item.text.length > 40 ? item.text.substring(0, 40) + '...' : item.text
+          });
+        }
+      }
+    }
+
+    if (dueList.length > 0) {
+      const _line = d => (d.isOverdue ? '⚠️ ' : '🔔 ') + d.text;
+      let title, body, tag;
+      if (dueList.length === 1) {
+        const d = dueList[0];
+        title = d.isOverdue ? `⚠️ سررسید گذشته: ${d.text}` : `${d.t.label} تا سررسید: ${d.text}`;
+        body = d.isOverdue ? 'زمان انجام این یادآور گذشته است. همین حالا بررسی کنید.' : 'یادآور شما نزدیک سررسید است';
+        tag = `reminder-${d.item.id}`;
+      } else {
+        const N = dueList.length;
+        const _over = dueList.filter(d => d.isOverdue).length;
+        title = `⏰ ${_fa(N)} یادآور نیاز به توجه دارد` + (_over ? ` (${_fa(_over)} گذشته)` : '');
+        const lines = dueList.slice(0, 5).map(_line);
+        if (N > 5) lines.push(`و ${_fa(N - 5)} مورد دیگر…`);
+        body = lines.join('\n');
+        tag = 'reminder-batch';
+      }
+      const notifOptions = {
+        body: body,
+        icon: 'icon-192.png',
+        badge: 'favicon-32.png',
+        dir: 'rtl',
+        lang: 'fa-IR',
+        tag: tag,
+        // 🔧 v140: الگوی لرزش قوی + requireInteraction تا کاربر اعلان را ببیند
+        vibrate: [300, 100, 300, 100, 300, 100, 300, 100, 300, 100, 300],
+        requireInteraction: true,
+        silent: false
+      };
+      try {
+        await self.registration.showNotification(title, notifOptions);
+        // کلیدهای همهٔ موارد بلافاصله ثبت شوند — دیگر هیچ چکی دوباره نفرستد
+        for (const d of dueList) {
+          await idbPut(STORE_NOTIF_LOG, { key: d.notifKey, ts: now });
+          sentSet.add(d.notifKey);
+        }
+        notificationsSent++;
+        console.log('[SW] Notification sent (' + (dueList.length === 1 ? 'single' : 'batched ' + dueList.length) + ')');
+        // فقط یک‌بار پیام صدا به صفحه — حتی برای تجمیعی
+        try {
+          const clientList = await self.clients.matchAll({ includeUncontrolled: true, type: 'window' });
+          clientList.forEach(c => c.postMessage({
+            type: 'PLAY_NOTIFICATION_SOUND',
+            title: title,
+            body: body,
+            itemId: dueList[0].item.id,
+            threshold: dueList[0].t.key
+          }));
+        } catch(e) {}
+      } catch(e) {
+        console.error('[SW] Failed to show notification:', e);
+      }
+    }
+
+    // ۳) پاک‌سازی: ردیف‌های تاریخچهٔ قدیمی‌تر از ۳۰ روز را حذف کن
+    const cutoff = now - 30 * 24 * 60 * 60 * 1000;
+    const oldEntries = notifLogEntries.filter(e => e.ts < cutoff);
+    for (const e of oldEntries) {
+      await idbDelete(STORE_NOTIF_LOG, e.key);
+    }
+
+    console.log(`[SW] Background check done. Sent ${notificationsSent} notifications.`);
+    return notificationsSent;
+  } catch(e) {
+    console.error('[SW] Background check failed:', e);
+    return 0;
+  }
+}
