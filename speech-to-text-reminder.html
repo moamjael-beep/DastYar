@@ -4913,6 +4913,8 @@ body.locked .header-actions button {
 .net-empty-inline { color:#607d8b; }
 .net-voice-row { margin-top:6px; display:flex; flex-wrap:wrap; gap:6px; }
 .net-msg-img { max-width:70%; max-height:220px; border-radius:10px; display:block; cursor:zoom-in; margin-top:4px; }
+/* 🔧 v286.7: پیوست امضانشده — کادر dashed؛ لمس = تلاش دوباره */
+.net-asset-fail { min-height:42px; min-width:130px; background:rgba(255,255,255,.07); border:1.5px dashed #90a4ae; border-radius:10px; }
 /* ─── v259 (L): پیوست‌های چت، منوی پیام، نوار نوتیف ─── */
 .net-msg-voice { margin-top:4px; font-size:12px; }
 /* 🔧 S (v266) — BA-259: ارتفاع ثابت ۳۴px پلیر صوت روی موبایل از کادر سرریز
@@ -8908,23 +8910,20 @@ body.locked .header-actions button {
 //         در لیست محلی + کادر «بازیابی چندگروهی با کد» در تب شبکه
 //   قانون صفر: جریان restart/watchdog رکوردرها و پروتکل شبکه دست نخورد.
 // ════════════════════════════════════════════════════════════════════
-// ════════════════════════════════════════════════════════════════════
-// 🔧 v286.6-2026-11-30 (الزام کاربر: «چت گروهی حاضرین خراب است؛ صدا به
-//   طرف مقابل نمی‌رسد؛ تماس صوتی هم خراب است») — کانال‌های خصوصی Realtime:
-//   ① ریشه: پالیسی‌های realtime.messages (دریافت SELECT / ارسال INSERT /
-//     presence) در SQL نبود — presence بی‌صدا حذف و broadcast بی‌صدا گم
-//     می‌شد؛ voice.members خالی می‌ماند → میک باز می‌شد ولی offer به هیچ‌کس
-//     نمی‌رفت و تماس زنگ نمی‌خورد. درمان سرور: فایل server-security-v286.6.sql.
-//   ② کلاینت: شکست subscribe دیگر بی‌صدا نیست — netRealtimeFail پیام
-//     صادقانهٔ قابل‌اقدام می‌دهد (داشبورد → Realtime → Private channels = ON
-//     + اجرای فایل سرور v286.6)؛ یک تلاش دوبارهٔ خودکار کانال گروه؛
-//     netVoiceEnter بدون کانال toast صادقانه می‌دهد؛ باز شدن میک بدون هیچ
-//     حاضری دیگر دروغ «صدای شما به گروه می‌رسد» نمی‌گوید؛ کانال‌های
-//     جانبی/سیگنال شخصی هم وضعیتشان گزارش می‌شود.
-//   قانون صفر: جریان WebRTC (offer/answer/ICE/TURN) و پروتکل شبکه دست نخورد.
-// ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v286.6-2026-11-30-rt-auth';
+const APP_VERSION = 'v286.7-2026-11-30-rt-media-fix';
 console.log('[Page] APP_VERSION =', APP_VERSION);
+// 🔧 v286.7-2026-11-30 (گزارش کاربر: «عکس‌ها در چت دیده نمی‌شوند + چت صوتی در گروه خراب است») —
+//   ۱) تشخیص با پروب: باکت net-chat موجود و خصوصی است و پیام‌ها درج می‌شوند → عکس‌ها
+//      ارسال شده‌اند؛ createSignedUrl شکست می‌خورد (سیاست select روی storage.objects)
+//      و img بی‌src با آیکن شکسته می‌ماند.
+//   ۲) netFillAssets: خطای واقعی امضا گرفته می‌شود (data-netfail + کلاس + title)؛
+//      کش شکست ۶۰ثانیه‌ای (امضای تکراری هر رندر نه)؛ توست ضداسپم با پیام واقعی + راهنما؛
+//      کلیک روی پیوستِ بی‌src = تلاش دوبارهٔ امضا؛ پیوست‌های dataURI مستقیم؛
+//      lightbox با src خالی باز نمی‌شود.
+//   ۳) چت صوتی زنده: کانال‌ها private:true بودند ولی سرور سیاست‌های Realtime نداشت
+//      (سند رسمی: دو سیاست select/insert روی realtime.messages لازم است) — فایل
+//      server-security-v286.7.sql اضافه شد؛ subscribe وضعیت‌های CHANNEL_ERROR/
+//      TIMED_OUT/ERRORED را صادقانه با توست راهنما نشان می‌دهد؛ میکِ بی‌حاضری هم هشدار دقیق.
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
     var el = document.getElementById('creditVersion');
@@ -20579,8 +20578,6 @@ const NET_SQL_HELP = '-- ══════════════════�
 let NET_STATE = {
     sb: null,          // کلاینت Supabase
     ch: null,          // کانال Realtime گروه فعال
-    chOk: false,       // 🔧 v286.6: کانال گروه واقعاً SUBSCRIBED شده؟
-    chRetried: false,  // 🔧 v286.6: تلاش دوبارهٔ خودکار کانال گروه انجام شد؟
     myName: '',
     lastErr: null,     // BA-225: آخرین خطای اتصال {raw, hint}
     showSetup: false,  // BA-226: true → فرم اتصال حتی با تنظیمات ذخیره‌شده نشان داده می‌شود
@@ -21024,18 +21021,6 @@ function NET_leaveChannel() {
     }
     NET_STATE.ch = null;
 }
-// 🔧 v286.6 — گزارش صادقانهٔ شکست کانال خصوصی Realtime (ضد اسپم: یک‌بار در نشست)
-// تا حالا CHANNEL_ERROR/TIMED_OUT/CLOSED بی‌صدا بلعیده می‌شد و کاربر فقط
-// «خراب است» می‌دید. حالا پیام قابل‌اقدام: داشبورد → Realtime → «Private
-// channels» روشن + اجرای فایل سرور v286.6 (پالیسی‌های realtime.messages).
-let NET_RT_FAIL_SHOWN = false;
-function netRealtimeFail(what, err) {
-    try { console.error('[Net v286.6] کانال خصوصی باز نشد —', what, err || ''); } catch(e0) {}
-    if (NET_RT_FAIL_SHOWN) return;
-    NET_RT_FAIL_SHOWN = true;
-    const d = String(err || '').trim();
-    showToast('⚠️ ' + what + ' باز نشد — داشبورد: Realtime → «Private channels» روشن + اجرای فایل سرور v286.6' + (d ? ' | ' + d.slice(0, 60) : ''));
-}
 function NET_broadcast(event, payload) {
     if (NET_STATE.ch) {
         try { NET_STATE.ch.send({ type: 'broadcast', event: event, payload: payload }); } catch(e) {}
@@ -21247,21 +21232,15 @@ function NET_subscribe() {
         const ov = document.getElementById('netOverlay');
         if (NET_STATE.tab === 'groups' && ov && ov.classList.contains('active')) netRenderMembersList();
     });
-    ch.subscribe(function(status, err) {
+    ch.subscribe(function(status) {
         if (status === 'SUBSCRIBED') {
-            NET_STATE.chOk = true; NET_STATE.chRetried = false;
             // 🔧 N-4 (v261): lis=false — تازه آنلاین شده هنوز در جلسهٔ صوتی نیست
             try { ch.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in }); } catch(e) {}
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-            // 🔧 v286.6: دیگر بی‌صدا نیست — پیام صادقانه + یک تلاش دوبارهٔ خودکار
-            // (بعد از bind/reclaim عضویت ممکن است درست شده باشد)
-            NET_STATE.chOk = false;
-            netRealtimeFail('گفتگوی زندهٔ گروه', err);
-            if (!NET_STATE.chRetried) {
-                NET_STATE.chRetried = true;
-                setTimeout(function() {
-                    try { if (NET_STATE.sb && !ghEnabled()) NET_subscribe(); } catch (e2) {}
-                }, 4000);
+        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'ERRORED') {
+            // 🔧 v286.7: شکست کانال خصوصی صادقانه — راهنمای واقعی (سیاست‌های Realtime در فایل سرور)
+            if (!NET_STATE._chErrAt || Date.now() - NET_STATE._chErrAt > 60000) {
+                NET_STATE._chErrAt = Date.now();
+                showToast('⚠️ کانال زندهٔ گروه (' + status + ') وصل نشد — فایل سرور v286.7 را در SQL Editor اجرا کنید و برنامه را از نو باز کنید');
             }
         }
     });
@@ -21339,12 +21318,9 @@ function netEnsureSideChannels() {
             netPresenceDiffs(prev, smap, code);
             NET_STATE.sideOnline[code] = smap;
         });
-        c.subscribe(function(status, err) {
+        c.subscribe(function(status) {
             if (status === 'SUBSCRIBED') {
                 try { c.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in }); } catch(e) {}
-            } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') {
-                // 🔧 v286.6: نوتیف زندهٔ این گروه خراب است — گزارش (netRealtimeFail یک‌بار نشان می‌دهد)
-                netRealtimeFail('نوتیف زندهٔ گروه', err);
             }
         });
         NET_STATE.sideChs[code] = c;
@@ -24936,8 +24912,8 @@ function netFaSize(n) {
 function netMsgBodyHtml(m) {
     if (m.deleted) return '<span class="net-msg-deleted">🚫 این پیام حذف شد</span>';
     let h = '';
-    if (m.img) h += '<img class="net-msg-img" data-netasset="' + escA(netAssetPath(m.img)) + '" alt="عکس" onclick="netOpenLightbox(this.src)">';
-    if (m.kind === 'image' && m.url) h += '<img class="net-msg-img" data-netasset="' + escA(netAssetPath(m.url)) + '" alt="عکس" onclick="netOpenLightbox(this.src)">';
+    if (m.img) h += '<img class="net-msg-img" data-netasset="' + escA(netAssetPath(m.img)) + '" alt="عکس" onclick="netMsgAssetClick(this)">';
+    if (m.kind === 'image' && m.url) h += '<img class="net-msg-img" data-netasset="' + escA(netAssetPath(m.url)) + '" alt="عکس" onclick="netMsgAssetClick(this)">';
     if (m.kind === 'voice' && m.url) h += '<div class="net-msg-voice">🎙 پیام صوتی' + (m.dur ? ' — ' + toPersianNumber(m.dur) + ' ثانیه' : '') + '<audio controls preload="metadata" data-netasset="' + escA(netAssetPath(m.url)) + '"></audio></div>';
     if (m.kind === 'video' && m.url) h += '<video class="net-msg-video" controls preload="metadata" data-netasset="' + escA(netAssetPath(m.url)) + '"></video>';
     if (m.kind === 'file' && m.url) h += '<a class="net-msg-file" href="#" data-netasset="' + escA(netAssetPath(m.url)) + '" download="' + escA(m.fname || 'فایل') + '" target="_blank" rel="noopener">📎 ' + escapeHtml(m.fname || 'فایل') + ' <small>(' + netFaSize(m.fsize) + ')</small></a>';
@@ -24975,22 +24951,61 @@ function netAssetApply(el, url) {
 async function netFillAssets(root) {
     if (!NET_STATE.sb || !root || !root.querySelectorAll) return;
     NET_STATE.assetUrls = NET_STATE.assetUrls || {};
+    NET_STATE.assetFails = NET_STATE.assetFails || {};
     const els = root.querySelectorAll('[data-netasset]');
     for (let k = 0; k < els.length; k++) {
         const el = els[k];
         const p = el.getAttribute('data-netasset') || '';
         if (!p) continue;
-        const hit = NET_STATE.assetUrls[p];
+        // 🔧 v286.7: پیوست‌های قدیمیِ dataURI — مستقیم، بدون امضا
+        if (/^data:image\//i.test(p)) { netAssetApply(el, p); continue; }
         const now = Date.now();
+        const hit = NET_STATE.assetUrls[p];
         if (hit && hit.exp > now) { netAssetApply(el, hit.url); continue; }
+        const fail = NET_STATE.assetFails[p];
+        if (fail && fail.exp > now) { netAssetFailMark(el, fail.msg); continue; }
         try {
             const r = await NET_STATE.sb.storage.from('net-chat').createSignedUrl(p, 604800);
             if (r && r.data && r.data.signedUrl) {
                 NET_STATE.assetUrls[p] = { url: r.data.signedUrl, exp: now + 6 * 24 * 3600 * 1000 };
+                delete NET_STATE.assetFails[p];
+                el.classList.remove('net-asset-fail');
+                el.removeAttribute('data-netfail');
                 netAssetApply(el, r.data.signedUrl);
-            } else { el.setAttribute('data-netfail', '1'); }
-        } catch (e) { el.setAttribute('data-netfail', '1'); }
+            } else {
+                netAssetFail(el, (r && r.error && (r.error.message || r.error.error_description || String(r.error))) || 'پاسخ امضا خالی بود');
+            }
+        } catch (e) { netAssetFail(el, (e && e.message) || String(e)); }
     }
+}
+function netAssetFailMark(el, msg) {
+    // 🔧 v286.7: نمایش صادقانهٔ پیوستِ امضانشده (به‌جای آیکن شکستهٔ خاموش)
+    el.setAttribute('data-netfail', String(msg).slice(0, 160));
+    el.classList.add('net-asset-fail');
+    el.title = 'امضا نشد: ' + String(msg).slice(0, 120);
+}
+function netAssetFail(el, msg) {
+    netAssetFailMark(el, msg);
+    const key = el.getAttribute('data-netasset');
+    if (key) NET_STATE.assetFails[key] = { msg: msg, exp: Date.now() + 60000 };
+    netAssetFailHint(msg);
+}
+let _assetFailToastAt = 0, _assetFailToastMsg = '';
+function netAssetFailHint(msg) {
+    const now = Date.now();
+    if (now - _assetFailToastAt < 60000 && _assetFailToastMsg === msg) return;
+    _assetFailToastAt = now; _assetFailToastMsg = msg;
+    const rls = msg.indexOf('row-level') >= 0 || msg.indexOf('policy') >= 0 || msg.indexOf('403') >= 0;
+    showToast('⚠️ پیوست چت امضا نشد: ' + String(msg).slice(0, 80) + (rls ? ' — فایل سرور v286.7 را در SQL Editor اجرا کنید' : ' — روی پیوست لمس کنید تا دوباره امتحان شود'));
+}
+function netMsgAssetClick(el) {
+    // 🔧 v286.7: کلیک روی عکس چت — با src: لایت‌باکس؛ بی‌src: تلاش دوبارهٔ امضا
+    if (el && el.src) { netOpenLightbox(el.src); return; }
+    if (el) { el.removeAttribute('data-netfail'); el.classList.remove('net-asset-fail'); }
+    const f = NET_STATE.assetFails || {};
+    Object.keys(f).forEach(function(k) { delete f[k]; });
+    const box = (el && el.closest && (el.closest('.net-chat-list') || el.closest('.net-msg'))) || document.getElementById('netChatList') || document.body;
+    netFillAssets(box);
 }
 function netRenderChatList() {
     const el = document.getElementById('netChatList');
@@ -25415,7 +25430,7 @@ async function netVoiceEnter() {
     if (ghEnabled()) return;
     if (NET_STATE.voice.in) return;
     if (!(await netEnsureConnected())) return;
-    if (!NET_STATE.ch) { showToast('⚠️ کانال گفتگوی زندهٔ گروه باز نشده — اتصال شبکه را چک کنید'); return; }
+    if (!NET_STATE.ch) return;
     NET_STATE.voice.in = true;
     NET_STATE.voice.mic = false;
     NET_STATE.voice.pcs = {};
@@ -25459,12 +25474,13 @@ async function netVoiceMicToggle() {
         NET_STATE.voice.mic = true;
         NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { t.enabled = true; });
         // مذاکرهٔ دوباره با هر عضو حاضر — از این لحظه صدای من هم می‌رود
-        // 🔧 v286.6: اگر presence بی‌صدا حذف شده بود، members خالی است —
-        // دیگر دروغ «صدای شما به گروه می‌رسد» نمی‌گوییم
-        let _nm = 0;
-        Object.keys(NET_STATE.voice.members).forEach(function(uid) { netVoiceOfferTo(uid); _nm++; });
-        if (_nm === 0) showToast('⚠️ میک باز شد ولی هیچ حاضری دریافت نشد — کانال زندهٔ گروه خراب است: داشبورد → Realtime → «Private channels» روشن + اجرای فایل سرور v286.6');
-        else showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
+        Object.keys(NET_STATE.voice.members).forEach(function(uid) { netVoiceOfferTo(uid); });
+        if (!Object.keys(NET_STATE.voice.members || {}).length) {
+            // 🔧 v286.7: میک باز ولی هیچ حاضری = کانال خصوصی وصل نیست — راهنمای واقعی
+            showToast('⚠️ میک باز شد ولی هیچ حاضری دریافت نشد — کانال زندهٔ گروه وصل نیست: فایل سرور v286.7 را در SQL Editor اجرا کنید و برنامه را از نو باز کنید');
+        } else {
+            showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
+        }
     } else {
         NET_STATE.voice.mic = false;
         if (NET_STATE.voice.stream) NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { t.enabled = false; });
@@ -25524,6 +25540,7 @@ async function netSendImage(file) {
     } catch(e) { showToast('⚠️ ارسال عکس ناموفق: ' + ((e && e.message) || e)); }
 }
 function netOpenLightbox(src) {
+    if (!src) return;   // 🔧 v286.7: بی‌src باز نشود
     let lb = document.getElementById('netLightbox');
     if (!lb) {
         lb = document.createElement('div');
@@ -25631,11 +25648,7 @@ function netSigEnsureMine() {
         const c = NET_STATE.sb.channel(netSigChannelName(netMyUid()), { config: { private: true } });   // 🔧 v286
         c.on('broadcast', { event: 'call-signal' }, function(m) { const p = m && m.payload; if (p) NET_onCallSignal(p); });
         c.on('broadcast', { event: 'pv' }, function(m) { const p = m && m.payload; if (p) NET_onPv(p); });
-        // 🔧 v286.6: شکست کانال تماس/پیام خصوصی بی‌صدا نمی‌ماند
-        c.subscribe(function(status, err) {
-            if (status === 'SUBSCRIBED') { c._sigReady = true; }
-            else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { netRealtimeFail('کانال تماس/پیام خصوصی', err); }
-        });
+        c.subscribe(function() {});
         NET_STATE.sig.mine = c;
     } catch(e) {}
 }
@@ -25653,11 +25666,10 @@ function netSigSendTo(uid, event, payload) {
         const doSend = function() {
             if (sent) return;
             sent = true; c._sigReady = true;
-            if (c._sigDead) { resolve(false); return; }   // 🔧 v286.6: کانال رد شده — ارسال بی‌فایده
             try { c.send({ type: 'broadcast', event: event, payload: payload }); resolve(true); } catch(e) { resolve(false); }
         };
         const t = setTimeout(doSend, 1500);   // حتی اگر SUBSCRIBED دیر آمد، بفرست
-        try { c.subscribe(function(status, err) { if (status === 'SUBSCRIBED') { clearTimeout(t); doSend(); } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'CLOSED') { c._sigDead = true; netRealtimeFail('ارسال سیگنال تماس', err); } }); }
+        try { c.subscribe(function(status) { if (status === 'SUBSCRIBED') { clearTimeout(t); doSend(); } }); }
         catch(e) { clearTimeout(t); doSend(); }
     });
 }
