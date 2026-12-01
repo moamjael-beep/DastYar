@@ -4910,6 +4910,8 @@ body.locked .header-actions button {
 .net-presence-row { font-size:11.5px; color:#b2ebf2; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
 .net-presence-label { color:#78909c; }
 .net-presence-chip { background:#173f4a; border-radius:10px; padding:2px 8px; }
+/* 🔧 v286.8: نتیجهٔ تشخیص کانال زنده — پایدار و قابل اسکرین‌شات */
+.net-livediag { font-size:11px; color:#ffcc80; margin-top:5px; line-height:1.7; }
 .net-empty-inline { color:#607d8b; }
 .net-voice-row { margin-top:6px; display:flex; flex-wrap:wrap; gap:6px; }
 .net-msg-img { max-width:70%; max-height:220px; border-radius:10px; display:block; cursor:zoom-in; margin-top:4px; }
@@ -8910,7 +8912,7 @@ body.locked .header-actions button {
 //         در لیست محلی + کادر «بازیابی چندگروهی با کد» در تب شبکه
 //   قانون صفر: جریان restart/watchdog رکوردرها و پروتکل شبکه دست نخورد.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v286.7-2026-11-30-rt-media-fix';
+const APP_VERSION = 'v286.8-2026-12-01-rt-diag';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v286.7-2026-11-30 (گزارش کاربر: «عکس‌ها در چت دیده نمی‌شوند + چت صوتی در گروه خراب است») —
 //   ۱) تشخیص با پروب: باکت net-chat موجود و خصوصی است و پیام‌ها درج می‌شوند → عکس‌ها
@@ -8924,6 +8926,14 @@ console.log('[Page] APP_VERSION =', APP_VERSION);
 //      (سند رسمی: دو سیاست select/insert روی realtime.messages لازم است) — فایل
 //      server-security-v286.7.sql اضافه شد؛ subscribe وضعیت‌های CHANNEL_ERROR/
 //      TIMED_OUT/ERRORED را صادقانه با توست راهنما نشان می‌دهد؛ میکِ بی‌حاضری هم هشدار دقیق.
+// 🔧 v286.8-2026-12-01 (گزارش کاربر: «صوتی هنوز خراب است ولی عکس‌ها درست شد») — پروب از
+//   بیرون: وب‌سوک Realtime باز می‌شود ولی phoenix حتی heartbeat را جواب نمی‌دهد؛ REST
+//   broadcast همان لحظه 202 می‌دهد → مشکل لایهٔ وب‌سوک سرویس است نه سیاست‌های SQL.
+//   تشخیصگر روی دستگاه: netRealtimeProbe (heartbeat خام) با ۳ کلید موازی — کلید فعلی/
+//   خراب/JWT کاربر: «🔑 کلید ناسازگار → جایگزینی با anon قدیمی» یا «🛑 سرویس بی‌پاسخ →
+//   Restart project». دکمهٔ 🔧 تشخیص کانال در سربرگ چت + نتیجهٔ پایدار (.net-livediag)
+//   + اجرای خودکار در شاخهٔ خطای subscribe. علت محتمل دوم: بازیابی بکاپ slot
+//   ریپلیکیشن Realtime را خراب کرده.
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
     var el = document.getElementById('creditVersion');
@@ -21237,10 +21247,11 @@ function NET_subscribe() {
             // 🔧 N-4 (v261): lis=false — تازه آنلاین شده هنوز در جلسهٔ صوتی نیست
             try { ch.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in }); } catch(e) {}
         } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'ERRORED') {
-            // 🔧 v286.7: شکست کانال خصوصی صادقانه — راهنمای واقعی (سیاست‌های Realtime در فایل سرور)
+            // 🔧 v286.8: شکست کانال خصوصی صادقانه + تشخیصگر خودکار (کلید ناسازگار یا سرویس بی‌پاسخ)
             if (!NET_STATE._chErrAt || Date.now() - NET_STATE._chErrAt > 60000) {
                 NET_STATE._chErrAt = Date.now();
-                showToast('⚠️ کانال زندهٔ گروه (' + status + ') وصل نشد — فایل سرور v286.7 را در SQL Editor اجرا کنید و برنامه را از نو باز کنید');
+                showToast('⚠️ کانال زندهٔ گروه (' + status + ') وصل نشد — 🔧 تشخیص کانال علت دقیق را نشان می‌دهد');
+                if (!NET_STATE._diagBusy) { NET_STATE._diagBusy = true; netLiveDiagnose().finally(function() { NET_STATE._diagBusy = false; }); }
             }
         }
     });
@@ -25327,8 +25338,50 @@ function netRenderChatHeader() {
     }
     const stay = netStayChat();
     btns += '<button class="net-btn small' + (stay ? '' : ' secondary') + '" onclick="netToggleStayChat()">🚪 ترک چت: ' + (stay ? 'فعال' : 'غیرفعال') + '</button>';
+    btns += '<button class="net-btn small secondary" onclick="netLiveDiagnose()" title="تشخیص وب‌سوک Realtime">🔧 تشخیص کانال</button>';   // 🔧 v286.8
+    const diag = NET_STATE.liveDiag && NET_STATE.liveDiag.verdict ? '<div class="net-livediag">' + escapeHtml(NET_STATE.liveDiag.verdict)
+        + (NET_STATE.liveDiag.fix === 'key' ? ' — داشبورد ← Settings ← API ← کلید «anon public» قدیمی (شروع با eyJ) را کپی کنید؛ در برنامه: پنل شبکه ← تنظیمات ← «کلید عمومی» را جایگزین و ذخیره کنید؛ بعد برنامه را از نو باز کنید.'
+        : NET_STATE.liveDiag.fix === 'restart' ? ' — داشبورد ← Settings ← General ← «Restart project» بزنید (بازیابی بکاپ، slot ریپلیکیشن Realtime را خراب می‌کند)؛ بعد برنامه را از نو باز کنید.' : '') + '</div>' : '';
     el.innerHTML = '<div class="net-presence-row"><span class="net-presence-label">حاضر در چت:</span>' + (names || '<span class="net-empty-inline">—</span>') + '</div>'
-        + '<div class="net-voice-row">' + btns + '</div>';
+        + '<div class="net-voice-row">' + btns + '</div>' + diag;
+}
+// 🔧 v286.8: تشخیصگر لایهٔ وب‌سوک Realtime — پروب phoenix با ۳ کلید به‌صورت موازی
+// («کلید Publishable پذیرفته نمی‌شود» یا «سرویس بی‌پاسخ») — نتیجه پایدار در سربرگ چت.
+function netRealtimeProbe(key, ms) {
+    return new Promise(function(resolve) {
+        const st = netSettings();
+        const base = String((st && st.url) || (NET_DEFAULTS && NET_DEFAULTS.url) || '').replace(/^http/i, 'ws').replace(/\/+$/, '');
+        let ws, settled = false;
+        const fin = function(v) { if (!settled) { settled = true; try { if (ws) ws.close(); } catch(e) {} resolve(v); } };
+        try { ws = new WebSocket(base + '/realtime/v1/websocket?vsn=2.0.0&apikey=' + encodeURIComponent(key || '')); }
+        catch (e) { fin('error'); return; }
+        const t = setTimeout(function() { fin('silent'); }, ms || 6000);
+        ws.onopen = function() { try { ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: '1' })); } catch(e2) {} };
+        ws.onmessage = function() { clearTimeout(t); fin('reply'); };
+        ws.onerror = function() { clearTimeout(t); fin('error'); };
+        ws.onclose = function() { clearTimeout(t); fin('silent'); };
+    });
+}
+async function netLiveDiagnose() {
+    if (!NET_STATE.sb) { showToast('اول اتصال شبکه را وصل کنید'); return null; }
+    const st = netSettings();
+    const curKey = (st && st.key) || (NET_DEFAULTS && NET_DEFAULTS.key);
+    let jwt = '';
+    try { const sr = await NET_STATE.sb.auth.getSession(); jwt = (sr && sr.data && sr.data.session && sr.data.session.access_token) || ''; } catch(e) {}
+    const r = await Promise.all([
+        netRealtimeProbe(curKey, 6000),
+        netRealtimeProbe('sb_publishable_diagnostic-junk', 5000),
+        jwt ? netRealtimeProbe(jwt, 6000) : Promise.resolve('none')
+    ]);
+    const rr = { cur: r[0], junk: r[1], jwt: r[2] };
+    let verdict, fix = '';
+    if (rr.cur === 'reply') { verdict = '✅ وب‌سوک Realtime جواب می‌دهد — مشکل کانال گذرا بود؛ برنامه را از نو باز کنید'; }
+    else if (rr.jwt === 'reply') { verdict = '🔑 کلید Publishable با سرویس Realtime پروژه سازگار نیست (کلیدهای جدید را نمی‌شناسد)'; fix = 'key'; }
+    else { verdict = '🛑 سرویس Realtime پروژه بی‌پاسخ است (وب‌سوک باز می‌شود ولی هیچ پیامی جواب نمی‌گیرد' + (rr.jwt === 'none' ? ' — نشست ورود هم نبود)' : ')'); fix = 'restart'; }
+    NET_STATE.liveDiag = { r: rr, verdict: verdict, fix: fix, at: Date.now() };
+    netRenderChatHeader();
+    console.log('[RT-Diag]', JSON.stringify(rr));
+    return NET_STATE.liveDiag;
 }
 // BA-232: گفتگوی صوتی گروهی — mesh WebRTC؛ صوت هر عضو به همهٔ اعضای حاضر.
 // عنصر audio هر طرف مقصد به body اضافه می‌شود تا با بستن پنل صدا قطع نشود.
@@ -25477,7 +25530,7 @@ async function netVoiceMicToggle() {
         Object.keys(NET_STATE.voice.members).forEach(function(uid) { netVoiceOfferTo(uid); });
         if (!Object.keys(NET_STATE.voice.members || {}).length) {
             // 🔧 v286.7: میک باز ولی هیچ حاضری = کانال خصوصی وصل نیست — راهنمای واقعی
-            showToast('⚠️ میک باز شد ولی هیچ حاضری دریافت نشد — کانال زندهٔ گروه وصل نیست: فایل سرور v286.7 را در SQL Editor اجرا کنید و برنامه را از نو باز کنید');
+            showToast('⚠️ میک باز شد ولی هیچ حاضری دریافت نشد — کانال زندهٔ گروه وصل نیست؛ 🔧 تشخیص کانال علت دقیق را نشان می‌دهد');   // 🔧 v286.8
         } else {
             showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
         }
