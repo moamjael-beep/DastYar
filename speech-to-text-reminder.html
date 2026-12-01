@@ -4910,13 +4910,9 @@ body.locked .header-actions button {
 .net-presence-row { font-size:11.5px; color:#b2ebf2; display:flex; flex-wrap:wrap; gap:4px; align-items:center; }
 .net-presence-label { color:#78909c; }
 .net-presence-chip { background:#173f4a; border-radius:10px; padding:2px 8px; }
-/* 🔧 v286.8: نتیجهٔ تشخیص کانال زنده — پایدار و قابل اسکرین‌شات */
-.net-livediag { font-size:11px; color:#ffcc80; margin-top:5px; line-height:1.7; }
 .net-empty-inline { color:#607d8b; }
 .net-voice-row { margin-top:6px; display:flex; flex-wrap:wrap; gap:6px; }
 .net-msg-img { max-width:70%; max-height:220px; border-radius:10px; display:block; cursor:zoom-in; margin-top:4px; }
-/* 🔧 v286.7: پیوست امضانشده — کادر dashed؛ لمس = تلاش دوباره */
-.net-asset-fail { min-height:42px; min-width:130px; background:rgba(255,255,255,.07); border:1.5px dashed #90a4ae; border-radius:10px; }
 /* ─── v259 (L): پیوست‌های چت، منوی پیام، نوار نوتیف ─── */
 .net-msg-voice { margin-top:4px; font-size:12px; }
 /* 🔧 S (v266) — BA-259: ارتفاع ثابت ۳۴px پلیر صوت روی موبایل از کادر سرریز
@@ -8912,28 +8908,8 @@ body.locked .header-actions button {
 //         در لیست محلی + کادر «بازیابی چندگروهی با کد» در تب شبکه
 //   قانون صفر: جریان restart/watchdog رکوردرها و پروتکل شبکه دست نخورد.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v286.8-2026-12-01-rt-diag';
+const APP_VERSION = 'v286.5-2026-11-30-ev-auto-server';
 console.log('[Page] APP_VERSION =', APP_VERSION);
-// 🔧 v286.7-2026-11-30 (گزارش کاربر: «عکس‌ها در چت دیده نمی‌شوند + چت صوتی در گروه خراب است») —
-//   ۱) تشخیص با پروب: باکت net-chat موجود و خصوصی است و پیام‌ها درج می‌شوند → عکس‌ها
-//      ارسال شده‌اند؛ createSignedUrl شکست می‌خورد (سیاست select روی storage.objects)
-//      و img بی‌src با آیکن شکسته می‌ماند.
-//   ۲) netFillAssets: خطای واقعی امضا گرفته می‌شود (data-netfail + کلاس + title)؛
-//      کش شکست ۶۰ثانیه‌ای (امضای تکراری هر رندر نه)؛ توست ضداسپم با پیام واقعی + راهنما؛
-//      کلیک روی پیوستِ بی‌src = تلاش دوبارهٔ امضا؛ پیوست‌های dataURI مستقیم؛
-//      lightbox با src خالی باز نمی‌شود.
-//   ۳) چت صوتی زنده: کانال‌ها private:true بودند ولی سرور سیاست‌های Realtime نداشت
-//      (سند رسمی: دو سیاست select/insert روی realtime.messages لازم است) — فایل
-//      server-security-v286.7.sql اضافه شد؛ subscribe وضعیت‌های CHANNEL_ERROR/
-//      TIMED_OUT/ERRORED را صادقانه با توست راهنما نشان می‌دهد؛ میکِ بی‌حاضری هم هشدار دقیق.
-// 🔧 v286.8-2026-12-01 (گزارش کاربر: «صوتی هنوز خراب است ولی عکس‌ها درست شد») — پروب از
-//   بیرون: وب‌سوک Realtime باز می‌شود ولی phoenix حتی heartbeat را جواب نمی‌دهد؛ REST
-//   broadcast همان لحظه 202 می‌دهد → مشکل لایهٔ وب‌سوک سرویس است نه سیاست‌های SQL.
-//   تشخیصگر روی دستگاه: netRealtimeProbe (heartbeat خام) با ۳ کلید موازی — کلید فعلی/
-//   خراب/JWT کاربر: «🔑 کلید ناسازگار → جایگزینی با anon قدیمی» یا «🛑 سرویس بی‌پاسخ →
-//   Restart project». دکمهٔ 🔧 تشخیص کانال در سربرگ چت + نتیجهٔ پایدار (.net-livediag)
-//   + اجرای خودکار در شاخهٔ خطای subscribe. علت محتمل دوم: بازیابی بکاپ slot
-//   ریپلیکیشن Realtime را خراب کرده.
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
     var el = document.getElementById('creditVersion');
@@ -21246,13 +21222,6 @@ function NET_subscribe() {
         if (status === 'SUBSCRIBED') {
             // 🔧 N-4 (v261): lis=false — تازه آنلاین شده هنوز در جلسهٔ صوتی نیست
             try { ch.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in }); } catch(e) {}
-        } else if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT' || status === 'ERRORED') {
-            // 🔧 v286.8: شکست کانال خصوصی صادقانه + تشخیصگر خودکار (کلید ناسازگار یا سرویس بی‌پاسخ)
-            if (!NET_STATE._chErrAt || Date.now() - NET_STATE._chErrAt > 60000) {
-                NET_STATE._chErrAt = Date.now();
-                showToast('⚠️ کانال زندهٔ گروه (' + status + ') وصل نشد — 🔧 تشخیص کانال علت دقیق را نشان می‌دهد');
-                if (!NET_STATE._diagBusy) { NET_STATE._diagBusy = true; netLiveDiagnose().finally(function() { NET_STATE._diagBusy = false; }); }
-            }
         }
     });
     NET_STATE.ch = ch;
@@ -24923,8 +24892,8 @@ function netFaSize(n) {
 function netMsgBodyHtml(m) {
     if (m.deleted) return '<span class="net-msg-deleted">🚫 این پیام حذف شد</span>';
     let h = '';
-    if (m.img) h += '<img class="net-msg-img" data-netasset="' + escA(netAssetPath(m.img)) + '" alt="عکس" onclick="netMsgAssetClick(this)">';
-    if (m.kind === 'image' && m.url) h += '<img class="net-msg-img" data-netasset="' + escA(netAssetPath(m.url)) + '" alt="عکس" onclick="netMsgAssetClick(this)">';
+    if (m.img) h += '<img class="net-msg-img" data-netasset="' + escA(netAssetPath(m.img)) + '" alt="عکس" onclick="netOpenLightbox(this.src)">';
+    if (m.kind === 'image' && m.url) h += '<img class="net-msg-img" data-netasset="' + escA(netAssetPath(m.url)) + '" alt="عکس" onclick="netOpenLightbox(this.src)">';
     if (m.kind === 'voice' && m.url) h += '<div class="net-msg-voice">🎙 پیام صوتی' + (m.dur ? ' — ' + toPersianNumber(m.dur) + ' ثانیه' : '') + '<audio controls preload="metadata" data-netasset="' + escA(netAssetPath(m.url)) + '"></audio></div>';
     if (m.kind === 'video' && m.url) h += '<video class="net-msg-video" controls preload="metadata" data-netasset="' + escA(netAssetPath(m.url)) + '"></video>';
     if (m.kind === 'file' && m.url) h += '<a class="net-msg-file" href="#" data-netasset="' + escA(netAssetPath(m.url)) + '" download="' + escA(m.fname || 'فایل') + '" target="_blank" rel="noopener">📎 ' + escapeHtml(m.fname || 'فایل') + ' <small>(' + netFaSize(m.fsize) + ')</small></a>';
@@ -24962,61 +24931,22 @@ function netAssetApply(el, url) {
 async function netFillAssets(root) {
     if (!NET_STATE.sb || !root || !root.querySelectorAll) return;
     NET_STATE.assetUrls = NET_STATE.assetUrls || {};
-    NET_STATE.assetFails = NET_STATE.assetFails || {};
     const els = root.querySelectorAll('[data-netasset]');
     for (let k = 0; k < els.length; k++) {
         const el = els[k];
         const p = el.getAttribute('data-netasset') || '';
         if (!p) continue;
-        // 🔧 v286.7: پیوست‌های قدیمیِ dataURI — مستقیم، بدون امضا
-        if (/^data:image\//i.test(p)) { netAssetApply(el, p); continue; }
-        const now = Date.now();
         const hit = NET_STATE.assetUrls[p];
+        const now = Date.now();
         if (hit && hit.exp > now) { netAssetApply(el, hit.url); continue; }
-        const fail = NET_STATE.assetFails[p];
-        if (fail && fail.exp > now) { netAssetFailMark(el, fail.msg); continue; }
         try {
             const r = await NET_STATE.sb.storage.from('net-chat').createSignedUrl(p, 604800);
             if (r && r.data && r.data.signedUrl) {
                 NET_STATE.assetUrls[p] = { url: r.data.signedUrl, exp: now + 6 * 24 * 3600 * 1000 };
-                delete NET_STATE.assetFails[p];
-                el.classList.remove('net-asset-fail');
-                el.removeAttribute('data-netfail');
                 netAssetApply(el, r.data.signedUrl);
-            } else {
-                netAssetFail(el, (r && r.error && (r.error.message || r.error.error_description || String(r.error))) || 'پاسخ امضا خالی بود');
-            }
-        } catch (e) { netAssetFail(el, (e && e.message) || String(e)); }
+            } else { el.setAttribute('data-netfail', '1'); }
+        } catch (e) { el.setAttribute('data-netfail', '1'); }
     }
-}
-function netAssetFailMark(el, msg) {
-    // 🔧 v286.7: نمایش صادقانهٔ پیوستِ امضانشده (به‌جای آیکن شکستهٔ خاموش)
-    el.setAttribute('data-netfail', String(msg).slice(0, 160));
-    el.classList.add('net-asset-fail');
-    el.title = 'امضا نشد: ' + String(msg).slice(0, 120);
-}
-function netAssetFail(el, msg) {
-    netAssetFailMark(el, msg);
-    const key = el.getAttribute('data-netasset');
-    if (key) NET_STATE.assetFails[key] = { msg: msg, exp: Date.now() + 60000 };
-    netAssetFailHint(msg);
-}
-let _assetFailToastAt = 0, _assetFailToastMsg = '';
-function netAssetFailHint(msg) {
-    const now = Date.now();
-    if (now - _assetFailToastAt < 60000 && _assetFailToastMsg === msg) return;
-    _assetFailToastAt = now; _assetFailToastMsg = msg;
-    const rls = msg.indexOf('row-level') >= 0 || msg.indexOf('policy') >= 0 || msg.indexOf('403') >= 0;
-    showToast('⚠️ پیوست چت امضا نشد: ' + String(msg).slice(0, 80) + (rls ? ' — فایل سرور v286.7 را در SQL Editor اجرا کنید' : ' — روی پیوست لمس کنید تا دوباره امتحان شود'));
-}
-function netMsgAssetClick(el) {
-    // 🔧 v286.7: کلیک روی عکس چت — با src: لایت‌باکس؛ بی‌src: تلاش دوبارهٔ امضا
-    if (el && el.src) { netOpenLightbox(el.src); return; }
-    if (el) { el.removeAttribute('data-netfail'); el.classList.remove('net-asset-fail'); }
-    const f = NET_STATE.assetFails || {};
-    Object.keys(f).forEach(function(k) { delete f[k]; });
-    const box = (el && el.closest && (el.closest('.net-chat-list') || el.closest('.net-msg'))) || document.getElementById('netChatList') || document.body;
-    netFillAssets(box);
 }
 function netRenderChatList() {
     const el = document.getElementById('netChatList');
@@ -25338,50 +25268,8 @@ function netRenderChatHeader() {
     }
     const stay = netStayChat();
     btns += '<button class="net-btn small' + (stay ? '' : ' secondary') + '" onclick="netToggleStayChat()">🚪 ترک چت: ' + (stay ? 'فعال' : 'غیرفعال') + '</button>';
-    btns += '<button class="net-btn small secondary" onclick="netLiveDiagnose()" title="تشخیص وب‌سوک Realtime">🔧 تشخیص کانال</button>';   // 🔧 v286.8
-    const diag = NET_STATE.liveDiag && NET_STATE.liveDiag.verdict ? '<div class="net-livediag">' + escapeHtml(NET_STATE.liveDiag.verdict)
-        + (NET_STATE.liveDiag.fix === 'key' ? ' — داشبورد ← Settings ← API ← کلید «anon public» قدیمی (شروع با eyJ) را کپی کنید؛ در برنامه: پنل شبکه ← تنظیمات ← «کلید عمومی» را جایگزین و ذخیره کنید؛ بعد برنامه را از نو باز کنید.'
-        : NET_STATE.liveDiag.fix === 'restart' ? ' — داشبورد ← Settings ← General ← «Restart project» بزنید (بازیابی بکاپ، slot ریپلیکیشن Realtime را خراب می‌کند)؛ بعد برنامه را از نو باز کنید.' : '') + '</div>' : '';
     el.innerHTML = '<div class="net-presence-row"><span class="net-presence-label">حاضر در چت:</span>' + (names || '<span class="net-empty-inline">—</span>') + '</div>'
-        + '<div class="net-voice-row">' + btns + '</div>' + diag;
-}
-// 🔧 v286.8: تشخیصگر لایهٔ وب‌سوک Realtime — پروب phoenix با ۳ کلید به‌صورت موازی
-// («کلید Publishable پذیرفته نمی‌شود» یا «سرویس بی‌پاسخ») — نتیجه پایدار در سربرگ چت.
-function netRealtimeProbe(key, ms) {
-    return new Promise(function(resolve) {
-        const st = netSettings();
-        const base = String((st && st.url) || (NET_DEFAULTS && NET_DEFAULTS.url) || '').replace(/^http/i, 'ws').replace(/\/+$/, '');
-        let ws, settled = false;
-        const fin = function(v) { if (!settled) { settled = true; try { if (ws) ws.close(); } catch(e) {} resolve(v); } };
-        try { ws = new WebSocket(base + '/realtime/v1/websocket?vsn=2.0.0&apikey=' + encodeURIComponent(key || '')); }
-        catch (e) { fin('error'); return; }
-        const t = setTimeout(function() { fin('silent'); }, ms || 6000);
-        ws.onopen = function() { try { ws.send(JSON.stringify({ topic: 'phoenix', event: 'heartbeat', payload: {}, ref: '1' })); } catch(e2) {} };
-        ws.onmessage = function() { clearTimeout(t); fin('reply'); };
-        ws.onerror = function() { clearTimeout(t); fin('error'); };
-        ws.onclose = function() { clearTimeout(t); fin('silent'); };
-    });
-}
-async function netLiveDiagnose() {
-    if (!NET_STATE.sb) { showToast('اول اتصال شبکه را وصل کنید'); return null; }
-    const st = netSettings();
-    const curKey = (st && st.key) || (NET_DEFAULTS && NET_DEFAULTS.key);
-    let jwt = '';
-    try { const sr = await NET_STATE.sb.auth.getSession(); jwt = (sr && sr.data && sr.data.session && sr.data.session.access_token) || ''; } catch(e) {}
-    const r = await Promise.all([
-        netRealtimeProbe(curKey, 6000),
-        netRealtimeProbe('sb_publishable_diagnostic-junk', 5000),
-        jwt ? netRealtimeProbe(jwt, 6000) : Promise.resolve('none')
-    ]);
-    const rr = { cur: r[0], junk: r[1], jwt: r[2] };
-    let verdict, fix = '';
-    if (rr.cur === 'reply') { verdict = '✅ وب‌سوک Realtime جواب می‌دهد — مشکل کانال گذرا بود؛ برنامه را از نو باز کنید'; }
-    else if (rr.jwt === 'reply') { verdict = '🔑 کلید Publishable با سرویس Realtime پروژه سازگار نیست (کلیدهای جدید را نمی‌شناسد)'; fix = 'key'; }
-    else { verdict = '🛑 سرویس Realtime پروژه بی‌پاسخ است (وب‌سوک باز می‌شود ولی هیچ پیامی جواب نمی‌گیرد' + (rr.jwt === 'none' ? ' — نشست ورود هم نبود)' : ')'); fix = 'restart'; }
-    NET_STATE.liveDiag = { r: rr, verdict: verdict, fix: fix, at: Date.now() };
-    netRenderChatHeader();
-    console.log('[RT-Diag]', JSON.stringify(rr));
-    return NET_STATE.liveDiag;
+        + '<div class="net-voice-row">' + btns + '</div>';
 }
 // BA-232: گفتگوی صوتی گروهی — mesh WebRTC؛ صوت هر عضو به همهٔ اعضای حاضر.
 // عنصر audio هر طرف مقصد به body اضافه می‌شود تا با بستن پنل صدا قطع نشود.
@@ -25528,12 +25416,7 @@ async function netVoiceMicToggle() {
         NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { t.enabled = true; });
         // مذاکرهٔ دوباره با هر عضو حاضر — از این لحظه صدای من هم می‌رود
         Object.keys(NET_STATE.voice.members).forEach(function(uid) { netVoiceOfferTo(uid); });
-        if (!Object.keys(NET_STATE.voice.members || {}).length) {
-            // 🔧 v286.7: میک باز ولی هیچ حاضری = کانال خصوصی وصل نیست — راهنمای واقعی
-            showToast('⚠️ میک باز شد ولی هیچ حاضری دریافت نشد — کانال زندهٔ گروه وصل نیست؛ 🔧 تشخیص کانال علت دقیق را نشان می‌دهد');   // 🔧 v286.8
-        } else {
-            showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
-        }
+        showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
     } else {
         NET_STATE.voice.mic = false;
         if (NET_STATE.voice.stream) NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { t.enabled = false; });
@@ -25593,7 +25476,6 @@ async function netSendImage(file) {
     } catch(e) { showToast('⚠️ ارسال عکس ناموفق: ' + ((e && e.message) || e)); }
 }
 function netOpenLightbox(src) {
-    if (!src) return;   // 🔧 v286.7: بی‌src باز نشود
     let lb = document.getElementById('netLightbox');
     if (!lb) {
         lb = document.createElement('div');
