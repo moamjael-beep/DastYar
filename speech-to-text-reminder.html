@@ -627,43 +627,23 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     line-height: 1.9;
 }
 .item.expanded .item-details { display: block; }
-.item.expanded .item-text {
-    white-space: normal;
-    overflow: visible;
-}
-
-/* When expanded: rearrange to show full text with generous space,
-   and put remaining-time badge below text (not beside it) */
+/* 🔧 v287.2: item-text دیگه داخل item-row نیست (به .task-text-box منتقل شد) —
+   قوانین قدیمی expanded رویش اثر نمی‌گذارند و حذف شدند تا با کادر جدید
+   تمیز نکنند. */
+/* 🔧 v287.2: موقع باز شدن، ردیف نشان‌ها/تگ‌ها/پین ستونی می‌شود تا هیچ
+   عنصری کنار عنصر دیگر فشرده نشود؛ متن در .task-text-box مستقل است. */
 .item.expanded .item-row {
     flex-direction: column;
     align-items: stretch;
     min-height: auto;
     padding: 4px 0 0 0;
 }
-/* When expanded, show the full task text in the item-row at the top
-   (multi-line, full-width). The duplicate `.text-box` inside
-   `.item-details` is REMOVED from the HTML so the text appears only
-   once — here, in the item-row. Re-enable text selection on the
-   expanded text so the user can copy it if needed. */
-.item.expanded .item-text {
-    white-space: normal;
-    overflow: visible;
-    text-overflow: clip;
-    line-height: 1.8;
-    padding: 4px 0 12px 0;
-    font-size: 13.5px;  /* 🔧 ریزتر شد (از 14.5px به 13.5px) */
-    font-weight: 600;
-    min-height: 3em;
-    /* Allow text selection on the expanded text (for copy/paste) */
-    -webkit-user-select: text;
-    -moz-user-select: text;
-    -ms-user-select: text;
-    user-select: text;
-}
-/* 🔧 v287.1 (الزام کاربر): کادر متمایز متن تسک در بالای جزئیات — عرض کامل
-   جزییات و ارتفاع حداقل ۵ خط. متن داخل کادر در سمت راست (RTL) و عمودی،
-   با بک‌گراند متمایز و حاشیه، چیده می‌شود. کلیدها در زیر آن تا پایین صفحه. */
-.item.expanded .item-text {
+/* 🔧 v287.1 → v287.2 (الزام کاربر): کادر متمایز متن تسک در بالای جزئیات —
+   عرض کامل، ارتفاع حداقل ۵ خط. 🔧 v287.2: متن حالا بلوک مستقل
+   .task-text-box است (بیرون از item-row فشاری) — دیگر کنار نشان‌ها/
+   تگ‌ها/پین گیر نمی‌کند و «سمت راست» نمی‌ماند؛ تمام‌عرض بالای جزییات است. */
+.task-text-box .item-text {
+    display: block;
     background: linear-gradient(135deg, rgba(10,126,164,0.22), rgba(10,126,164,0.10));
     border: 1.5px solid rgba(10,126,164,0.55);
     border-right: 4px solid #0a7ea4;
@@ -672,7 +652,6 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     margin: 4px 0 12px 0;
     min-height: 7.5em;          /* حداقل ۵ خط با line-height 1.5 */
     line-height: 1.5;
-    display: block;
     width: 100%;
     box-sizing: border-box;
     font-size: 14.5px;
@@ -681,12 +660,14 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     box-shadow: 0 2px 8px rgba(0,0,0,0.18);
     word-wrap: break-word;
     overflow-wrap: break-word;
+    white-space: normal;
+    overflow: visible;
     -webkit-user-select: text;
     user-select: text;
 }
 .item.expanded .item-remaining {
-    /* 🔧 v287.1: موقع expanded به‌جای absolute پین‌شده، به‌صورت badge زیر
-       کادر متن چیده می‌شود تا با کادر متمایز متن هماهنگ باشد. */
+    /* 🔧 v287.2: badge زمان باقی‌مانده — چون item-row حالا ستونی است
+       (expanded)، این badge زیر نشان‌ها در همان row می‌ماند؛ استایل badge. */
     position: static;
     display: inline-block;
     font-size: 11px;
@@ -694,8 +675,10 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     font-weight: 700;
     background: rgba(0,0,0,0.30);
     border-radius: 8px;
-    margin: 0 0 10px 0;
+    margin: 0;
     align-self: flex-end;
+    max-width: 100%;
+    white-space: normal;
     z-index: 5;
 }
 
@@ -8924,7 +8907,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v287.1-2026-12-02-task-card';
+const APP_VERSION = 'v287.2-2026-12-02-voice-taskcard';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15291,6 +15274,10 @@ function renderTasksView(groupId) {
         if (item.cancelled == true) { const m = document.createElement('div'); m.className='item-done-mark'; m.textContent='✕'; m.style.color='#E53935'; row.appendChild(m); }
         if (item.suspended == true) { const m = document.createElement('div'); m.className='item-done-mark'; m.textContent='⏸'; m.style.color='#FFB74D'; row.appendChild(m); }
         const textEl = document.createElement('div'); textEl.className='item-text'; textEl.textContent=item.text; row.appendChild(textEl);
+        // 🔧 v287.2 (الزام کاربر): کادر متن تسک نباید داخل item-row فشاری
+        // (کنار نشان‌ها/تگ‌ها/پین) بماند — بعد از ساخت row، متن به بلوک مستقل
+        // تمام‌عرض «task-text-box» منتقل می‌شود که بالای جزئیات می‌نشیند.
+        const textBox = document.createElement('div'); textBox.className='task-text-box'; textBox.appendChild(textEl);
         // 🔧 BA-236: عناصر شبکه روی تسک‌های همگام‌شده از پنل شبکه
         // 🔧 Q (v264): تگ شبکه بدون آیکون 🛰️ — «👤 نام مسئول» کافی است؛
         // تسک شبکه‌ایِ بدون مسئول فقط «🏷️ شبکه» می‌گیرد.
@@ -15374,6 +15361,8 @@ function renderTasksView(groupId) {
             }</div>
         `;
         div.appendChild(row);
+        // 🔧 v287.2: کادر متن متمایز — زیر ردیف نشان‌ها، بالای جزئیات (تمام‌عرض)
+        div.appendChild(textBox);
         div.appendChild(details);
         if (_sv) {
             // 🔧 v283.2: قفل کنترل‌ها — کاربر فقط می‌بیند و فقط می‌تواند ببندد
@@ -21121,11 +21110,17 @@ function NET_subscribe() {
     ch.on('broadcast', { event: 'voice-here' }, function(m) {
         const p = m && m.payload;
         if (!p || !p.uid || p.uid === netMyUid()) return;
-        if (!NET_STATE.voice.members[p.uid]) {
-            NET_STATE.voice.members[p.uid] = { name: p.name || 'کاربر', mic: !!p.mic };
-            netRenderChatHeader();
-            if (NET_STATE.voice.in && netMyUid() < p.uid) netVoiceOfferTo(p.uid);
-        }
+        // 🔧 v287.2: قبلاً اگر voice-join قبلاً عضو را در members ثبت
+        // کرده بود، این بلوک بی‌اثر می‌شد و مذاکرهٔ WebRTC هرگز برای
+        // گیرندهٔ شنیداری شروع نمی‌شد → صدای عضوی که میک باز می‌کند
+        // شنیده نمی‌شد. حالا: عضو همیشه ثبت/به‌روز می‌شود و اگر من در
+        // گفتگوی صوتی هستم و uid من کوچک‌تر است، offer می‌رود.
+        const _had = !!NET_STATE.voice.members[p.uid];
+        NET_STATE.voice.members[p.uid] = NET_STATE.voice.members[p.uid] || { name: p.name || 'کاربر', mic: !!p.mic };
+        if (typeof p.mic === 'boolean') NET_STATE.voice.members[p.uid].mic = p.mic;
+        netRenderChatHeader();
+        if (NET_STATE.voice.in && netMyUid() < p.uid) netVoiceOfferTo(p.uid);
+        else if (!_had && NET_STATE.voice.in && NET_STATE.voice.mic) netVoiceOfferTo(p.uid);   // 🔧 v287.2: من میک باز دارم → به تازه‌وارد هم offer بده (recv-سمتش هم جواب می‌دهد)
     });
     ch.on('broadcast', { event: 'voice-leave' }, function(m) {
         const p = m && m.payload;
@@ -21167,6 +21162,23 @@ function NET_subscribe() {
         // 🔧 v283.8: کد گروه هم پاس داده می‌شود (استثنای EVSRV)
         netPresenceDiffs(NET_STATE.online, map, g.code);
         NET_STATE.online = map;
+        // 🔧 v287.2: رفع «صدای عضوی که میک باز می‌کند شنیده نمی‌شود» —
+        // presence-sync عضوهای حاضر در گفتگو (lis=true) را به members
+        // می‌آورد؛ اگر من هم در جلسه هستم، عضوی که تازه lis گرفته و من
+        // هنوز باهاش PC ندارم باید offer بگیرد/بدهد. قبلاً این مسیر
+        // اصلاً مذاکره راه نمی‌انداخت و باغ میک‌دار صدا نمی‌فرستاد.
+        if (NET_STATE.voice.in) {
+            Object.keys(map).forEach(function(uid) {
+                if (uid === netMyUid() || !map[uid].lis) return;
+                if (!NET_STATE.voice.members[uid]) {
+                    NET_STATE.voice.members[uid] = { name: map[uid].name || 'کاربر', mic: !!map[uid].mic };
+                    if (netMyUid() < uid) netVoiceOfferTo(uid);
+                    else if (NET_STATE.voice.mic) netVoiceOfferTo(uid);   // 🔧 v287.2: میک‌دار به شنیدارِ کوچک‌تر هم offer می‌دهد
+                } else if (map[uid].mic && !NET_STATE.voice.pcs[uid] && NET_STATE.voice.mic) {
+                    netVoiceOfferTo(uid);   // 🔧 v287.2: عضو میک باز کرد ولی PC نداریم — مذاکره کن
+                }
+            });
+        }
         if (document.getElementById('netChatHeader')) netRenderChatHeader();
         const ov = document.getElementById('netOverlay');
         if (NET_STATE.tab === 'groups' && ov && ov.classList.contains('active')) netRenderMembersList();
@@ -25353,6 +25365,8 @@ async function netVoiceMicToggle() {
         NET_STATE.voice.mic = true;
         NET_STATE.voice.stream.getAudioTracks().forEach(function(t) { t.enabled = true; });
         // مذاکرهٔ دوباره با هر عضو حاضر — از این لحظه صدای من هم می‌رود
+        // 🔧 v287.2: همهٔ حاضران (چه PC داشته باشیم چه نه) — قبلاً فقط
+        // عضوهای members و بعد «گلیر» مانع مذاکرهٔ تازه می‌شد.
         Object.keys(NET_STATE.voice.members).forEach(function(uid) { netVoiceOfferTo(uid); });
         showToast('🎙 میکروفون باز شد — صدای شما به گروه می‌رسد');
     } else {
@@ -25361,16 +25375,25 @@ async function netVoiceMicToggle() {
         showToast('🔇 میکروفون بسته شد');
     }
     NET_broadcast('voice-mic', { uid: netMyUid(), on: NET_STATE.voice.mic });
+    // 🔧 v287.2: voice-here با mic تازه — گوش‌گیرنده‌های presence-sync
+    // هم میک را می‌بینند و اگر PC ندارند، offer می‌گیرند (هندلر voice-here).
+    if (NET_STATE.voice.mic) NET_broadcast('voice-here', { uid: netMyUid(), name: NET_STATE.myName, mic: true });
     try { if (NET_STATE.ch) NET_STATE.ch.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.mic }); } catch(e) {}
     netVoiceTrackAll();   // 🔧 v287: track در همهٔ کانال‌ها
     netRenderChatHeader();
 }
 // BA-232: مذاکرهٔ بدون‌برخورد — فقط عضوِ uid کوچک‌تر به بزرگ‌تر offer می‌دهد
 function netVoiceOnPeerJoined(uid, name) {
-    NET_STATE.voice.members[uid] = { name: name || 'کاربر', mic: true };
+    const _had = !!NET_STATE.voice.members[uid];
+    NET_STATE.voice.members[uid] = { name: name || 'کاربر', mic: (_had && NET_STATE.voice.members[uid].mic) || false };
     if (NET_STATE.voice.in) NET_broadcast('voice-here', { uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.mic });
     netRenderChatHeader();
-    if (NET_STATE.voice.in && netMyUid() < uid) netVoiceOfferTo(uid);
+    // 🔧 v287.2: مذاکرهٔ صوتی — صرف‌نظر از اینکه کی voice-join زده (sync
+    // قبلاً عضو را آورده)، هر دو طرفِ حاضر در گفتگو باید PC بگیرند.
+    // قاعدهٔ «uid کوچک‌تر offer می‌دهد» برای ضدگلیر می‌ماند، ولی طرفِ
+    // شنیداری (recvonly) هم اگر uid بزرگ‌تر دارد و میک ندارد، به طرف
+    // میک‌دار offer بدهد تا مسیر صدا برقرار شود.
+    if (NET_STATE.voice.in && (netMyUid() < uid || NET_STATE.voice.mic)) netVoiceOfferTo(uid);
 }
 function netVoiceOnPeerLeft(uid) {
     delete NET_STATE.voice.members[uid];
