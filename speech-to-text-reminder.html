@@ -650,29 +650,40 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     min-height: auto;
     padding: 4px 0 0 0;
 }
+/* 🔧 v287.5 (الزام کاربر): «آیکن پین شدن تسک در سطر گذشت زمان بالا
+   بچسبد» — در حالت expanded، نشان «گذشت زمان» و آیکون پین در یک
+   سطر مشترک افقی بالای کادر متن چیده می‌شوند (راست‌چین): ابتدا به‌صورت
+   ستونی از row جدا می‌شوند و سپس پین به line باقی‌مانده می‌پیوندد. */
+.item.expanded .item-remaining {
+    align-self: flex-start;       /* بعداً با JS جمع می‌شود به line پین */
+}
 /* 🔧 v287.1 → v287.3 (الزام کاربر): کادر متمایز متن تسک در بالای جزئیات —
    عرض کامل جزییات و ارتفاع حداقل ۵ خط. 🔧 v287.3: کادر فقط روی متنِ
    منتقل‌شده به .task-text-box (وقتی expanded است) اعمال می‌شود؛ در حالت
    بسته هیچ اثری ندارد. کلیدها در زیر آن تا پایین صفحه. */
 .item.expanded .task-text-box .item-text {
-    background: linear-gradient(135deg, rgba(10,126,164,0.22), rgba(10,126,164,0.10));
+    /* 🔧 v287.5 (الزام کاربر): «رنگ پس زمینه آن سفید باشد» — پس‌زمینهٔ
+       کادر متنِ تسک سفید و متن تیره (کنتراست بالا)؛ حاشیه/ accents آبی
+       حفظ شد. «حداقل ۷ سطر … حتی اگر متن یک سطر است» — min-height
+       = ۷×line-height + پدینگ عمودی (box-sizing: border-box است). */
+    background: #ffffff;
     border: 1.5px solid rgba(10,126,164,0.55);
     border-right: 4px solid #0a7ea4;
     border-radius: 10px;
-    /* 🔧 v287.4 (الزام کاربر): «ریزتر کن از فضاها استفاده کن … تا همهٔ
-       جزئیات در یک نگاه موبایل بدون اسکرول دیده شوند» — padding و
-       min-height کادر متن نصف شد؛ min-height از ۷.۵em (۵ خط) به ۴.۵em
-       (~۳ خط) — متن بلند با ارتفاع خودش می‌گیرد، فقط کف تضمینی کوچک‌تر شد. */
     padding: 8px 10px;
     margin: 2px 0 6px 0;
-    min-height: 4.5em;
+    min-height: calc(7 * 1.45em + 16px);
     line-height: 1.45;
     display: block;
     width: 100%;
     box-sizing: border-box;
     font-size: 13px;
     font-weight: 700;
-    color: #fff;
+    color: #1c2b36;   /* متن تیره روی زمینهٔ سفید */
+    /* 🔧 v287.5: پایهٔ .item-text برای حالتِ بسته nowrap+ellipsis است؛
+       در کادر سفیدِ بلند باید بشکند و چندخطی شود. */
+    white-space: normal;
+    overflow: visible;
     box-shadow: 0 2px 6px rgba(0,0,0,0.15);
     word-wrap: break-word;
     overflow-wrap: break-word;
@@ -681,7 +692,11 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 }
 .item.expanded .item-remaining {
     /* 🔧 v287.3: badge زمان باقی‌مانده در row ستونی (expanded) — زیر
-       نشان‌ها/تگ‌ها، بالای کادر متن؛ با کادر متمایز هماهنگ. */
+       نشان‌ها/تگ‌ها، بالای کادر متن؛ با کادر متمایز هماهنگ.
+       🔧 v287.5 (الزام کاربر): «آیکن پین شدن تسک در سطر گذشت زمان
+       بالا بچسبد» — در حالت expanded، پین و این نشان در یک سطر مشترک
+       می‌نشینند: JS (پایین renderOneTask) هر دو را در یک .top-line
+       کنار هم می‌گذارد؛ این استایلِ خودِ badge باقی می‌ماند. */
     position: static;
     display: inline-block;
     font-size: 11px;
@@ -690,9 +705,17 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     background: rgba(0,0,0,0.30);
     border-radius: 8px;
     margin: 4px 0 0 0;
-    align-self: flex-end;
     max-width: 100%;
     z-index: 5;
+}
+/* 🔧 v287.5: سطر مشترک «گذشت زمان + پین» بالای کادر متن (RTL). */
+.item.expanded .top-line {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;   /* RTL: از راست شروع می‌شود */
+    gap: 8px;
+    margin: 4px 0 0 0;
+    flex-wrap: wrap;
 }
 
 /* Deadline box: distinct dark blue background with yellow text */
@@ -3038,7 +3061,13 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     box-sizing: border-box;
     flex-shrink: 0;
 }
-.group-selector-row { margin-top: 4px; }
+/* 🔧 v287.5: در حالت expanded پین هم در همان سطر «گذشت زمان» می‌نشیند —
+   اندازه‌اش همان ۲۶px می‌ماند (در سطرِ عادیِ بسته تغییری ندارد). */
+.item.expanded .task-pin-btn { margin: 0; align-self: auto; }
+/* 🔧 v287.5: ردیف «گروه + زیرگروه» — دو select در یک سطر؛ wrap مجاز برای
+   صفحه‌های خیلی باریک (هر select flex می‌گیرد و کوچک می‌شود نه بیرون‌زدن). */
+.group-selector-row { margin-top: 4px; flex-wrap: wrap; }
+.group-selector-row .group-selector { flex: 1 1 120px; min-width: 0; max-width: 62%; }
 .group-selector {
     padding: 6px 10px;
     border: 2px solid rgba(255,255,255,0.4);
@@ -8935,7 +8964,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v287.4-2026-12-02-compact-details';
+const APP_VERSION = 'v287.5-2026-12-02-pin-row-whitebox';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15339,11 +15368,14 @@ function renderTasksView(groupId) {
             }
         }
         const remEl = document.createElement('div'); remEl.className='item-remaining'; remEl.textContent=toPersianDigits(formatRemaining(item.deadline, item.done, item.cancelled, item.suspended)); row.appendChild(remEl);
-        // 🔧 آیکون پین — سمت چپ (در RTL، آخرین عنصر در row)
-        // کم‌رنگ وقتی پین نیست، پررنگ (با چرخش) وقتی پین شده
+        // 🔧 آیکون پین — در حالت بسته: آخر ردیف (سمت چپ در RTL)، بعد از
+        // «گذشت زمان». در حالت expanded (v287.5): JS پایین همین تابع هر دو
+        // (remEl و pinBtn) را به یک سطر مشترک .top-line داخل کادر متن
+        // منتقل می‌کند تا «آیکن پین در سطر گذشت زمان بالا» بچسبد.
         // 🔧 v283.0: رویداد سروری — کلید پین ندارد (فقط‌خواندنی)
+        let pinBtn = null;
         if (!isServerEvTask(item)) {
-            const pinBtn = document.createElement('button');
+            pinBtn = document.createElement('button');
             pinBtn.className = 'task-pin-btn' + (item.pinned ? ' pinned' : '') + (item.urgent == true ? ' urgent' : '');
             pinBtn.title = item.pinned ? 'حذف پین' : 'پین کردن';
             pinBtn.textContent = '📌';
@@ -15384,8 +15416,7 @@ function renderTasksView(groupId) {
         details.innerHTML = `
             <div class="details-grid">${_dgRows.join('')}</div>
             <div class="deadline-box"><div class="detail-row"><span class="detail-label">سررسید:</span><span class="detail-value">${toPersianDigits(toJalaliFull(item.deadline))}</span></div><div class="detail-row"><span class="detail-label">روز سررسید:</span><span class="detail-value">${toJalaliLong(item.deadline)}</span></div></div>
-            <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select></div>
-            ${taskSubgroupSelectorHtml(item)}
+            <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select>${taskSubgroupSelectorHtml(item) ? ' <span class="detail-label">🗂 زیرگروه:</span>' + taskSubgroupSelectorHtml(item) : ''}</div>
             ${(() => { const _ng = getGroupById(item.groupId || ''); const _code = _ng && _ng.netCode; if (_code && (item.netId || item.netAssigneeId)) { const _members = netAssigneeMembersFor(_code); const _isCreator = item.netOwnerId === netMyUid() || item.netOwner === NET_STATE.myName; const _isAssignee = (item.netAssigneeId || '') === netMyUid(); if (_members.length) { /* 🔧 R (v265): ویرایش مسئول برای «تمام» تسک‌های شبکه‌ای — الزام کاربر */ const _cur = item.netAssigneeId || ''; const _inList = _cur && _members.some(m => m.user_id === _cur); const _opts = (!_cur ? '<option value="" selected>— انتخاب عضو —</option>' : '') + _members.map(m => '<option value="' + escA(m.user_id) + '"' + (m.user_id === _cur ? ' selected' : '') + '>' + escapeHtml(m.display_name) + (m.user_id === netMyUid() ? ' (من)' : '') + '</option>').join('') + ((_cur && !_inList) ? '<option value="' + escA(_cur) + '" selected>' + escapeHtml(item.netAssignee || 'عضو') + '</option>' : ''); return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><select class="group-selector" data-tid="' + escA(item.id) + '" onchange="if(this.value) netChangeAssignee(this.getAttribute(\'data-tid\'), this.value)">' + _opts + '</select></div>'; } if (item.netAssignee) { return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><span class="detail-value">' + escapeHtml(item.netAssignee) + '</span></div>'; } } return ''; })()}
             <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>در گروه «فوری» نمایش</span></label></div>
             ${(() => { const tc = item.contactId ? getContactById(item.contactId) : null; return `<div class="detail-row detail-contact-row"><span class="detail-label">👤 شخص:</span><span class="detail-value">${tc ? escapeHtml(tc.name) + (tc.company ? ' — ' + escapeHtml(tc.company) : '') + (tc.primaryPhone ? ' • ' + escapeHtml(tc.primaryPhone) : '') : 'بدون شخص'}</span><button class="detail-contact-edit-btn" onclick="event.stopPropagation(); changeTaskContact('${item.id}')" title="${tc ? 'ویرایش/تغییر شخص' : 'افزودن شخص'}">✏️</button></div>`; })()}
@@ -15403,7 +15434,18 @@ function renderTasksView(groupId) {
         // یعنی بالای جزئیات. در حالت عادی (بسته) این بلوک display:none
         // است و متن داخل row می‌ماند (تک‌خطی + ellipsis، مثل همیشه).
         // اگر همین تسک باز است، متن از row به این کادر منتقل می‌شود.
-        if (expandedId === item.id) textBox.appendChild(textEl);
+        // 🔧 v287.5 (الزام کاربر): «آیکن پین شدن تسک در سطر گذشت زمان
+        // بالا بچسبد» — در حالت expanded، نشان «گذشت زمان» و آیکون پین
+        // از row جدا و در یک سطر مشترک .top-line (داخل task-text-box،
+        // بالای کادر سفید متن) کنار هم قرار می‌گیرند. با بستن، هر دو
+        // به جای خودشان در row برمی‌گردند.
+        if (expandedId === item.id) {
+            const topLine = document.createElement('div'); topLine.className = 'top-line';
+            topLine.appendChild(remEl);
+            if (pinBtn) topLine.appendChild(pinBtn);
+            textBox.appendChild(topLine);
+            textBox.appendChild(textEl);
+        }
         div.appendChild(textBox);
         div.appendChild(details);
         if (_sv) {
@@ -15603,6 +15645,9 @@ function closeNetAssigneePick() {
 // 🔧 N-3 (v261): سلکتور زیرگروه در جزئیات تسک — فقط وقتی گروه زیرگروه دارد
 // یا تسک زیرگروهی دارد که الان حذف شده (برای نمایش وضعیت فعلی)
 function taskSubgroupSelectorHtml(item) {
+    // 🔧 v287.5 (الزام کاربر): «زیرگروه در سطر گروه قرار گیرد» — این تابع
+    // دیگر ردیف مستقل برنمی‌گرداند؛ فقط خودِ select زیرگروه را برمی‌گرداند تا
+    // در همان سطرِ «گروه» کنار select گروه قرار بگیرد (بدون سطر خالی اضافی).
     const gid = item.groupId || 'all';
     const subs = groupSubgroups(gid);
     const cur = item.subgroupId || '';
@@ -15610,7 +15655,7 @@ function taskSubgroupSelectorHtml(item) {
     const opts = '<option value=""' + (!cur ? ' selected' : '') + '>— بدون زیرگروه (ریشه) —</option>'
         + subs.map(s => '<option value="' + escA(s.id) + '"' + (s.id === cur ? ' selected' : '') + '>' + escapeHtml(s.name) + '</option>').join('');
     const extra = (cur && !subgroupById(gid, cur)) ? '<option value="' + escA(cur) + '" selected>' + escapeHtml('زیرگروه حذف‌شده') + '</option>' : '';
-    return '<div class="detail-row"><span class="detail-label">🗂 زیرگروه:</span><select class="group-selector" onchange="changeTaskSubgroup(\'' + escA(item.id) + '\', this.value)">' + opts + extra + '</select></div>';
+    return '<select class="group-selector" onchange="changeTaskSubgroup(\'' + escA(item.id) + '\', this.value)">' + opts + extra + '</select>';
 }
 
 function escapeHtml(text) { const d = document.createElement('div'); d.textContent = text; return d.innerHTML; }
