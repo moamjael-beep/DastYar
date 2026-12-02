@@ -620,11 +620,11 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 
 .item-details {
     display: none;
-    padding: 10px 0 30px 0;  /* extra bottom padding for pinned badge */
+    padding: 6px 0 24px 0;  /* extra bottom padding for pinned badge */
     border-top: 1px dashed rgba(255,255,255,0.3);
-    margin-top: 8px;
+    margin-top: 4px;
     font-size: 11.5px;
-    line-height: 1.9;
+    line-height: 1.5;
 }
 .item.expanded .item-details { display: block; }
 /* 🔧 v287.3 (الزام کاربر): نمایش عادی تسک دست‌نخورده — هیچ تغییری در
@@ -658,18 +658,22 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     background: linear-gradient(135deg, rgba(10,126,164,0.22), rgba(10,126,164,0.10));
     border: 1.5px solid rgba(10,126,164,0.55);
     border-right: 4px solid #0a7ea4;
-    border-radius: 12px;
-    padding: 14px 16px;
-    margin: 4px 0 12px 0;
-    min-height: 7.5em;          /* حداقل ۵ خط با line-height 1.5 */
-    line-height: 1.5;
+    border-radius: 10px;
+    /* 🔧 v287.4 (الزام کاربر): «ریزتر کن از فضاها استفاده کن … تا همهٔ
+       جزئیات در یک نگاه موبایل بدون اسکرول دیده شوند» — padding و
+       min-height کادر متن نصف شد؛ min-height از ۷.۵em (۵ خط) به ۴.۵em
+       (~۳ خط) — متن بلند با ارتفاع خودش می‌گیرد، فقط کف تضمینی کوچک‌تر شد. */
+    padding: 8px 10px;
+    margin: 2px 0 6px 0;
+    min-height: 4.5em;
+    line-height: 1.45;
     display: block;
     width: 100%;
     box-sizing: border-box;
-    font-size: 14.5px;
+    font-size: 13px;
     font-weight: 700;
     color: #fff;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
     word-wrap: break-word;
     overflow-wrap: break-word;
     -webkit-user-select: text;
@@ -695,9 +699,9 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .deadline-box {
     background: #0D47A1;
     color: #FFC107;
-    padding: 8px 10px;
+    padding: 4px 8px;
     border-radius: 8px;
-    margin: 6px 0;
+    margin: 3px 0;
     border-right: 3px solid #FFC107;
 }
 .deadline-box .detail-label {
@@ -709,9 +713,23 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     font-weight: 600;
 }
 .deadline-box .detail-row {
-    margin: 2px 0;
+    margin: 1px 0;
 }
 
+/* 🔧 v287.4 (الزام کاربر): «ریزتر کن از فضاها استفاده کن … تا همهٔ جزئیات
+   در یک نگاه موبایل بدون اسکرول» — ردیف‌های جزئیات به‌جای هر-ردیف-یک-خط،
+   در گرید دوستونهٔ فشرده چیده می‌شوند (label:value جفتی). ارتفاع نصف می‌شود. */
+.item.expanded .item-details .deadline-box .detail-row,
+.item.expanded .item-details .detail-row { display: block; }
+.item-details .details-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    column-gap: 10px;
+    row-gap: 1px;
+    direction: rtl;
+}
+.item-details .details-grid .detail-row { display: flex; justify-content: space-between; gap: 6px; min-width: 0; }
+.item-details .details-grid .detail-row .detail-value { text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 62%; }
 .detail-row { display: flex; justify-content: space-between; gap: 10px; }
 .detail-label { opacity: 0.85; }
 .detail-value { font-weight: 600; }
@@ -735,21 +753,25 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 
 .item-actions {
     /* 🔧 v287.1 (الزام کاربر): کلیدها به شکل زیبا و مرتب در زیر کادر متن
-       تا پایین صفحهٔ جزییات. گرید ۲ ستونه (در موبایل ۱ ستون) با فاصلهٔ یکنواخت. */
+       تا پایین صفحهٔ جزییات. گرید ۲ ستونه (در موبایل ۱ ستون) با فاصلهٔ یکنواخت.
+       🔧 v287.4 (الزام کاربر): «کلیدها را هر دو کلید در یک خط مشترک تا همهٔ
+       جزییات در یک نگاه موبایل بدون اسکرول» — همیشه ۲ ستونه (حتی موبایل)،
+       فاصله و ارتفاع کلیدها ریزتر؛ «انصراف» هم در همان گرید می‌ماند (عرض
+       ستون) نه تمام‌عرض. */
     display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 9px;
-    margin-top: 14px;
-    margin-bottom: 10px;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+    margin-bottom: 6px;
     padding: 0 2px;
 }
-@media (max-width: 420px) {
-    .item-actions { grid-template-columns: 1fr; }
-}
-/* 🔧 v287.1: دکمهٔ بستن/انصراف به عرض کامل (پایین صفحهٔ جزییات) */
+/* 🔧 v287.4: قاعدهٔ تک‌ستونه در موبایل حذف شد — الزام کاربر:
+   «کلیدها هر دو در یک خط مشترک» — گرید ۲ ستونه در همهٔ عرض‌ها. */
+/* 🔧 v287.1: دکمهٔ بستن/انصراف — 🔧 v287.4: دیگر تمام‌عرض نیست؛ همان
+   گرید ۲ ستونه با بقیهٔ کلیدها مشترک است تا همه در یک نگاه جا شوند. */
 .item-actions .action-btn[data-action="close-details"],
 .item-actions .action-btn.secondary {
-    grid-column: 1 / -1;
+    grid-column: auto;
     background: rgba(255,255,255,0.12);
 }
 .action-btn {
@@ -757,17 +779,18 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     background: rgba(255,255,255,0.2);
     border: none;
     color: inherit;
-    padding: 14px 6px;
+    /* 🔧 v287.4: padding/font ریزتر — کلید لمس‌پذیر می‌ماند (≥40px ارتفاع) */
+    padding: 10px 4px;
     border-radius: 10px;
-    font-size: 13px;
+    font-size: 12px;
     font-family: inherit;
     font-weight: 700;
     cursor: pointer;
     white-space: nowrap;
     text-align: center;
     overflow: visible;
-    line-height: 1.2;
-    min-height: 48px;
+    line-height: 1.15;
+    min-height: 40px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -777,14 +800,8 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .action-btn.secondary { background: rgba(0,0,0,0.18); font-size: 12px; }
 .action-btn:active { transform: scale(0.95); }
 
-/* On very small screens, buttons wrap to 2 per row */
-@media (max-width: 480px) {
-    .action-btn {
-        flex: 0 0 calc(50% - 4px);
-        font-size: 12px;
-        padding: 12px 4px;
-    }
-}
+/* 🔧 v287.4: override قدیمی 480px حذف — همان قواعد پایهٔ فشردهٔ v287.4
+   (grid 2-col + padding 10px + font 12px) در همهٔ عرض‌ها اعمال می‌شود. */
 
 /* Drag-and-drop reordering (SortableJS) - smooth, soap-like sliding */
 .sortable-ghost {
@@ -2168,7 +2185,9 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     .item-remaining { font-size: 12px; padding: 4px 10px; }
     .modal { max-width: 560px; }
     .calendar-modal { max-width: 560px; }
-    .action-btn { font-size: 15px; padding: 16px 12px; }
+    /* 🔧 v287.4: روی دسکتاپ فاصله فقط کمی بزرگ‌تر می‌ماند؛ چیدمان فشردهٔ
+       موبایل (۲ کلید در هر خط) همه‌جا یکسان است. */
+    .action-btn { font-size: 13px; padding: 12px 8px; }
 }
 
 /* large desktops */
@@ -8916,7 +8935,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v287.3-2026-12-02-voice-media';
+const APP_VERSION = 'v287.4-2026-12-02-compact-details';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15351,24 +15370,32 @@ function renderTasksView(groupId) {
         // برای رویداد سروری هم رندر می‌شود (فقط ردیف «📡 منبع» بالای آن می‌آید و
         // ردیف «انجام شد» وضعیت خودکار ۱۲ساعته را نشان می‌دهد)؛ قفلِ کنترل‌ها
         // بعد از appendChild انجام می‌شود (پایین) + گاردهای toast در توابع تغییر.
+        // 🔧 v287.4 (الزام کاربر): «ریزتر کن … تا همهٔ جزئیات در یک نگاه
+        // موبایل بدون اسکرول» — ردیف‌های متنی جزئیات در wrapper دوستونهٔ
+        // details-grid چیده می‌شوند (هر سلول یک label:value)؛ ارتفاع نصف.
+        // deadline-box (کادر سررسید) دو ردیفش درون خودش ستونی فشرده می‌ماند.
+        const _dgRows = [];
+        if (_sv) _dgRows.push('<div class="detail-row"><span class="detail-label">📡 منبع:</span><span class="detail-value">رویداد سروری</span></div>');
+        _dgRows.push('<div class="detail-row"><span class="detail-label">ساخته شد:</span><span class="detail-value">' + toPersianDigits(toJalaliFull(item.createdAt)) + '</span></div>');
+        _dgRows.push('<div class="detail-row"><span class="detail-label">انجام شد:</span><span class="detail-value">' + (item.completedAt ? toPersianDigits(toJalaliFull(item.completedAt)) : (_sv && evTaskAutoDone(item) ? 'خودکار' : 'هنوز نه')) + '</span></div>');
+        if (item.completedAt) _dgRows.push('<div class="detail-row"><span class="detail-label">روز انجام:</span><span class="detail-value">' + toJalaliLong(item.completedAt) + '</span></div>');
+        const _dgAssigneeRow = (() => { const _ng = getGroupById(item.groupId || ''); const _code = _ng && _ng.netCode; if (_code && (item.netId || item.netAssigneeId)) { const _members = netAssigneeMembersFor(_code); if (item.netAssignee && !_members.length) { return '<div class="detail-row"><span class="detail-label">📤 مسئول:</span><span class="detail-value">' + escapeHtml(item.netAssignee) + '</span></div>'; } } return ''; })();
+        if (_dgAssigneeRow) _dgRows.push(_dgAssigneeRow);
         details.innerHTML = `
-            ${_sv ? '<div class="detail-row"><span class="detail-label">📡 منبع:</span><span class="detail-value">رویداد سروری — ساختهٔ تابع ev-sync برای همهٔ اعضا</span></div>' : ''}
-            <div class="detail-row"><span class="detail-label">ساخته شد:</span><span class="detail-value">${toPersianDigits(toJalaliFull(item.createdAt))}</span></div>
+            <div class="details-grid">${_dgRows.join('')}</div>
             <div class="deadline-box"><div class="detail-row"><span class="detail-label">سررسید:</span><span class="detail-value">${toPersianDigits(toJalaliFull(item.deadline))}</span></div><div class="detail-row"><span class="detail-label">روز سررسید:</span><span class="detail-value">${toJalaliLong(item.deadline)}</span></div></div>
-            <div class="detail-row"><span class="detail-label">انجام شد:</span><span class="detail-value">${item.completedAt ? toPersianDigits(toJalaliFull(item.completedAt)) : (_sv && evTaskAutoDone(item) ? 'بله — خودکار (۱۲ ساعت بعد از پخش)' : 'هنوز انجام نشده')}</span></div>
-            ${item.completedAt ? `<div class="detail-row"><span class="detail-label">روز انجام:</span><span class="detail-value">${toJalaliLong(item.completedAt)}</span></div>` : ''}
             <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select></div>
             ${taskSubgroupSelectorHtml(item)}
             ${(() => { const _ng = getGroupById(item.groupId || ''); const _code = _ng && _ng.netCode; if (_code && (item.netId || item.netAssigneeId)) { const _members = netAssigneeMembersFor(_code); const _isCreator = item.netOwnerId === netMyUid() || item.netOwner === NET_STATE.myName; const _isAssignee = (item.netAssigneeId || '') === netMyUid(); if (_members.length) { /* 🔧 R (v265): ویرایش مسئول برای «تمام» تسک‌های شبکه‌ای — الزام کاربر */ const _cur = item.netAssigneeId || ''; const _inList = _cur && _members.some(m => m.user_id === _cur); const _opts = (!_cur ? '<option value="" selected>— انتخاب عضو —</option>' : '') + _members.map(m => '<option value="' + escA(m.user_id) + '"' + (m.user_id === _cur ? ' selected' : '') + '>' + escapeHtml(m.display_name) + (m.user_id === netMyUid() ? ' (من)' : '') + '</option>').join('') + ((_cur && !_inList) ? '<option value="' + escA(_cur) + '" selected>' + escapeHtml(item.netAssignee || 'عضو') + '</option>' : ''); return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><select class="group-selector" data-tid="' + escA(item.id) + '" onchange="if(this.value) netChangeAssignee(this.getAttribute(\'data-tid\'), this.value)">' + _opts + '</select></div>'; } if (item.netAssignee) { return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><span class="detail-value">' + escapeHtml(item.netAssignee) + '</span></div>'; } } return ''; })()}
-            <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>این تسک در گروه «کارهای فوری» نمایش داده شود</span></label></div>
+            <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>در گروه «فوری» نمایش</span></label></div>
             ${(() => { const tc = item.contactId ? getContactById(item.contactId) : null; return `<div class="detail-row detail-contact-row"><span class="detail-label">👤 شخص:</span><span class="detail-value">${tc ? escapeHtml(tc.name) + (tc.company ? ' — ' + escapeHtml(tc.company) : '') + (tc.primaryPhone ? ' • ' + escapeHtml(tc.primaryPhone) : '') : 'بدون شخص'}</span><button class="detail-contact-edit-btn" onclick="event.stopPropagation(); changeTaskContact('${item.id}')" title="${tc ? 'ویرایش/تغییر شخص' : 'افزودن شخص'}">✏️</button></div>`; })()}
             <div class="item-actions">${
                 // 🔧 v133: دکمه‌ها بسته به حالت تسک متفاوت‌اند
                 item.cancelled == true
-                    ? '<button class="action-btn" data-action="restore-cancelled">↩ بازگردانی به فعال</button><button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
+                    ? '<button class="action-btn" data-action="restore-cancelled">↩ بازگردانی</button><button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
                     : item.suspended == true
-                    ? '<button class="action-btn" data-action="restore-suspended">↩ بازگردانی به فعال</button><button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn" data-action="toggle">✓ انجام شد</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
-                    : '<button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn" data-action="suspend">⏸ معلق شد</button><button class="action-btn" data-action="cancel-task">❌ لغو شد</button><button class="action-btn" data-action="toggle">' + (item.done ? '↩ بازگردانی' : '✓ انجام شد') + '</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
+                    ? '<button class="action-btn" data-action="restore-suspended">↩ بازگردانی</button><button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn" data-action="toggle">✓ انجام شد</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
+                    : '<button class="action-btn" data-action="edit">✏️ ویرایش</button><button class="action-btn" data-action="suspend">⏸ معلق</button><button class="action-btn" data-action="cancel-task">❌ لغو</button><button class="action-btn" data-action="toggle">' + (item.done ? '↩ بازگردانی' : '✓ انجام شد') + '</button><button class="action-btn danger" data-action="delete">🗑 حذف</button><button class="action-btn secondary" data-action="close-details">✕ انصراف</button>'
             }</div>
         `;
         div.appendChild(row);
