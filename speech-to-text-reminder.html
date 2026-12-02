@@ -660,15 +660,42 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     -ms-user-select: text;
     user-select: text;
 }
-.item.expanded .item-remaining {
-    /* Pin to bottom-right corner of the task box, fixed position */
-    position: absolute;
-    bottom: 8px;
-    right: 14px;
-    font-size: 11px;
-    padding: 3px 10px;
+/* 🔧 v287.1 (الزام کاربر): کادر متمایز متن تسک در بالای جزئیات — عرض کامل
+   جزییات و ارتفاع حداقل ۵ خط. متن داخل کادر در سمت راست (RTL) و عمودی،
+   با بک‌گراند متمایز و حاشیه، چیده می‌شود. کلیدها در زیر آن تا پایین صفحه. */
+.item.expanded .item-text {
+    background: linear-gradient(135deg, rgba(10,126,164,0.22), rgba(10,126,164,0.10));
+    border: 1.5px solid rgba(10,126,164,0.55);
+    border-right: 4px solid #0a7ea4;
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin: 4px 0 12px 0;
+    min-height: 7.5em;          /* حداقل ۵ خط با line-height 1.5 */
+    line-height: 1.5;
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+    font-size: 14.5px;
     font-weight: 700;
-    background: rgba(0,0,0,0.25);
+    color: #fff;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.18);
+    word-wrap: break-word;
+    overflow-wrap: break-word;
+    -webkit-user-select: text;
+    user-select: text;
+}
+.item.expanded .item-remaining {
+    /* 🔧 v287.1: موقع expanded به‌جای absolute پین‌شده، به‌صورت badge زیر
+       کادر متن چیده می‌شود تا با کادر متمایز متن هماهنگ باشد. */
+    position: static;
+    display: inline-block;
+    font-size: 11px;
+    padding: 4px 12px;
+    font-weight: 700;
+    background: rgba(0,0,0,0.30);
+    border-radius: 8px;
+    margin: 0 0 10px 0;
+    align-self: flex-end;
     z-index: 5;
 }
 
@@ -715,12 +742,23 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 }
 
 .item-actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px;
+    /* 🔧 v287.1 (الزام کاربر): کلیدها به شکل زیبا و مرتب در زیر کادر متن
+       تا پایین صفحهٔ جزییات. گرید ۲ ستونه (در موبایل ۱ ستون) با فاصلهٔ یکنواخت. */
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 9px;
     margin-top: 14px;
     margin-bottom: 10px;
-    justify-content: center;
+    padding: 0 2px;
+}
+@media (max-width: 420px) {
+    .item-actions { grid-template-columns: 1fr; }
+}
+/* 🔧 v287.1: دکمهٔ بستن/انصراف به عرض کامل (پایین صفحهٔ جزییات) */
+.item-actions .action-btn[data-action="close-details"],
+.item-actions .action-btn.secondary {
+    grid-column: 1 / -1;
+    background: rgba(255,255,255,0.12);
 }
 .action-btn {
     flex: 1 1 0;  /* buttons share the row equally, wrapping on small screens */
@@ -8886,7 +8924,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v287.0-2026-12-02-fix-av';
+const APP_VERSION = 'v287.1-2026-12-02-task-card';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
