@@ -69,6 +69,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <!-- رنگ نوار وضعیت گوشی (در حالت نصب‌شده) -->
 <meta name="theme-color" content="#1976D2">
+<!-- 🔧 v287.7 ج: Leaflet (نقشه OpenStreetMap) برای انتخاب لوکیشن هواشناسی -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+      integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
 <!-- متا تگ‌های زیر برای حالت «افزودن به صفحهٔ اصلی» در iOS و Android
      هستند تا برنامه مثل یک اپلیکیشن واقعی رفتار کند. -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -205,7 +210,9 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     gap: 2px;
 }
 .header h1 { font-size: 17px; font-weight: 700; }
-.header-date { font-size: 15px; opacity: 0.95; font-weight: 600; }
+/* 🔧 v287.7 الف: هدر سه‌خطی — روز هفته (خط ۲) و تاریخ بدون ساعت (خط ۳) */
+.header-weekday { font-size: 13px; opacity: 0.92; font-weight: 600; line-height: 1.2; }
+.header-date { font-size: 13px; opacity: 0.85; font-weight: 500; line-height: 1.2; }
 
 .header-actions {
     display: flex;
@@ -744,6 +751,12 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
    در گرید دوستونهٔ فشرده چیده می‌شوند (label:value جفتی). ارتفاع نصف می‌شود. */
 .item.expanded .item-details .deadline-box .detail-row,
 .item.expanded .item-details .detail-row { display: block; }
+/* 🔧 v287.6: urgent-toggle-row و group-selector-row باید flex (nowrap)
+   بمانند تا آیکن + تیک در یک خط و گروه + زیرگروه در یک خط جا شوند.
+   قانون بالا با specificity بالاتر display:block را تحمیل می‌کرد؛ این
+   override با همان specificity و ترتیبِ بعدی، آن را خنثی می‌کند. */
+.item.expanded .item-details .detail-row.urgent-toggle-row,
+.item.expanded .item-details .detail-row.group-selector-row { display: flex; }
 .item-details .details-grid {
     display: grid;
     grid-template-columns: 1fr 1fr;
@@ -1347,6 +1360,22 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     gap: 8px;
     margin-top: 8px;
 }
+/* ════════════════════════════════════════════════════════════════════
+   🔧 v287.7 ج: استایل پنل هواشناسی
+   ════════════════════════════════════════════════════════════════════ */
+#weatherMap { width: 100%; height: 260px; border-radius: 10px; border: 1px solid #ddd; margin: 6px 0; z-index: 0; }
+.weather-loc-info { background: #f0f4f8; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 12px; }
+.weather-temps { display: flex; gap: 8px; margin: 6px 0; }
+.weather-temp-card { flex: 1; border-radius: 8px; padding: 8px; text-align: center; color: #fff; font-weight: 700; }
+.weather-temp-card .t-label { font-size: 11px; opacity: 0.9; font-weight: 500; }
+.weather-temp-card .t-val { font-size: 18px; }
+.weather-table { width: 100%; border-collapse: collapse; margin: 6px 0; font-size: 12px; }
+.weather-table th, .weather-table td { border: 1px solid #ddd; padding: 5px 6px; text-align: center; }
+.weather-table th { background: #f0f4f8; font-weight: 600; }
+.weather-table .swatch { display: inline-block; width: 14px; height: 14px; border-radius: 3px; vertical-align: middle; margin-left: 4px; }
+.weather-table input[type="number"] { width: 60px; padding: 3px 4px; border: 1px solid #bbb; border-radius: 4px; font-size: 12px; text-align: center; }
+.weather-section-title { font-weight: 700; margin: 10px 0 4px; font-size: 13px; color: #1976D2; }
+.weather-hint { font-size: 11px; color: #666; margin: 4px 0; line-height: 1.5; }
 .btn {
     flex: 1;
     padding: 12px;
@@ -3064,10 +3093,29 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 /* 🔧 v287.5: در حالت expanded پین هم در همان سطر «گذشت زمان» می‌نشیند —
    اندازه‌اش همان ۲۶px می‌ماند (در سطرِ عادیِ بسته تغییری ندارد). */
 .item.expanded .task-pin-btn { margin: 0; align-self: auto; }
-/* 🔧 v287.5: ردیف «گروه + زیرگروه» — دو select در یک سطر؛ wrap مجاز برای
-   صفحه‌های خیلی باریک (هر select flex می‌گیرد و کوچک می‌شود نه بیرون‌زدن). */
-.group-selector-row { margin-top: 4px; flex-wrap: wrap; }
-.group-selector-row .group-selector { flex: 1 1 120px; min-width: 0; max-width: 62%; }
+/* 🔧 v287.6 (الزام کاربر): «تیتر زیرگروه در خط گروه آمده و باکس اطلاعات
+   آن بزرگ است و رفته خط بعد — کوچکترش کن تا در همان خط جا بشود» —
+   ردیف گروه+زیرگروه nowrap شد (دیگر به خط بعد نمی‌رود)؛ تیترها فشرده
+   («گروه:»/«زیرگروه:» بدون آیون اضافی)، فونت select ۱۱px، پدینگ ریزتر،
+   و هر select با flex:min-content کوچک می‌شود نه اینکه عرض ثابت بگیرد. */
+.group-selector-row {
+    margin-top: 4px;
+    flex-wrap: nowrap;
+    gap: 6px;
+    align-items: center;
+    min-width: 0;
+}
+.group-selector-row .detail-label {
+    flex-shrink: 0;
+    white-space: nowrap;
+    font-size: 11px;
+}
+.group-selector-row .group-selector {
+    flex: 1 1 0;
+    min-width: 0;
+    font-size: 11px;
+    padding: 4px 6px;
+}
 .group-selector {
     padding: 6px 10px;
     border: 2px solid rgba(255,255,255,0.4);
@@ -3715,30 +3763,46 @@ body.locked .header-actions button {
 }
 /* 🔧 تیک «فوری» در جزئیات تسک */
 .urgent-toggle-row {
+    /* 🔧 v287.6 (الزام کاربر): «تیک فوری جلوی آیکن آن در یک خط باشد» —
+       ریشهٔ باگ: این ردیف display:block بود و labelِ flex به خط بعد
+       می‌افتاد. حالا flex با nowrap → آیکن 🚨، تیتر «فوری:»، تیک و
+       متن همه در یک خط افقی می‌نشینند. متن برچسب کوتاه شد. */
     display: flex;
     align-items: center;
-    gap: 8px;
-    padding: 8px 0;
+    flex-wrap: nowrap;
+    gap: 6px;
+    padding: 6px 0;
     margin-top: 4px;
+    min-width: 0;
 }
+.urgent-toggle-row .detail-label { flex-shrink: 0; white-space: nowrap; }
 .urgent-checkbox-label {
     display: flex;
     align-items: center;
-    gap: 8px;
+    flex-wrap: nowrap;
+    gap: 6px;
     cursor: pointer;
     font-size: 12px;
     color: inherit;
     user-select: none;
     -webkit-user-select: none;
+    min-width: 0;
+    flex: 1 1 auto;
 }
 .urgent-checkbox-label input[type="checkbox"] {
     width: 20px;
     height: 20px;
     cursor: pointer;
+    flex-shrink: 0;
     accent-color: #FFC107;  /* رنگ زرد برای تیک فوری */
 }
 .urgent-checkbox-label span {
     line-height: 1.4;
+    /* 🔧 v287.6: متن برچسب اگر بلند است ellipsis شود تا ردیف یک‌خط بماند */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
 }
 /* 🔧 وقتی تسک فوری است — نوار زرد حذف شد (درخواست کاربر)
    فقط دایره پس‌زمینه آیکون پین زرد می‌شود (در CSS پایین‌تر) */
@@ -5124,6 +5188,11 @@ body.locked .header-actions button {
 <div class="header">
     <div class="header-info">
         <h1 id="headerTitle">یادآور صوتی</h1>
+        <!-- 🔧 v287.7 الف (الزام کاربر): هدر سه‌خطی —
+             خط ۱: «یادآور صوتی» (h1)
+             خط ۲: روز هفته
+             خط ۳: تاریخ شمسی بدون ساعت -->
+        <div class="header-weekday" id="headerWeekday"></div>
         <div class="header-date" id="headerDate"></div>
     </div>
     <div class="header-actions">
@@ -6276,6 +6345,12 @@ body.locked .header-actions button {
         <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openTvfPanel(null);">
             <span class="h-ico">🔎</span><span>نمایش کارها (سراسری)</span>
         </div>
+        <!-- 🔧 v287.7 ج (الزام کاربر): منوی «هواشناسی» — انتخاب لوکیشن از
+             نقشه + ذخیره + رنگ‌بندی هدر بر اساس دمای ۶صبح (یک‌سوم راست) و
+             ۳بعدازظهر (دو‌سوم چپ) با جدول‌های قابل تنظیم -->
+        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openWeatherPanel();">
+            <span class="h-ico">🌡️</span><span>هواشناسی</span>
+        </div>
     </div>
 </div>
 
@@ -6290,6 +6365,23 @@ body.locked .header-actions button {
 <div class="hamburger-overlay" id="netAssigneePickOverlay" onclick="cancelNetAssigneePick()">
     <div class="hamburger-card" onclick="event.stopPropagation()" style="min-width:250px; max-width:88vw;">
         <div id="netAssigneePickBody"></div>
+    </div>
+</div>
+
+<!-- ════════════════════════════════════════════════════════════════════
+     🔧 v287.7 ج (الزام کاربر): پنل «هواشناسی»
+     - انتخاب لوکیشن از نقشه (OpenStreetMap + Leaflet) و ذخیره
+     - واکشی دمای ۶صبح و ۳بعدازظهر (محلی) از Open-Meteo (بدون کلید، CORS)
+     - یک‌سوم سمت راست هدر = دمای ۶صبح، دو‌سوم سمت چپ = دمای ۳بعدازظهر
+     - رنگ: آبی (<۰)، زرد (۰–۱۰)، نارنجی (۱۰–۲۰)، قرمز (>۲۰) — قابل تنظیم
+     ════════════════════════════════════════════════════════════════════ -->
+<div class="modal-overlay" id="weatherSettingsOverlay" onclick="if(event.target.id==='weatherSettingsOverlay') closeWeatherPanel()">
+    <div class="modal" style="max-width:480px;">
+        <h2 style="margin:0 0 8px;">🌡️ هواشناسی</h2>
+        <div id="weatherPanelBody" style="font-size:13px; line-height:1.6;"></div>
+        <div class="modal-buttons">
+            <button class="btn btn-secondary" onclick="closeWeatherPanel()">انصراف</button>
+        </div>
     </div>
 </div>
 
@@ -8964,7 +9056,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v287.5-2026-12-02-pin-row-whitebox';
+const APP_VERSION = 'v287.7-2026-12-03-weather-header-filter';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -9086,6 +9178,13 @@ function toJalaliDateOnly(date) {
     const [jy, jm, jd] = toJalaliParts(date);
     const wd = jalaliWeekdays[d.getDay()];
     return `${wd} ${jd} ${jalaliMonths[jm-1]} ${toPersianNumber(jy)}`;
+}
+
+// 🔧 v287.7 الف: فقط تاریخ شمسی (بدون روز هفته و بدون ساعت) —
+// برای خط ۳ هدر. مثال: «۱۲ آبان ۱۴۰۵»
+function toJalaliDateOnlyNoWeekday(date) {
+    const [jy, jm, jd] = toJalaliParts(date);
+    return `${jd} ${jalaliMonths[jm-1]} ${toPersianNumber(jy)}`;
 }
 
 function toJalaliFull(date) {
@@ -14417,6 +14516,7 @@ function closeModalByType(type) {
         'taskReportResults': 'taskReportResultsOverlay',
         'reportFormat': 'reportFormatOverlay',
         'groupSettings': 'groupSettingsOverlay',
+        'weatherSettings': 'weatherSettingsOverlay',
         'notes': 'notesOverlay',
         'contactPicker': 'contactPickerOverlay',
         'contactActionMenu': 'contactActionMenuOverlay',
@@ -15101,7 +15201,20 @@ function renderTasksView(groupId) {
         // نمایش داده می‌شوند — فارغ از اینکه گروهشان در «همه کارها» مخفی
         // است یا نه. این گروه یک نمای ویژه است که همهٔ فوری‌ها را نشان می‌دهد.
         // 🔧 بررسی با == true برای پذیرش مقادیر قدیمی (مثل "true" یا 1)
-        items = items.filter(i => i.urgent == true);
+        // 🔧 v287.7 ب (الزام کاربر): «کارهایی که در یک گروه شبکه‌ای فوری
+        //   می‌شوند و مسئول انجام آن‌ها من نیستم و یکی دیگر از اعضای شبکه
+        //   است در گروه کارهای فوری من نمایش داده نشوند» — تسک‌های
+        //   شبکه‌ای (دارای netId) فقط وقتی در فوریِ «من» می‌آیند که مسئول
+        //   انجام (netAssigneeId) یا سازنده/مالک (netOwnerId) آن‌ها خودِ
+        //   من باشم. تسک‌های محلی (بدون netId) و رویدادهای سروری همیشه
+        //   می‌مانند.
+        const _myUid = netMyUid();
+        items = items.filter(i => i.urgent == true && (
+            !i.netId ||
+            isServerEvTask(i) ||
+            (i.netAssigneeId || '') === _myUid ||
+            (i.netOwnerId || '') === _myUid
+        ));
     } else {
         // گروه‌های سفارشی — فقط تسک‌های همین گروه
         items = items.filter(i => i.groupId === groupId);
@@ -15416,9 +15529,9 @@ function renderTasksView(groupId) {
         details.innerHTML = `
             <div class="details-grid">${_dgRows.join('')}</div>
             <div class="deadline-box"><div class="detail-row"><span class="detail-label">سررسید:</span><span class="detail-value">${toPersianDigits(toJalaliFull(item.deadline))}</span></div><div class="detail-row"><span class="detail-label">روز سررسید:</span><span class="detail-value">${toJalaliLong(item.deadline)}</span></div></div>
-            <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select>${taskSubgroupSelectorHtml(item) ? ' <span class="detail-label">🗂 زیرگروه:</span>' + taskSubgroupSelectorHtml(item) : ''}</div>
+            <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select>${taskSubgroupSelectorHtml(item) ? ' <span class="detail-label">زیرگروه:</span>' + taskSubgroupSelectorHtml(item) : ''}</div>
             ${(() => { const _ng = getGroupById(item.groupId || ''); const _code = _ng && _ng.netCode; if (_code && (item.netId || item.netAssigneeId)) { const _members = netAssigneeMembersFor(_code); const _isCreator = item.netOwnerId === netMyUid() || item.netOwner === NET_STATE.myName; const _isAssignee = (item.netAssigneeId || '') === netMyUid(); if (_members.length) { /* 🔧 R (v265): ویرایش مسئول برای «تمام» تسک‌های شبکه‌ای — الزام کاربر */ const _cur = item.netAssigneeId || ''; const _inList = _cur && _members.some(m => m.user_id === _cur); const _opts = (!_cur ? '<option value="" selected>— انتخاب عضو —</option>' : '') + _members.map(m => '<option value="' + escA(m.user_id) + '"' + (m.user_id === _cur ? ' selected' : '') + '>' + escapeHtml(m.display_name) + (m.user_id === netMyUid() ? ' (من)' : '') + '</option>').join('') + ((_cur && !_inList) ? '<option value="' + escA(_cur) + '" selected>' + escapeHtml(item.netAssignee || 'عضو') + '</option>' : ''); return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><select class="group-selector" data-tid="' + escA(item.id) + '" onchange="if(this.value) netChangeAssignee(this.getAttribute(\'data-tid\'), this.value)">' + _opts + '</select></div>'; } if (item.netAssignee) { return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><span class="detail-value">' + escapeHtml(item.netAssignee) + '</span></div>'; } } return ''; })()}
-            <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>در گروه «فوری» نمایش</span></label></div>
+            <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>نمایش در گروه فوری</span></label></div>
             ${(() => { const tc = item.contactId ? getContactById(item.contactId) : null; return `<div class="detail-row detail-contact-row"><span class="detail-label">👤 شخص:</span><span class="detail-value">${tc ? escapeHtml(tc.name) + (tc.company ? ' — ' + escapeHtml(tc.company) : '') + (tc.primaryPhone ? ' • ' + escapeHtml(tc.primaryPhone) : '') : 'بدون شخص'}</span><button class="detail-contact-edit-btn" onclick="event.stopPropagation(); changeTaskContact('${item.id}')" title="${tc ? 'ویرایش/تغییر شخص' : 'افزودن شخص'}">✏️</button></div>`; })()}
             <div class="item-actions">${
                 // 🔧 v133: دکمه‌ها بسته به حالت تسک متفاوت‌اند
@@ -29500,6 +29613,263 @@ function closeHamburgerMenuSilent() {
 
 
 // ════════════════════════════════════════════════════════════════════
+// 🌡️ v287.7 ج (الزام کاربر): هواشناسی
+//   - منوی همبرگری → «هواشناسی» → پنل انتخاب لوکیشن از نقشه (Leaflet/OSM)
+//   - ذخیرهٔ لوکیشن؛ واکشی دمای ۶صبح و ۳بعدازظهر (محلی) از Open-Meteo
+//   - پس‌زمینهٔ هدر: یک‌سوم سمت راست = دمای ۶صبح، دو‌سوم سمت چپ = دمای
+//     ۳بعدازظهر. رنگ بر اساس جدول دما (پیش‌فرض: <۰ آبی، ۰–۱۰ زرد،
+//     ۱۰–۲۰ نارنجی، >۲۰ قرمز) — جدول‌ها در منو قابل تنظیم‌اند.
+//   - بدون کلید API؛ Open-Meteo رایگان و CORS-enabled است.
+// ════════════════════════════════════════════════════════════════════
+
+const WEATHER_KEY = 'yadavar_weather_v1';
+// جدول پیش‌فرض دما → رنگ (برای هر دو بازهٔ ۶صبح و ۳بعدازظهر).
+// هر بازه: آرایه‌ای از {max, color, label} که max = سقف دمای آن رنگ.
+// دما در کوچک‌ترین max که >= دما باشد می‌نشیند؛ بالاتر از همه → آخرین.
+const WEATHER_DEFAULT_TABLE = [
+    { max: 0,  color: '#1976D2', label: 'آبی (زیر ۰)' },     // زیر صفر
+    { max: 10, color: '#FBC02D', label: 'زرد (۰ تا ۱۰)' },   // ۰–۱۰
+    { max: 20, color: '#FB8C00', label: 'نارنجی (۱۰ تا ۲۰)' }, // ۱۰–۲۰
+    { max: 999, color: '#E53935', label: 'قرمز (بالای ۲۰)' }   // بالای ۲۰
+];
+
+function getWeatherState() {
+    try {
+        const s = JSON.parse(localStorage.getItem(WEATHER_KEY) || '{}');
+        if (!s.table) s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
+        return s;
+    } catch (e) { return { table: JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE)) }; }
+}
+function saveWeatherState(s) { localStorage.setItem(WEATHER_KEY, JSON.stringify(s)); }
+
+// رنگ متناسب با دما بر اساس جدول (همان جدول برای هر دو بازه).
+function weatherColorFor(temp, table) {
+    if (temp == null || isNaN(temp)) return null;
+    const t = table || WEATHER_DEFAULT_TABLE;
+    for (const row of t) { if (temp < row.max) return row.color; }
+    return t[t.length - 1].color;
+}
+
+// واکشی دمای ۶صبح و ۳بعدازظهر (محلی) از Open-Meteo.
+// بازگشت: { temp06, temp15, today, error }
+async function fetchWeatherTemps(lat, lon) {
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat)
+        + '&longitude=' + encodeURIComponent(lon)
+        + '&hourly=temperature_2m&timezone=auto&forecast_days=2';
+    const res = await fetch(url);
+    if (!res.ok) throw new Error('خطای Open-Meteo: ' + res.status);
+    const data = await res.json();
+    const times = data.hourly && data.hourly.time;
+    const temps = data.hourly && data.hourly.temperature_2m;
+    if (!times || !temps) throw new Error('پاسخ نامعتبر Open-Meteo');
+    // امروزِ محلی = تاریخ اولین ردیف
+    const today = times[0].slice(0, 10);
+    const i06 = times.indexOf(today + 'T06:00');
+    const i15 = times.indexOf(today + 'T15:00');
+    return {
+        temp06: i06 >= 0 ? temps[i06] : null,
+        temp15: i15 >= 0 ? temps[i15] : null,
+        today: today
+    };
+}
+
+// اعمال رنگ‌بندی هدر: یک‌سوم سمت راست (RTL) = دمای ۶صبح، دو‌سوم چپ = ۳بعدازظهر.
+// در RTL، «راست» = انتهای گرادیان (to left: ۰٪ سمت چپ، ۱۰۰٪ سمت راست).
+// پس: دو‌سوم چپ (۰–۶۶.۶۶٪) = رنگ ۳بعدازظهر؛ یک‌سوم راست (۶۶.۶۶–۱۰۰٪) = رنگ ۶صبح.
+function applyWeatherHeader(temp06, temp15) {
+    const header = document.querySelector('.header');
+    if (!header) return;
+    const s = getWeatherState();
+    const c06 = weatherColorFor(temp06, s.table);
+    const c15 = weatherColorFor(temp15, s.table);
+    // اگر هیچ دمایی نیست → گرادیان پیش‌فرض
+    if (!c06 && !c15) {
+        header.style.background = '';
+        return;
+    }
+    const rightColor = c06 || 'var(--primary-dark)';
+    const leftColor  = c15 || 'var(--primary)';
+    header.style.background = 'linear-gradient(to left, ' + rightColor + ' 0 33.33%, ' + leftColor + ' 33.33% 100%)';
+}
+
+// بازخوانی هدر از state ذخیره‌شده (در startup و هر بار رفرش).
+function refreshWeatherHeader() {
+    const s = getWeatherState();
+    if (s.lat != null && s.lon != null && s.cachedTemps) {
+        applyWeatherHeader(s.cachedTemps.temp06, s.cachedTemps.temp15);
+    } else {
+        applyWeatherHeader(null, null);
+    }
+}
+
+// ── نقشه و پنل ──
+let _weatherMap = null;
+let _weatherMarker = null;
+
+function openWeatherPanel() {
+    document.getElementById('weatherSettingsOverlay').classList.add('active');
+    navPush({ view: 'modal', type: 'weatherSettings' });
+    trackModalOpen('weatherSettings');
+    renderWeatherPanel();
+    // نقشه را بعد از نمایش modal بساز (display:block لازم است).
+    // 🔧 retry: اگر Leaflet هنوز لود نشده یا عنصر هنوز اندازه ندارد،
+    // کمی صبر کن و دوباره تلاش کن (تا ۱۰ بار).
+    initWeatherMapRetry();
+}
+
+// تلاشِ مقاوم برای ساخت نقشه (Leaflet ممکن است دیر لود شود).
+let _weatherMapInitTries = 0;
+function initWeatherMapRetry() {
+    _weatherMapInitTries++;
+    if (_weatherMap) { _weatherMap.invalidateSize(); return; }
+    if (_weatherMapInitTries > 15) return; // ~۳ ثانیه
+    const mapEl = document.getElementById('weatherMap');
+    if (typeof L === 'undefined' || !mapEl || mapEl.offsetHeight < 50) {
+        setTimeout(initWeatherMapRetry, 200); return;
+    }
+    initWeatherMap();
+}
+
+function closeWeatherPanel(_silentNavClose) {
+    document.getElementById('weatherSettingsOverlay').classList.remove('active');
+    closeModalByType('weatherSettings');
+    if (!_silentNavClose) navBack();
+    _weatherMap = null; _weatherMarker = null;
+    _weatherMapInitTries = 0;
+}
+
+function renderWeatherPanel() {
+    const s = getWeatherState();
+    const body = document.getElementById('weatherPanelBody');
+    const hasLoc = (s.lat != null && s.lon != null);
+    let html = '';
+    html += '<div class="weather-hint">روی نقشه ضربه بزنید تا لوکیشن انتخاب شود، بعد «ذخیرهٔ لوکیشن» را بزنید. سپس دمای ۶ صبح و ۳ بعدازظهر این مکان گرفته می‌شود و پس‌زمینهٔ هدر بر اساس آن رنگ می‌گیرد.</div>';
+    html += '<div id="weatherMap"></div>';
+    html += '<div class="weather-loc-info" id="weatherLocInfo">' + (hasLoc
+        ? '📍 موقعیت انتخابی: ' + toPersianDigits(s.lat.toFixed(4)) + '، ' + toPersianDigits(s.lon.toFixed(4))
+            + (s.name ? ' — ' + escapeHtml(s.name) : '')
+        : '📍 هنوز موقعیتی انتخاب نشده است.') + '</div>';
+    // دماهای کش‌شده
+    if (s.cachedTemps) {
+        const c06 = weatherColorFor(s.cachedTemps.temp06, s.table);
+        const c15 = weatherColorFor(s.cachedTemps.temp15, s.table);
+        html += '<div class="weather-temps">';
+        html += '<div class="weather-temp-card" style="background:' + (c06||'#888') + '"><div class="t-label">دمای ۶ صبح</div><div class="t-val">' + (s.cachedTemps.temp06!=null ? toPersianDigits(s.cachedTemps.temp06.toFixed(1))+'°' : '—') + '</div></div>';
+        html += '<div class="weather-temp-card" style="background:' + (c15||'#888') + '"><div class="t-label">دمای ۳ بعدازظهر</div><div class="t-val">' + (s.cachedTemps.temp15!=null ? toPersianDigits(s.cachedTemps.temp15.toFixed(1))+'°' : '—') + '</div></div>';
+        html += '</div>';
+    }
+    html += '<button class="btn btn-primary" style="margin:4px 0;" onclick="saveWeatherLocation()">💾 ذخیرهٔ لوکیشن و گرفتن دما</button>';
+    if (hasLoc) {
+        html += ' <button class="btn btn-secondary" style="margin:4px 0;" onclick="clearWeatherLocation()">🗑 حذف لوکیشن</button>';
+    }
+    // جدول‌های قابل تنظیم
+    html += '<div class="weather-section-title">🎛️ تنظیم جدول دما → رنگ</div>';
+    html += '<div class="weather-hint">محدودهٔ دما (°س) و رنگ هر باند را تغییر دهید. تغییرها بلافاصله ذخیره می‌شوند. این جدول هم برای ۶ صبح و هم ۳ بعدازظهر اعمال می‌شود.</div>';
+    html += '<table class="weather-table"><thead><tr><th>رنگ</th><th>کف دما (°س)</th><th>سقف دما (°س)</th></tr></thead><tbody id="weatherTableBody"></tbody></table>';
+    body.innerHTML = html;
+    renderWeatherTable();
+}
+
+function renderWeatherTable() {
+    const s = getWeatherState();
+    const tbody = document.getElementById('weatherTableBody');
+    if (!tbody) return;
+    let html = '';
+    for (let i = 0; i < s.table.length; i++) {
+        const row = s.table[i];
+        const lo = i === 0 ? '−∞' : toPersianDigits(s.table[i-1].max);
+        html += '<tr>';
+        html += '<td><span class="swatch" style="background:' + row.color + '"></span>' + escapeHtml(row.label||'') + '</td>';
+        html += '<td>' + lo + '</td>';
+        html += '<td><input type="number" value="' + row.max + '" onchange="updateWeatherTableRow(' + i + ', this.value)"></td>';
+        html += '</tr>';
+    }
+    tbody.innerHTML = html;
+}
+
+function updateWeatherTableRow(i, valStr) {
+    const s = getWeatherState();
+    const v = parseFloat(valStr);
+    if (isNaN(v)) { renderWeatherTable(); return; }
+    s.table[i].max = v;
+    // مرتب‌سازی بر اساس max
+    s.table.sort((a,b) => a.max - b.max);
+    saveWeatherState(s);
+    renderWeatherTable();
+    renderWeatherPanel();
+    refreshWeatherHeader();
+}
+
+function initWeatherMap() {
+    if (_weatherMap) { _weatherMap.invalidateSize(); return; }
+    if (typeof L === 'undefined') return; // Leaflet هنوز لود نشده
+    const el = document.getElementById('weatherMap');
+    if (!el) return;
+    // اگر عنصر قبلاً توسط Leaflet init شده (مثلاً بعد از re-render)،
+    // آن را پاک کن تا «Map container is already initialized» نگیرد.
+    if (el._leaflet_id) {
+        try { el.innerHTML = ''; el._leaflet_id = null; } catch (e) {}
+    }
+    const s = getWeatherState();
+    const lat = s.lat != null ? s.lat : 35.6892;
+    const lon = s.lon != null ? s.lon : 51.3890;
+    try {
+        _weatherMap = L.map(el, { zoomControl: true });
+        _weatherMap.setView([lat, lon], 10);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19, attribution: '© OpenStreetMap'
+        }).addTo(_weatherMap);
+        if (s.lat != null) {
+            _weatherMarker = L.marker([lat, lon]).addTo(_weatherMap);
+            _weatherMap._pendingLat = lat; _weatherMap._pendingLon = lon;
+        }
+        _weatherMap.on('click', function(e) {
+            if (_weatherMarker) _weatherMap.removeLayer(_weatherMarker);
+            _weatherMarker = L.marker(e.latlng).addTo(_weatherMap);
+            _weatherMap._pendingLat = e.latlng.lat;
+            _weatherMap._pendingLon = e.latlng.lng;
+            const info = document.getElementById('weatherLocInfo');
+            if (info) info.textContent = '📍 موقعیت انتخابی: ' + toPersianDigits(e.latlng.lat.toFixed(4)) + '، ' + toPersianDigits(e.latlng.lng.toFixed(4)) + ' (هنوز ذخیره نشده)';
+        });
+        setTimeout(() => { if (_weatherMap) _weatherMap.invalidateSize(); }, 150);
+    } catch (e) {
+        console.error('[Weather] خطا در ساخت نقشه:', e.message);
+        _weatherMap = null;
+    }
+    setTimeout(() => _weatherMap.invalidateSize(), 100);
+}
+
+async function saveWeatherLocation() {
+    if (!_weatherMap || _weatherMap._pendingLat == null) {
+        showToast('ابتدا روی نقشه ضربه بزنید تا موقعیت انتخاب شود'); return;
+    }
+    const lat = _weatherMap._pendingLat, lon = _weatherMap._pendingLon;
+    showToast('⏳ گرفتن دما...');
+    try {
+        const temps = await fetchWeatherTemps(lat, lon);
+        const s = getWeatherState();
+        s.lat = lat; s.lon = lon; s.cachedTemps = temps; s.fetchedAt = Date.now();
+        saveWeatherState(s);
+        applyWeatherHeader(temps.temp06, temps.temp15);
+        renderWeatherPanel();
+        showToast('✅ لوکیشن و دما ذخیره شد');
+    } catch (e) {
+        showToast('❌ خطا در گرفتن دما: ' + e.message);
+    }
+}
+
+function clearWeatherLocation() {
+    const s = getWeatherState();
+    delete s.lat; delete s.lon; delete s.cachedTemps; delete s.fetchedAt;
+    saveWeatherState(s);
+    applyWeatherHeader(null, null);
+    renderWeatherPanel();
+    if (_weatherMarker && _weatherMap) { _weatherMap.removeLayer(_weatherMarker); _weatherMarker = null; _weatherMap._pendingLat = null; _weatherMap._pendingLon = null; }
+    showToast('لوکیشن پاک شد');
+}
+
+
+// ════════════════════════════════════════════════════════════════════
 // فرم جستجو با فیلترهای:
 //   - متن تسک (جستجو)
 //   - شرکت / سمت / درصد کارپردازی شخص (۳ حالت: =۰، ≠۰، عدد مشخص)
@@ -31184,8 +31554,14 @@ function showToast(msg) {
 // ────────────────────────────────────────────────────────────────────
 // ============ Header date ============
 function updateHeaderDate() {
-    const el = document.getElementById('headerDate');
-    if (el) el.textContent = toPersianDigits(toJalaliLong(new Date()));
+    // 🔧 v287.7 الف (الزام کاربر): هدر سه‌خطی —
+    //   خط ۲ = روز هفته، خط ۳ = تاریخ شمسی بدون ساعت.
+    //   (خط ۱ = «یادآور صوتی» در h1 ثابت است.)
+    const now = new Date();
+    const wdEl = document.getElementById('headerWeekday');
+    if (wdEl) wdEl.textContent = toPersianDigits(jalaliWeekdays[now.getDay()]);
+    const dtEl = document.getElementById('headerDate');
+    if (dtEl) dtEl.textContent = toPersianDigits(toJalaliDateOnlyNoWeekday(now));
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -32290,6 +32666,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 🔧 v242: initRecognition حذف شد — ضبط تسک عین حسابداری است و هر بار
     // شروع، خودش یک new SR() تازه می‌سازد (بدون شیء سراسری از قبل ساخته)
     updateHeaderDate();
+    // 🔧 v287.7 ج: اعمال رنگ‌بندی هواشناسی هدر در بارگذاری اولیه
+    refreshWeatherHeader();
     // 🔧 v156: همگام‌سازی ارتفاع هدر در بارگذاری اولیه
     syncHeaderHeight();
     // و بعد از رندر اولیه
@@ -32508,6 +32886,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     setInterval(() => {
         render();
         updateHeaderDate();
+        // 🔧 v287.7 ج: رنگ‌بندی هدر را هم در رفرش دوره‌ای نگه‌دار
+        refreshWeatherHeader();
         checkNotifications();
     }, 30000);
 
