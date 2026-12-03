@@ -244,25 +244,38 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .gif-fog { background: linear-gradient(90deg, rgba(200,200,200,0.20), rgba(220,220,220,0.35), rgba(200,200,200,0.20)); background-size: 200% 100%; animation: gifFogDrift 7s linear infinite; }
 @keyframes gifFogDrift { from { background-position: 0% 0; } to { background-position: 200% 0; } }
 
-/* 🌧️ باران: باران‌های متحرک + ابر */
-.gif-rain { background: linear-gradient(180deg, rgba(120,140,160,0.35), rgba(80,100,130,0.30)); }
-.gif-rain::before { content: '🌧'; position: absolute; right: 8%; top: 45%; transform: translateY(-50%); font-size: 60px; opacity: 0.55; animation: gifFloatY 3s ease-in-out infinite; }
+/* 🌧️ باران: قطرات دایره‌ای واقعی (نه خط‌خطی) + ابر (v288.1-۲) */
+.gif-rain { background: linear-gradient(180deg, rgba(120,140,160,0.40), rgba(80,100,130,0.35)); }
+.gif-rain::before { content: '🌧'; position: absolute; right: 8%; top: 45%; transform: translateY(-50%); font-size: 60px; opacity: 0.6; animation: gifFloatY 3s ease-in-out infinite; }
 .gif-rain::after {
-    content: ''; position: absolute; inset: 0;
-    background-image: repeating-linear-gradient(105deg, transparent 0 14px, rgba(180,200,230,0.45) 14px 15px, transparent 15px 22px);
-    animation: gifRainFall 0.6s linear infinite; opacity: 0.6;
+    /* قطرات دایره‌ای (radial-gradient) در یک الگوی تکرارشونده.
+       هر قطره ضخیم و کوتاه، با فاصلهٔ زیاد — شبیه باران واقعی نه خط‌خطی. */
+    content: ''; position: absolute; inset: -10px 0 0 0;
+    background-image:
+        radial-gradient(circle at 8% 20%, rgba(210,225,245,0.85) 0 2.5px, transparent 3px),
+        radial-gradient(circle at 24% 45%, rgba(195,215,240,0.75) 0 2px, transparent 2.5px),
+        radial-gradient(circle at 42% 15%, rgba(210,225,245,0.80) 0 2.5px, transparent 3px),
+        radial-gradient(circle at 58% 55%, rgba(195,215,240,0.70) 0 2px, transparent 2.5px),
+        radial-gradient(circle at 74% 25%, rgba(210,225,245,0.85) 0 2.5px, transparent 3px),
+        radial-gradient(circle at 88% 50%, rgba(195,215,240,0.75) 0 2px, transparent 2.5px),
+        radial-gradient(circle at 16% 75%, rgba(210,225,245,0.80) 0 2px, transparent 2.5px),
+        radial-gradient(circle at 50% 80%, rgba(195,215,240,0.70) 0 2px, transparent 2.5px);
+    background-size: 100% 60px;
+    animation: gifRainFall 0.8s linear infinite; opacity: 0.9;
 }
-@keyframes gifRainFall { from { background-position: 0 0; } to { background-position: -22px 38px; } }
+@keyframes gifRainFall { from { background-position: 0 -60px, 0 -60px, 0 -60px, 0 -60px, 0 -60px, 0 -60px, 0 -60px, 0 -60px; } to { background-position: 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0, 0 0; } }
 
-/* ❄️ برف: دانه‌های برف متحرک */
+/* ❄️ برف: دانه‌های برف پراکنده در چند ردیف + سقوط پیوسته (v288.1-۲) */
 .gif-snow { background: linear-gradient(180deg, rgba(200,215,235,0.35), rgba(170,190,220,0.30)); }
 .gif-snow::before { content: '❄'; position: absolute; right: 8%; top: 45%; transform: translateY(-50%); font-size: 56px; opacity: 0.55; animation: gifFloatY 3.5s ease-in-out infinite; }
 .gif-snow::after {
-    content: '❅ ❆ ❅ ❆ ❅ ❆ ❅ ❆ ❅ ❆'; position: absolute; inset: 0;
-    color: rgba(255,255,255,0.7); font-size: 14px; letter-spacing: 18px;
-    animation: gifSnowFall 4s linear infinite; line-height: 1.4;
+    /* چند ردیف دانهٔ برف با فاصلهٔ افقی/عمودی متفاوت برای پوشش کل هدر */
+    content: '❅  ❆  ❅  ❆  ❅  ❆  ❅  ❆\A❆  ❅  ❆  ❅  ❆  ❅  ❆  ❅'; white-space: pre;
+    position: absolute; inset: 0; padding-top: 6px;
+    color: rgba(255,255,255,0.8); font-size: 13px; letter-spacing: 4px; line-height: 2.2;
+    animation: gifSnowFall 5s linear infinite;
 }
-@keyframes gifSnowFall { from { transform: translateY(-20px); } to { transform: translateY(20px); } }
+@keyframes gifSnowFall { from { transform: translateY(-22px); } to { transform: translateY(22px); } }
 
 /* ⛈️ رعدوبرق: پس‌زمینه تاریک + فلش */
 .gif-storm { background: linear-gradient(180deg, rgba(60,70,90,0.45), rgba(40,50,70,0.40)); }
@@ -9183,7 +9196,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v288.0-2026-12-03-market-ir-header-gif';
+const APP_VERSION = 'v288.1-2026-12-03-weather-tomorrow-rain-globalproxy';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -29880,7 +29893,10 @@ function weatherCodeInfo(code) {
 }
 
 // واکشی دمای ۶صبح و ۳بعدازظهر (محلی) از Open-Meteo.
-// بازگشت: { temp06, temp15, today, error }
+// 🔧 v288.1-۱: بعد از ساعت ۱۸:۰۰ (محلی)، چون ۶صبح و ۳بعدازظهرِ امروز
+//   گذشته است، دماهای فردا نشان داده می‌شود. دادهٔ فردا به‌علت forecast_days=2
+//   در همان پاسخ موجود است؛ فقط تاریخ مرجع را جابه‌جا می‌کنیم.
+// بازگشت: { temp06, temp15, today, isTomorrow, error }
 async function fetchWeatherTemps(lat, lon) {
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat)
         + '&longitude=' + encodeURIComponent(lon)
@@ -29892,17 +29908,22 @@ async function fetchWeatherTemps(lat, lon) {
     const temps = data.hourly && data.hourly.temperature_2m;
     const codes = data.hourly && data.hourly.weather_code;
     if (!times || !temps) throw new Error('پاسخ نامعتبر Open-Meteo');
-    // امروزِ محلی = تاریخ اولین ردیف
-    const today = times[0].slice(0, 10);
-    const i06 = times.indexOf(today + 'T06:00');
-    const i15 = times.indexOf(today + 'T15:00');
+    // تاریخ مرجع: امروز یا فردا (اکنون ≥ ۱۸:۰۰ محلی → فردا).
+    const now = new Date();
+    const isTomorrow = now.getHours() >= 18;
+    const refDate = isTomorrow
+        ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString().slice(0, 10)
+        : times[0].slice(0, 10);
+    const i06 = times.indexOf(refDate + 'T06:00');
+    const i15 = times.indexOf(refDate + 'T15:00');
     return {
         temp06: i06 >= 0 ? temps[i06] : null,
         temp15: i15 >= 0 ? temps[i15] : null,
         // 🔧 v287.8-۲: کد وضعیت هوا (WMO) برای آیکون باران/برف/تگرگ/ابر/آفتاب
         code06: (i06 >= 0 && codes) ? codes[i06] : null,
         code15: (i15 >= 0 && codes) ? codes[i15] : null,
-        today: today
+        today: refDate,
+        isTomorrow: isTomorrow
     };
 }
 
@@ -30051,16 +30072,18 @@ function renderWeatherPanel() {
         const c15 = weatherColorFor(s.cachedTemps.temp15, s.table);
         const w06 = weatherCodeInfo(s.cachedTemps.code06);
         const w15 = weatherCodeInfo(s.cachedTemps.code15);
+        // 🔧 v288.1-۱: برچسب فردا وقتی داده‌ها برای روز بعد است.
+        const tmr = s.cachedTemps.isTomorrow ? '<span style="font-size:11px;background:rgba(255,255,255,0.25);padding:1px 6px;border-radius:8px;margin-right:4px;">فردا</span>' : '';
         html += '<div class="weather-temps">';
         html += '<div class="weather-temp-card" style="background:' + (c06||'#888') + '">' +
             '<div class="t-icon">' + (w06 ? w06.icon : '') + '</div>' +
-            '<div class="t-label">دمای ۶ صبح</div>' +
+            '<div class="t-label">' + tmr + 'دمای ۶ صبح</div>' +
             '<div class="t-val">' + (s.cachedTemps.temp06!=null ? toPersianDigits(s.cachedTemps.temp06.toFixed(1))+'°' : '—') + '</div>' +
             (w06 ? '<div class="t-cond">' + escapeHtml(w06.label) + '</div>' : '') +
             '</div>';
         html += '<div class="weather-temp-card" style="background:' + (c15||'#888') + '">' +
             '<div class="t-icon">' + (w15 ? w15.icon : '') + '</div>' +
-            '<div class="t-label">دمای ۳ بعدازظهر</div>' +
+            '<div class="t-label">' + tmr + 'دمای ۳ بعدازظهر</div>' +
             '<div class="t-val">' + (s.cachedTemps.temp15!=null ? toPersianDigits(s.cachedTemps.temp15.toFixed(1))+'°' : '—') + '</div>' +
             (w15 ? '<div class="t-cond">' + escapeHtml(w15.label) + '</div>' : '') +
             '</div>';
@@ -30209,7 +30232,13 @@ async function refreshWeatherData(manual) {
     const s = getWeatherState();
     if (s.lat == null || s.lon == null) return;
     const now = Date.now();
-    if (!manual && (now - _weatherLastAutoFetch) < WEATHER_AUTO_REFRESH_MS) return; // throttle
+    // 🔧 v288.1-۱: اگر تاریخ مرجع ذخیره‌شده با تاریخ مرجع فعلی متفاوت است
+    //   (مثلاً ساعت از ۱۸ گذشته و باید از فردا نشان داد)، throttle را
+    //   نادیده می‌گیریم و بلافاصله دوباره fetch می‌کنیم.
+    const wantTomorrow = new Date().getHours() >= 18;
+    const haveTomorrow = !!(s.cachedTemps && s.cachedTemps.isTomorrow);
+    const dateRolled = wantTomorrow !== haveTomorrow;
+    if (!manual && !dateRolled && (now - _weatherLastAutoFetch) < WEATHER_AUTO_REFRESH_MS) return; // throttle
     _weatherLastAutoFetch = now;
     if (manual) showToast('⏳ آپدیت دما...');
     try {
@@ -30222,7 +30251,7 @@ async function refreshWeatherData(manual) {
         if (document.getElementById('weatherSettingsOverlay').classList.contains('active')) {
             renderWeatherPanel();
         }
-        if (manual) showToast('✅ دما آپدیت شد');
+        if (manual) showToast('✅ دما آپدیت شد' + (temps.isTomorrow ? ' (فردا)' : ''));
     } catch (e) {
         // آفلاین/خطا → بی‌سر‌وصدا در حالت اتوماتیک؛ toast در حالت دستی
         if (manual) showToast('❌ خطا در آپدیت: ' + e.message);
@@ -30325,7 +30354,7 @@ function renderGlobalMarketPanel() {
     html += '<input id="gmCustomSym" placeholder="مثال: ADAUSDT" onkeydown="if(event.key===\'Enter\')addGmCustom()">';
     html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="addGmCustom()">افزودن</button>';
     html += '</div>';
-    html += '<div class="weather-hint" style="margin-top:6px;">نمادهای جهانی (بیت‌کوین، طلا و...) از Binance مستقیم خوانده می‌شوند. نمادهای تومانی (تتر/بیت‌کوین تومان) از طریق Edge Function <b>market-proxy-v2880</b> (پروکسی Wallex) خوانده می‌شوند — برای فعال‌شدن آن، باید پروژهٔ Supabase خود را در «شبکه» پیکربندی کرده و تابع را مستقر کنید. نرخ تومانی واقعی تتر ایران اکنون در دسترس است.</div>';
+    html += '<div class="weather-hint" style="margin-top:6px;">نمادهای جهانی (بیت‌کوین، طلا و...) ابتدا مستقیم از Binance خوانده می‌شوند؛ اگر ایران گئوبلاک شد (خطا)، خودکار از طریق Edge Function <b>market-proxy-v2880</b> (پروکسی Binance/CoinGecko) خوانده می‌شوند. نمادهای تومانی هم از همان پروکسی (Wallex). برای فعال‌شدن پروکسی، پروژهٔ Supabase خود را در «شبکه» پیکربندی و تابع را مستقر کنید.</div>';
     body.innerHTML = html;
     renderGmCards(); // کارت‌های خالی اولیه
 }
@@ -30434,16 +30463,43 @@ async function refreshGlobalMarket(manual) {
                 irSource: tick.source
             };
         }
-        // نماد جهانی (بایننس)
-        const [tickRes, klRes] = await Promise.all([
-            fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(sym)),
-            fetch('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(sym) + '&interval=1d&limit=90')
-        ]);
-        if (!tickRes.ok) throw new Error('ticker ' + tickRes.status);
-        if (!klRes.ok) throw new Error('klines ' + klRes.status);
-        const tick = await tickRes.json();
-        const klines = await klRes.json();
-        return { sym, tick, klines };
+        // نماد جهانی: ابتدا مستقیم از بایننس (سریع، برای کاربران غیرایرانی)؛
+        // اگر خطا داد (گئوبلاک ایران 451/CORS)، از Edge Function پروکسی.
+        async function fetchGlobalBinance(sym) {
+            const [tickRes, klRes] = await Promise.all([
+                fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(sym)),
+                fetch('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(sym) + '&interval=1d&limit=90')
+            ]);
+            if (!tickRes.ok) throw new Error('ticker ' + tickRes.status);
+            const tick = await tickRes.json();
+            let klines = [];
+            if (klRes.ok) { try { klines = await klRes.json(); } catch (e) {} }
+            return { sym, tick, klines, glSource: 'binance' };
+        }
+        async function fetchGlobalProxy(sym, irProxy) {
+            if (!irProxy) throw new Error('گئوبلاک بایننس و پروکسی تنظیم نیست — شبکه را پیکربندی کنید');
+            const [tickRes, klRes] = await Promise.all([
+                fetch(irProxy + '?global=' + encodeURIComponent(sym)),
+                fetch(irProxy + '?gklines=' + encodeURIComponent(sym) + '&limit=90')
+            ]);
+            if (!tickRes.ok) throw new Error('proxy ticker ' + tickRes.status);
+            const tick = await tickRes.json();
+            if (!tick.ok) throw new Error('proxy: ' + (tick.error || 'unknown'));
+            let klines = [];
+            if (klRes.ok) { const kl = await klRes.json(); if (kl.ok && Array.isArray(kl.klines)) klines = kl.klines; }
+            return {
+                sym,
+                tick: { lastPrice: String(tick.last), priceChangePercent: String(tick.ch24) },
+                klines,
+                glSource: tick.source
+            };
+        }
+        // نماد جهانی: مسیر ۱ بایننس مستقیم، مسیر ۲ پروکسی Edge Function
+        try {
+            return await fetchGlobalBinance(sym);
+        } catch (e) {
+            return await fetchGlobalProxy(sym, irProxy);
+        }
     }));
     let okCount = 0;
     for (let idx = 0; idx < results.length; idx++) {
@@ -30457,7 +30513,7 @@ async function refreshGlobalMarket(manual) {
             if (loadEl) loadEl.textContent = 'خطا در دریافت';
             continue;
         }
-        const { tick, klines, irSource } = r.value;
+        const { tick, klines, irSource, glSource } = r.value;
         const c = gmCatalogEntry(sym);
         const price = parseFloat(tick.lastPrice);
         const pct = parseFloat(tick.priceChangePercent);
@@ -30473,7 +30529,8 @@ async function refreshGlobalMarket(manual) {
             chgEl.textContent = sign + ' ' + toPersianDigits(Math.abs(pct).toFixed(2)) + '٪ (۲۴ساعت)';
         }
         if (timeEl) {
-            timeEl.textContent = 'آپدیت: ' + toPersianDigits(new Date().toLocaleString('fa-IR')) + (irSource ? ' · منبع: ' + irSource : '');
+            const src = irSource || glSource || '';
+            timeEl.textContent = 'آپدیت: ' + toPersianDigits(new Date().toLocaleString('fa-IR')) + (src ? ' · منبع: ' + src : '');
         }
         // کندل ۳ماه روزانه
         const canvas = document.getElementById('gmchart-' + sym);
