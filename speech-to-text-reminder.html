@@ -1381,6 +1381,33 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .weather-table input[type="number"] { width: 60px; padding: 3px 4px; border: 1px solid #bbb; border-radius: 4px; font-size: 12px; text-align: center; }
 .weather-section-title { font-weight: 700; margin: 10px 0 4px; font-size: 13px; color: #1976D2; }
 .weather-hint { font-size: 11px; color: #666; margin: 4px 0; line-height: 1.5; }
+
+/* ════════════════════════════════════════════════════════════════
+   🔧 v287.9-۲: استایل منوی «بازار جهانی»
+   ════════════════════════════════════════════════════════════════ */
+.gm-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 10px; padding: 10px; margin: 6px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
+.gm-card-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+.gm-info { flex: 1; min-width: 120px; }
+.gm-name { font-weight: 700; font-size: 14px; color: #1a237e; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.gm-price { font-size: 18px; font-weight: 700; margin-top: 2px; direction: ltr; text-align: right; }
+.gm-chg { font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 10px; display: inline-block; margin-top: 2px; direction: ltr; }
+.gm-chg.up { background: #e8f5e9; color: #2e7d32; }
+.gm-chg.down { background: #ffebee; color: #c62828; }
+.gm-chg.flat { background: #f5f5f5; color: #666; }
+.gm-chart-box { width: 160px; height: 80px; background: #fafafa; border: 1px solid #eee; border-radius: 6px; position: relative; flex-shrink: 0; }
+.gm-chart-box canvas { width: 100%; height: 100%; display: block; }
+.gm-chart-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #999; }
+.gm-time { font-size: 10px; color: #999; margin-top: 4px; }
+.gm-section-title { font-weight: 700; margin: 10px 0 4px; font-size: 13px; color: #1976D2; }
+.gm-symbols-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.gm-sym-chip { padding: 5px 10px; border: 1px solid #1976D2; border-radius: 16px; font-size: 12px; cursor: pointer; background: #fff; color: #1976D2; user-select: none; }
+.gm-sym-chip.active { background: #1976D2; color: #fff; }
+.gm-add-row { display: flex; gap: 6px; margin: 6px 0; flex-wrap: wrap; align-items: center; }
+.gm-add-row select, .gm-add-row input { padding: 4px 8px; border: 1px solid #bbb; border-radius: 4px; font-size: 12px; }
+.gm-add-row input { width: 110px; direction: ltr; }
+@media (max-width: 420px) {
+    .gm-chart-box { width: 100%; height: 70px; }
+}
 .btn {
     flex: 1;
     padding: 12px;
@@ -6356,6 +6383,10 @@ body.locked .header-actions button {
         <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openWeatherPanel();">
             <span class="h-ico">🌡️</span><span>هواشناسی</span>
         </div>
+        <!-- 🔧 v287.9-۲: منوی «بازار جهانی» — چندنمادی + قیمت/درصد ۲۴h + کندل ۳ماه روزانه -->
+        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openGlobalMarketPanel();">
+            <span class="h-ico">🌍</span><span>بازار جهانی</span>
+        </div>
     </div>
 </div>
 
@@ -6386,6 +6417,19 @@ body.locked .header-actions button {
         <div id="weatherPanelBody" style="font-size:13px; line-height:1.6;"></div>
         <div class="modal-buttons">
             <button class="btn btn-secondary" onclick="closeWeatherPanel()">انصراف</button>
+        </div>
+    </div>
+</div>
+
+<!-- 🔧 v287.9-۲ (الزام کاربر): منوی «بازار جهانی» — چندنمادی قابل‌انتخاب،
+     قیمت + درصد تغییر ۲۴h با رنگ مناسب، و باکس کندل ۳ماه روزانه.
+     آپدیت اتوماتیک هنگام ورود کاربر به منو. -->
+<div class="modal-overlay" id="globalMarketOverlay" onclick="if(event.target.id==='globalMarketOverlay') closeGlobalMarketPanel()">
+    <div class="modal" style="max-width:560px;">
+        <h2 style="margin:0 0 8px;">🌍 بازار جهانی</h2>
+        <div id="globalMarketBody" style="font-size:13px; line-height:1.6;"></div>
+        <div class="modal-buttons">
+            <button class="btn btn-secondary" onclick="closeGlobalMarketPanel()">انصراف</button>
         </div>
     </div>
 </div>
@@ -9061,7 +9105,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v287.8-2026-12-03-weather-deadline';
+const APP_VERSION = 'v287.9-2026-12-03-market-urgent-header';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -14547,6 +14591,7 @@ function closeModalByType(type) {
         'reportFormat': 'reportFormatOverlay',
         'groupSettings': 'groupSettingsOverlay',
         'weatherSettings': 'weatherSettingsOverlay',
+        'globalMarket': 'globalMarketOverlay',
         'notes': 'notesOverlay',
         'contactPicker': 'contactPickerOverlay',
         'contactActionMenu': 'contactActionMenuOverlay',
@@ -15231,19 +15276,16 @@ function renderTasksView(groupId) {
         // نمایش داده می‌شوند — فارغ از اینکه گروهشان در «همه کارها» مخفی
         // است یا نه. این گروه یک نمای ویژه است که همهٔ فوری‌ها را نشان می‌دهد.
         // 🔧 بررسی با == true برای پذیرش مقادیر قدیمی (مثل "true" یا 1)
-        // 🔧 v287.7 ب (الزام کاربر): «کارهایی که در یک گروه شبکه‌ای فوری
-        //   می‌شوند و مسئول انجام آن‌ها من نیستم و یکی دیگر از اعضای شبکه
-        //   است در گروه کارهای فوری من نمایش داده نشوند» — تسک‌های
-        //   شبکه‌ای (دارای netId) فقط وقتی در فوریِ «من» می‌آیند که مسئول
-        //   انجام (netAssigneeId) یا سازنده/مالک (netOwnerId) آن‌ها خودِ
-        //   من باشم. تسک‌های محلی (بدون netId) و رویدادهای سروری همیشه
-        //   می‌مانند.
+        // 🔧 v287.9-۱ (الزام کاربر): «تسک‌های شبکه‌ای فقط زمانی در فوری
+        //   نمایش داده می‌شوند که مسئول انجام (netAssigneeId) خود من
+        //   باشم؛ اگر سازنده/مالک (netOwnerId) من بودم هم نمایش داده
+        //   نشود». پس شرط netOwnerId حذف شد. تسک‌های محلی (بدون netId)
+        //   و رویدادهای سروری همیشه می‌مانند.
         const _myUid = netMyUid();
         items = items.filter(i => i.urgent == true && (
             !i.netId ||
             isServerEvTask(i) ||
-            (i.netAssigneeId || '') === _myUid ||
-            (i.netOwnerId || '') === _myUid
+            (i.netAssigneeId || '') === _myUid
         ));
     } else {
         // گروه‌های سفارشی — فقط تسک‌های همین گروه
@@ -29780,14 +29822,41 @@ function applyWeatherHeader(temp06, temp15) {
     const s = getWeatherState();
     const c06 = weatherColorFor(temp06, s.table);
     const c15 = weatherColorFor(temp15, s.table);
-    // اگر هیچ دمایی نیست → گرادیان پیش‌فرض
+    // 🔧 v287.9-۳: آیکون وضعیت هوا کمرنگ در پس‌زمینه هدر.
+    //   کد ۶صبح در یک‌سوم راست، کد ۳بعدازظهر در دو‌سوم چپ.
+    const ct = s.cachedTemps || {};
+    const w06 = weatherCodeInfo(ct.code06);
+    const w15 = weatherCodeInfo(ct.code15);
+    let iconLayer = document.getElementById('headerWeatherIcons');
+    // اگر هیچ دمایی نیست → گرادیان پیش‌فرض + پاک‌کردن آیکون‌ها
     if (!c06 && !c15) {
         header.style.background = '';
+        if (iconLayer) iconLayer.innerHTML = '';
         return;
     }
     const rightColor = c06 || 'var(--primary-dark)';
     const leftColor  = c15 || 'var(--primary)';
     header.style.background = 'linear-gradient(to left, ' + rightColor + ' 0 33.33%, ' + leftColor + ' 33.33% 100%)';
+    // 🔧 v287.9-۳: لایهٔ آیکون‌های کمرنگ. اگه عنصر هنوز ساخته نشده، می‌سازیم.
+    if (!iconLayer) {
+        iconLayer = document.createElement('div');
+        iconLayer.id = 'headerWeatherIcons';
+        iconLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden;';
+        header.style.position = 'relative';
+        // مطمئن می‌شویم محتوای هدر بالای لایهٔ آیکون بماند
+        const info = header.querySelector('.header-info');
+        const actions = header.querySelector('.header-actions');
+        if (info) info.style.position = 'relative';
+        if (actions) actions.style.position = 'relative';
+        header.insertBefore(iconLayer, header.firstChild);
+    }
+    // آیکون ۶صبح در سمت راست (RTL: راست = انتهای عرض)؛ آیکون ۳بعدازظهر در چپ.
+    // بزرگ و کمرنگ، کمی چرخیده برای جلوی زیبا.
+    const icon06 = w06 ? w06.icon : '';
+    const icon15 = w15 ? w15.icon : '';
+    iconLayer.innerHTML =
+        (icon15 ? '<span style="position:absolute;left:6%;top:50%;transform:translateY(-50%) rotate(-8deg);font-size:100px;opacity:0.32;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon15 + '</span>' : '') +
+        (icon06 ? '<span style="position:absolute;right:4%;top:50%;transform:translateY(-50%) rotate(8deg);font-size:72px;opacity:0.34;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon06 + '</span>' : '');
 }
 
 // بازخوانی هدر از state ذخیره‌شده (در startup و هر بار رفرش).
@@ -30028,6 +30097,225 @@ function bindWeatherAutoRefresh() {
     window.addEventListener('focus', () => refreshWeatherData(false));
     // pageshow برای بازگشت از bfcache (موبایل: برگشت از بک‌گراند)
     window.addEventListener('pageshow', (e) => { if (e.persisted) refreshWeatherData(false); });
+}
+
+// ════════════════════════════════════════════════════════════════
+// 🔧 v287.9-۲ (الزام کاربر): منوی «بازار جهانی»
+//   - چندنمادی قابل‌انتخاب (پیش‌فرض: بیت‌کوین، اتریوم، طلا، دلار/تتر)
+//   - قیمت لحظه‌ای + درصد تغییر ۲۴h با رنگ (سبز رشد / قرمز ریزش)
+//   - باکس کندل ۳ماه روزانه (۹۰ کندل) برای هر نماد
+//   - آپدیت اتوماتیک هنگام ورود کاربر به منو
+//   منبع: Binance公共 API (CORS آزاد، بدون کلید، پایدار).
+//   نمادها به‌صورت BINANCE symbol تعریف می‌شوند (مثلا BTCUSDT).
+//   توجه: «تتر در ایران» (نرخ تومانی آزاد) به‌دلیل بسته‌بودن CORS منابع
+//   ایرانی (Nobitex/Wallex) از داخل مرورگر قابل‌دسترسی نیست؛ به‌جایش
+//   USDCUSDT (≈۱ دلار جهانی) با برچسب «دلار/تتر (جهانی)» نمایش داده
+//   می‌شود. کاربر می‌تواند هر نماد جهانی دلاری دلخواه اضافه کند.
+// ════════════════════════════════════════════════════════════════
+const GM_KEY = 'yadavar_global_market_v1';
+// کاتالوگ نمادهای پیشنهادی (نماد Binance + نام فارسی + یونیت)
+const GM_CATALOG = [
+    { sym: 'BTCUSDT',  name: 'بیت‌کوین',          icon: '₿',  unit: '$' },
+    { sym: 'ETHUSDT',  name: 'اتریوم',            icon: 'Ξ',  unit: '$' },
+    { sym: 'BNBUSDT',  name: 'بایننس‌کوین',        icon: '🟡', unit: '$' },
+    { sym: 'PAXGUSDT', name: 'طلای جهانی (اونس)',  icon: '🥇', unit: '$' },
+    { sym: 'USDCUSDT', name: 'دلار/تتر (جهانی)',   icon: '💵', unit: '$' },
+    { sym: 'SOLUSDT',  name: 'سولانا',             icon: '◎',  unit: '$' },
+    { sym: 'XRPUSDT',  name: 'ریپل',               icon: '✕',  unit: '$' },
+    { sym: 'DOGEUSDT', name: 'دوج‌کوین',           icon: '🐕', unit: '$' }
+];
+function gmGetState() {
+    let s;
+    try { s = JSON.parse(localStorage.getItem(GM_KEY) || '{}'); } catch (e) { s = {}; }
+    if (!Array.isArray(s.symbols) || s.symbols.length === 0) {
+        s.symbols = ['BTCUSDT', 'PAXGUSDT', 'USDCUSDT']; // پیش‌فرض
+    }
+    return s;
+}
+function gmSaveState(s) { localStorage.setItem(GM_KEY, JSON.stringify(s)); }
+
+// باز کردن/بستن پنل
+function openGlobalMarketPanel() {
+    document.getElementById('globalMarketOverlay').classList.add('active');
+    navPush({ view: 'modal', type: 'globalMarket' });
+    trackModalOpen('globalMarket');
+    renderGlobalMarketPanel();
+    // 🔧 آپدیت اتوماتیک هنگام ورود کاربر به منو
+    refreshGlobalMarket(false);
+}
+function closeGlobalMarketPanel() {
+    closeModalByType('globalMarket');
+}
+
+// رندر پنل: کارت‌ها + ابزار انتخاب نمادها
+function renderGlobalMarketPanel() {
+    const s = gmGetState();
+    const body = document.getElementById('globalMarketBody');
+    let html = '';
+    html += '<div class="gm-section-title">📊 نمادهای انتخاب‌شده</div>';
+    // کارت هر نماد
+    html += '<div id="gmCards"></div>';
+    // ابزار انتخاب نمادها
+    html += '<div class="gm-section-title">➕ انتخاب نمادها</div>';
+    html += '<div class="gm-symbols-grid">';
+    for (const c of GM_CATALOG) {
+        const active = s.symbols.includes(c.sym);
+        html += '<span class="gm-sym-chip' + (active ? ' active' : '') + '" onclick="toggleGmSymbol(\'' + c.sym + '\')">' + c.icon + ' ' + escapeHtml(c.name) + '</span>';
+    }
+    html += '</div>';
+    // افزودن نماد دلخواه (Binance symbol)
+    html += '<div class="gm-add-row">';
+    html += '<span style="font-size:11px;color:#666;">افزودن نماد دلخواه (نماد بایننس):</span>';
+    html += '<input id="gmCustomSym" placeholder="مثال: ADAUSDT" onkeydown="if(event.key===\'Enter\')addGmCustom()">';
+    html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="addGmCustom()">افزودن</button>';
+    html += '</div>';
+    html += '<div class="weather-hint" style="margin-top:6px;">منبع: Binance جهانی (قیمت به دلار). نماد «دلار/تتر (جهانی)» معادل ۱ دلار است؛ نرخ تومانی آزاد تتر در ایران به‌دلیل محدودیت CORS از داخل مرورگر در دسترس نیست.</div>';
+    body.innerHTML = html;
+    renderGmCards(); // کارت‌های خالی اولیه
+}
+
+function toggleGmSymbol(sym) {
+    const s = gmGetState();
+    const i = s.symbols.indexOf(sym);
+    if (i >= 0) s.symbols.splice(i, 1);
+    else s.symbols.push(sym);
+    gmSaveState(s);
+    renderGlobalMarketPanel();
+    refreshGlobalMarket(false);
+}
+
+function addGmCustom() {
+    const inp = document.getElementById('gmCustomSym');
+    let sym = (inp.value || '').trim().toUpperCase();
+    if (!sym) return;
+    if (!/^[A-Z0-9]{4,20}$/.test(sym)) { showToast('نماد نامعتبر (فقط حروف انگلیسی و عدد)'); return; }
+    const s = gmGetState();
+    if (!s.symbols.includes(sym)) s.symbols.push(sym);
+    gmSaveState(s);
+    inp.value = '';
+    renderGlobalMarketPanel();
+    refreshGlobalMarket(false);
+}
+
+function gmCatalogEntry(sym) {
+    return GM_CATALOG.find(c => c.sym === sym) || { sym, name: sym, icon: '📈', unit: '$' };
+}
+
+// رندر کارت‌های خالی (placeholder)
+function renderGmCards() {
+    const s = gmGetState();
+    const cont = document.getElementById('gmCards');
+    if (!cont) return;
+    if (s.symbols.length === 0) {
+        cont.innerHTML = '<div class="weather-hint">هیچ نمادی انتخاب نشده. از پایین انتخاب کنید.</div>';
+        return;
+    }
+    let html = '';
+    for (const sym of s.symbols) {
+        const c = gmCatalogEntry(sym);
+        html += '<div class="gm-card" id="gmcard-' + sym + '">';
+        html += '<div class="gm-card-row">';
+        html += '<div class="gm-info"><div class="gm-name">' + c.icon + ' ' + escapeHtml(c.name) + ' <span style="font-size:10px;color:#999;font-weight:400;">(' + sym + ')</span></div>';
+        html += '<div class="gm-price" id="gmprice-' + sym + '">—</div>';
+        html += '<div><span class="gm-chg flat" id="gmchg-' + sym + '">—</span></div>';
+        html += '<div class="gm-time" id="gmtime-' + sym + '"></div>';
+        html += '</div>';
+        html += '<div class="gm-chart-box"><canvas id="gmchart-' + sym + '" width="320" height="160"></canvas><div class="gm-chart-loading" id="gmload-' + sym + '">در حال بارگذاری…</div></div>';
+        html += '</div>';
+        html += '</div>';
+    }
+    cont.innerHTML = html;
+}
+
+// آپدیت قیمت‌ها + درصد ۲۴h + کندل‌ها برای همهٔ نمادهای انتخابی
+async function refreshGlobalMarket(manual) {
+    const s = gmGetState();
+    if (!s.symbols.length) return;
+    const lastKey = '_gmLastFetch';
+    const now = Date.now();
+    // throttle برای حالت اتوماتیک: نهایتاً هر ۲ دقیقه
+    if (!manual && (now - (window[lastKey] || 0)) < 120000) return;
+    window[lastKey] = now;
+    if (manual) showToast('⏳ آپدیت بازار...');
+    // موازی: برای هر نماد ticker + klines
+    const results = await Promise.allSettled(s.symbols.map(async sym => {
+        const [tickRes, klRes] = await Promise.all([
+            fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(sym)),
+            fetch('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(sym) + '&interval=1d&limit=90')
+        ]);
+        if (!tickRes.ok) throw new Error('ticker ' + tickRes.status);
+        if (!klRes.ok) throw new Error('klines ' + klRes.status);
+        const tick = await tickRes.json();
+        const klines = await klRes.json();
+        return { sym, tick, klines };
+    }));
+    let okCount = 0;
+    for (const r of results) {
+        if (r.status !== 'fulfilled') continue;
+        const { sym, tick, klines } = r.value;
+        const c = gmCatalogEntry(sym);
+        const price = parseFloat(tick.lastPrice);
+        const pct = parseFloat(tick.priceChangePercent);
+        const priceEl = document.getElementById('gmprice-' + sym);
+        const chgEl = document.getElementById('gmchg-' + sym);
+        const timeEl = document.getElementById('gmtime-' + sym);
+        if (priceEl) {
+            priceEl.textContent = c.unit + ' ' + toPersianDigits(price.toLocaleString('en-US', { maximumFractionDigits: price < 1 ? 6 : 2 }));
+        }
+        if (chgEl) {
+            const cls = pct > 0.01 ? 'up' : (pct < -0.01 ? 'down' : 'flat');
+            const sign = pct > 0 ? '▲' : (pct < 0 ? '▼' : '●');
+            chgEl.className = 'gm-chg ' + cls;
+            chgEl.textContent = sign + ' ' + toPersianDigits(Math.abs(pct).toFixed(2)) + '٪ (۲۴ساعت)';
+        }
+        if (timeEl) {
+            timeEl.textContent = 'آپدیت: ' + toPersianDigits(new Date().toLocaleString('fa-IR'));
+        }
+        // کندل ۳ماه روزانه
+        const canvas = document.getElementById('gmchart-' + sym);
+        const loadEl = document.getElementById('gmload-' + sym);
+        if (canvas && Array.isArray(klines) && klines.length) {
+            if (loadEl) loadEl.style.display = 'none';
+            drawGmCandles(canvas, klines);
+            okCount++;
+        }
+    }
+    if (manual) showToast(okCount > 0 ? '✅ بازار آپدیت شد' : '❌ خطا در آپدیت');
+}
+
+// رسم کندل‌های روزانه روی canvas (مینی‌چارت)
+function drawGmCandles(canvas, klines) {
+    const ctx = canvas.getContext('2d');
+    const W = canvas.width, H = canvas.height;
+    ctx.clearRect(0, 0, W, H);
+    // هر کندل: [openTime, open, high, low, close, volume, ...]
+    const candles = klines.map(k => ({
+        o: parseFloat(k[1]), h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4])
+    }));
+    if (!candles.length) return;
+    let minP = Infinity, maxP = -Infinity;
+    for (const cnd of candles) { if (cnd.l < minP) minP = cnd.l; if (cnd.h > maxP) maxP = cnd.h; }
+    const range = (maxP - minP) || 1;
+    const pad = 4;
+    const innerH = H - pad * 2;
+    const cw = W / candles.length;
+    const bodyW = Math.max(1.5, cw * 0.6);
+    for (let i = 0; i < candles.length; i++) {
+        const cnd = candles[i];
+        const x = i * cw + cw / 2;
+        const yH = pad + (1 - (cnd.h - minP) / range) * innerH;
+        const yL = pad + (1 - (cnd.l - minP) / range) * innerH;
+        const yO = pad + (1 - (cnd.o - minP) / range) * innerH;
+        const yC = pad + (1 - (cnd.c - minP) / range) * innerH;
+        const up = cnd.c >= cnd.o;
+        ctx.strokeStyle = up ? '#2e7d32' : '#c62828';
+        ctx.fillStyle = up ? '#66bb6a' : '#ef5350';
+        // سایه (ویک)
+        ctx.beginPath(); ctx.moveTo(x, yH); ctx.lineTo(x, yL); ctx.stroke();
+        // بدنه
+        const top = Math.min(yO, yC), bh = Math.max(1, Math.abs(yO - yC));
+        ctx.fillRect(x - bodyW / 2, top, bodyW, bh);
+    }
 }
 
 
