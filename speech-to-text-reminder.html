@@ -9196,7 +9196,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v288.1-2026-12-03-weather-tomorrow-rain-globalproxy';
+const APP_VERSION = 'v288.2-2026-12-03-gm-cache-autorefresh-6mo-axislabels';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -30325,8 +30325,12 @@ function openGlobalMarketPanel() {
     navPush({ view: 'modal', type: 'globalMarket' });
     trackModalOpen('globalMarket');
     renderGlobalMarketPanel();
-    // 🔧 آپدیت اتوماتیک هنگام ورود کاربر به منو
-    refreshGlobalMarket(false);
+    // 🔧 v288.2-۱: هنگام ورود به منو، فوراً فقط اطلاعات آمادهٔ کش‌شده نمایش
+    //   داده می‌شود (بدون جستجوی شبکه). رفرش شبکه در پس‌زمینه هر ۵ دقیقه
+    //   توسط startGmAutoRefresh انجام می‌شود. کاربر با کلید «آپدیت» دستی
+    //   می‌تواند بلافاصله رفرش کند.
+    renderGmFromCache();
+    startGmAutoRefresh();
 }
 function closeGlobalMarketPanel() {
     closeModalByType('globalMarket');
@@ -30337,6 +30341,18 @@ function renderGlobalMarketPanel() {
     const s = gmGetState();
     const body = document.getElementById('globalMarketBody');
     let html = '';
+    // 🔧 v288.2-۱: نوار ابزار با دکمهٔ آپدیت دستی + سن آپدیت
+    const cache = s.cache || {};
+    let oldest = Infinity;
+    for (const sym of s.symbols) { const e = cache[sym]; if (e && e.ts < oldest) oldest = e.ts; }
+    const ageTxt = !isFinite(oldest) ? 'هنوز آپدیت نشده' : (() => {
+        const m = Math.round((Date.now() - oldest) / 60000);
+        return m < 1 ? 'هم‌اکنون' : m + ' دقیقه پیش';
+    })();
+    html += '<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;gap:8px;flex-wrap:wrap;">';
+    html += '<span style="font-size:11px;color:#888;">آخرین آپدیت: ' + toPersianDigits(ageTxt) + ' · رفرش خودکار هر ۵ دقیقه</span>';
+    html += '<button class="btn btn-primary" style="padding:4px 12px;font-size:12px;" onclick="refreshGlobalMarket(true)">🔄 آپدیت دستی</button>';
+    html += '</div>';
     html += '<div class="gm-section-title">📊 نمادهای انتخاب‌شده</div>';
     // کارت هر نماد
     html += '<div id="gmCards"></div>';
@@ -30366,7 +30382,8 @@ function toggleGmSymbol(sym) {
     else s.symbols.push(sym);
     gmSaveState(s);
     renderGlobalMarketPanel();
-    refreshGlobalMarket(false);
+    // 🔧 v288.2-۱: فقط از کش نمایش بده؛ رفرش در پس‌زمینه.
+    renderGmFromCache();
 }
 
 function addGmCustom() {
@@ -30379,7 +30396,9 @@ function addGmCustom() {
     gmSaveState(s);
     inp.value = '';
     renderGlobalMarketPanel();
-    refreshGlobalMarket(false);
+    // 🔧 v288.2-۱: نماد جدید هنوز کش ندارد؛ یک رفرش پس‌زمینهٔ فوری بزن.
+    renderGmFromCache();
+    refreshGlobalMarket(false, true);
 }
 
 function gmCatalogEntry(sym) {
@@ -30425,19 +30444,27 @@ function renderGmCards() {
 }
 
 // آپدیت قیمت‌ها + درصد ۲۴h + کندل‌ها برای همهٔ نمادهای انتخابی
-async function refreshGlobalMarket(manual) {
+// 🔧 v288.2-۱: پارامتر silent — وقتی true، فقط کش را به‌روزرسانی می‌کند و
+//   toast و رندر فوری نمی‌زند (برای رفرش اتوماتیک پس‌زمینه). وقتی پنل باز
+//   است، بعد از موفقیت رندر را هم به‌روز می‌کند تا دادهٔ تازه دیده شود.
+//   limit = 180 (۶ ماه کندل روزانه).
+async function refreshGlobalMarket(manual, silent) {
     const s = gmGetState();
     if (!s.symbols.length) return;
     const lastKey = '_gmLastFetch';
     const now = Date.now();
-    // throttle برای حالت اتوماتیک: نهایتاً هر ۲ دقیقه
-    if (!manual && (now - (window[lastKey] || 0)) < 120000) return;
+    // throttle برای حالت اتوماتیک (غیر manual): نهایتاً هر ۵ دقیقه.
+    // manual همیشه فوراً اجرا می‌شود.
+    const GM_AUTO_MS = 5 * 60 * 1000;
+    if (!manual && !silent && (now - (window[lastKey] || 0)) < 120000) return;
+    if (!manual && silent && (now - (window[lastKey] || 0)) < GM_AUTO_MS) return;
     window[lastKey] = now;
     if (manual) showToast('⏳ آپدیت بازار...');
     // 🔧 v288.0-۳: نمادها بر اساس منبع (binance | ir) تفکیک می‌شوند.
     //   - binance: مستقیم از api.binance.com (CORS آزاد)
     //   - ir: از Edge Function market-proxy-v2880 (CORS منابع ایرانی بسته)
     const irProxy = gmIrProxyUrl();
+    const KL_LIMIT = 180; // 🔧 v288.2-۲: ۶ ماه کندل روزانه
     const results = await Promise.allSettled(s.symbols.map(async sym => {
         const c = gmCatalogEntry(sym);
         if (c.src === 'ir') {
@@ -30445,7 +30472,7 @@ async function refreshGlobalMarket(manual) {
             if (!irProxy) throw new Error('تنظیمات شبکه (Supabase URL) موجود نیست — برای نماد تومانی، ابتدا شبکه را پیکربندی کنید');
             const [tickRes, klRes] = await Promise.all([
                 fetch(irProxy + '?ticker=' + encodeURIComponent(sym)),
-                fetch(irProxy + '?klines=' + encodeURIComponent(sym) + '&limit=90')
+                fetch(irProxy + '?klines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
             ]);
             if (!tickRes.ok) throw new Error('ir ticker ' + tickRes.status);
             const tick = await tickRes.json();
@@ -30468,7 +30495,7 @@ async function refreshGlobalMarket(manual) {
         async function fetchGlobalBinance(sym) {
             const [tickRes, klRes] = await Promise.all([
                 fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(sym)),
-                fetch('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(sym) + '&interval=1d&limit=90')
+                fetch('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(sym) + '&interval=1d&limit=' + KL_LIMIT)
             ]);
             if (!tickRes.ok) throw new Error('ticker ' + tickRes.status);
             const tick = await tickRes.json();
@@ -30480,7 +30507,7 @@ async function refreshGlobalMarket(manual) {
             if (!irProxy) throw new Error('گئوبلاک بایننس و پروکسی تنظیم نیست — شبکه را پیکربندی کنید');
             const [tickRes, klRes] = await Promise.all([
                 fetch(irProxy + '?global=' + encodeURIComponent(sym)),
-                fetch(irProxy + '?gklines=' + encodeURIComponent(sym) + '&limit=90')
+                fetch(irProxy + '?gklines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
             ]);
             if (!tickRes.ok) throw new Error('proxy ticker ' + tickRes.status);
             const tick = await tickRes.json();
@@ -30502,23 +30529,63 @@ async function refreshGlobalMarket(manual) {
         }
     }));
     let okCount = 0;
+    // 🔧 v288.2-۱: کش نمادها در state ذخیره می‌شود تا ورود بعدی سریع نمایش دهد.
+    const s2 = gmGetState();
+    if (!s2.cache || typeof s2.cache !== 'object') s2.cache = {};
+    const panelOpen = document.getElementById('globalMarketOverlay').classList.contains('active');
     for (let idx = 0; idx < results.length; idx++) {
         const r = results[idx];
         const sym = s.symbols[idx];
+        if (r.status === 'fulfilled') {
+            // نوشتن در کش (همیشه، حتی اگر پنل بسته باشد)
+            const v = r.value;
+            s2.cache[sym] = {
+                last: v.tick.lastPrice,
+                pct: v.tick.priceChangePercent,
+                klines: v.klines || [],
+                source: v.irSource || v.glSource || '',
+                ts: now
+            };
+            okCount++;
+        } else {
+            // خطا: کش قبلی را نگه می‌داریم (اگر هست)، فقط خطای موقت است.
+            if (manual) {
+                // در حالت دستی، خطا را روی کارت نشان بده
+                const chgEl = document.getElementById('gmchg-' + sym);
+                const loadEl = document.getElementById('gmload-' + sym);
+                if (chgEl) { chgEl.className = 'gm-chg flat'; chgEl.textContent = '⚠️ خطا'; }
+                if (loadEl) loadEl.textContent = 'خطا در دریافت';
+            }
+        }
+    }
+    gmSaveState(s2);
+    // اگر پنل باز است، رندر را از کش به‌روز کن (حتی در حالت silent).
+    if (panelOpen) renderGmFromCache();
+    if (manual) showToast(okCount > 0 ? '✅ بازار آپدیت شد' : '❌ خطا در آپدیت');
+}
+
+// 🔧 v288.2-۱: نمایش داده‌ها فقط از کش (بدون شبکه). ورود به منو این را صدا می‌زند.
+function renderGmFromCache() {
+    const s = gmGetState();
+    const cache = s.cache || {};
+    for (const sym of s.symbols) {
+        const c = gmCatalogEntry(sym);
+        const entry = cache[sym];
+        const priceEl = document.getElementById('gmprice-' + sym);
         const chgEl = document.getElementById('gmchg-' + sym);
+        const timeEl = document.getElementById('gmtime-' + sym);
         const loadEl = document.getElementById('gmload-' + sym);
-        if (r.status !== 'fulfilled') {
-            // نمایش خطا روی کارت
-            if (chgEl) { chgEl.className = 'gm-chg flat'; chgEl.textContent = '⚠️ خطا'; }
-            if (loadEl) loadEl.textContent = 'خطا در دریافت';
+        const canvas = document.getElementById('gmchart-' + sym);
+        if (!entry) {
+            // هنوز داده‌ای نیست — نشانگر «در انتظار آپدیت»
+            if (priceEl) priceEl.textContent = '—';
+            if (chgEl) { chgEl.className = 'gm-chg flat'; chgEl.textContent = '⏳ در انتظار'; }
+            if (timeEl) timeEl.textContent = 'هنوز آپدیت نشده';
+            if (loadEl) { loadEl.style.display = 'block'; loadEl.textContent = 'در انتظار آپدیت پس‌زمینه…'; }
             continue;
         }
-        const { tick, klines, irSource, glSource } = r.value;
-        const c = gmCatalogEntry(sym);
-        const price = parseFloat(tick.lastPrice);
-        const pct = parseFloat(tick.priceChangePercent);
-        const priceEl = document.getElementById('gmprice-' + sym);
-        const timeEl = document.getElementById('gmtime-' + sym);
+        const price = parseFloat(entry.last);
+        const pct = parseFloat(entry.pct);
         if (priceEl) {
             priceEl.textContent = c.unit + ' ' + toPersianDigits(price.toLocaleString('en-US', { maximumFractionDigits: price < 1 ? 6 : 2 }));
         }
@@ -30529,46 +30596,87 @@ async function refreshGlobalMarket(manual) {
             chgEl.textContent = sign + ' ' + toPersianDigits(Math.abs(pct).toFixed(2)) + '٪ (۲۴ساعت)';
         }
         if (timeEl) {
-            const src = irSource || glSource || '';
-            timeEl.textContent = 'آپدیت: ' + toPersianDigits(new Date().toLocaleString('fa-IR')) + (src ? ' · منبع: ' + src : '');
+            const src = entry.source || '';
+            // زمان آپدیت واقعی (ts کش)، نه زمان نمایش
+            const ageMin = Math.round((Date.now() - entry.ts) / 60000);
+            const ageTxt = ageMin < 1 ? 'هم‌اکنون' : (ageMin + ' دقیقه پیش');
+            timeEl.textContent = 'آپدیت: ' + ageTxt + (src ? ' · منبع: ' + src : '');
         }
-        // کندل ۳ماه روزانه
-        const canvas = document.getElementById('gmchart-' + sym);
-        if (canvas && Array.isArray(klines) && klines.length) {
+        if (canvas && Array.isArray(entry.klines) && entry.klines.length) {
             if (loadEl) loadEl.style.display = 'none';
-            drawGmCandles(canvas, klines);
-            okCount++;
+            drawGmCandles(canvas, entry.klines);
         } else if (loadEl) {
             loadEl.textContent = 'بدون دادهٔ کندل';
         }
     }
-    if (manual) showToast(okCount > 0 ? '✅ بازار آپدیت شد' : '❌ خطا در آپدیت');
+}
+
+// 🔧 v288.2-۱: رفرش اتوماتیک پس‌زمینه هر ۵ دقیقه. فقط وقتی پنل باز است
+//   بعد از موفقیت رندر را به‌روز می‌کند (تا دادهٔ تازه دیده شود). وقتی
+//   پنل بسته است فقط کش را ساکت به‌روز می‌کند تا ورود بعدی سریع باشد.
+let _gmAutoTimer = null;
+const GM_AUTO_REFRESH_MS = 5 * 60 * 1000;
+function startGmAutoRefresh() {
+    // اگر تایمر هست، چیز جدیدی نکن (به‌جز ممکن است همین حالا یک رفرش اولیه بزنیم).
+    if (_gmAutoTimer) return;
+    // رفرش اولیهٔ ساکت: اگر کش قدیمی است (بیش از ۵ دقیقه)، همین حالا بزن.
+    const s = gmGetState();
+    const cache = s.cache || {};
+    let oldest = Infinity;
+    for (const sym of s.symbols) { const e = cache[sym]; if (e && e.ts < oldest) oldest = e.ts; }
+    if (!isFinite(oldest) || (Date.now() - oldest) >= GM_AUTO_REFRESH_MS) {
+        refreshGlobalMarket(false, true);
+    }
+    _gmAutoTimer = setInterval(() => {
+        // فقط اگر نمادی در کش هست؛ وگرنه صبر کن تا کاربر وارد شود.
+        const st = gmGetState();
+        if (!st.symbols.length) return;
+        refreshGlobalMarket(false, true);
+    }, GM_AUTO_REFRESH_MS);
+    // وقتی پنل بسته شد، تایمر را متوقف کن (منابع را آزاد کن).
+    const overlay = document.getElementById('globalMarketOverlay');
+    if (overlay && !overlay._gmAutoBound) {
+        overlay._gmAutoBound = true;
+        const obs = new MutationObserver(() => {
+            if (!overlay.classList.contains('active') && _gmAutoTimer) {
+                clearInterval(_gmAutoTimer); _gmAutoTimer = null;
+            }
+        });
+        obs.observe(overlay, { attributes: true, attributeFilter: ['class'] });
+    }
 }
 
 // رسم کندل‌های روزانه روی canvas (مینی‌چارت)
+// 🔧 v288.2-۳: قیمت (min/max) در سمت چپ و تاریخ شروع/پایان در سمت راست
+//   نمودار نمایش داده می‌شود. کندل‌ها در ناحیهٔ داخلی با padding چپ/راست
+//   رسم می‌شوند تا متن روی نمودار نیفتد.
 function drawGmCandles(canvas, klines) {
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
     ctx.clearRect(0, 0, W, H);
     // هر کندل: [openTime, open, high, low, close, volume, ...]
     const candles = klines.map(k => ({
+        t: parseInt(k[0]),
         o: parseFloat(k[1]), h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4])
     }));
     if (!candles.length) return;
     let minP = Infinity, maxP = -Infinity;
     for (const cnd of candles) { if (cnd.l < minP) minP = cnd.l; if (cnd.h > maxP) maxP = cnd.h; }
     const range = (maxP - minP) || 1;
-    const pad = 4;
-    const innerH = H - pad * 2;
-    const cw = W / candles.length;
-    const bodyW = Math.max(1.5, cw * 0.6);
+    // padding: چپ و راست برای متن قیمت/تاریخ، بالا و پایین کمی فاصله.
+    const padL = 52, padR = 58, padT = 6, padB = 6;
+    const innerW = W - padL - padR;
+    const innerH = H - padT - padB;
+    const cw = innerW / candles.length;
+    const bodyW = Math.max(1, cw * 0.6);
+    // ── کندل‌ها ──
     for (let i = 0; i < candles.length; i++) {
         const cnd = candles[i];
-        const x = i * cw + cw / 2;
-        const yH = pad + (1 - (cnd.h - minP) / range) * innerH;
-        const yL = pad + (1 - (cnd.l - minP) / range) * innerH;
-        const yO = pad + (1 - (cnd.o - minP) / range) * innerH;
-        const yC = pad + (1 - (cnd.c - minP) / range) * innerH;
+        const x = padL + i * cw + cw / 2;
+        const yH = padT + (1 - (cnd.h - minP) / range) * innerH;
+        const yL = padT + (1 - (cnd.l - minP) / range) * innerH;
+        const yO = padT + (1 - (cnd.o - minP) / range) * innerH;
+        const yC = padT + (1 - (cnd.c - minP) / range) * innerH;
         const up = cnd.c >= cnd.o;
         ctx.strokeStyle = up ? '#2e7d32' : '#c62828';
         ctx.fillStyle = up ? '#66bb6a' : '#ef5350';
@@ -30578,6 +30686,52 @@ function drawGmCandles(canvas, klines) {
         const top = Math.min(yO, yC), bh = Math.max(1, Math.abs(yO - yC));
         ctx.fillRect(x - bodyW / 2, top, bodyW, bh);
     }
+    // ── قیمت در سمت چپ: max در بالا، min در پایین ──
+    ctx.fillStyle = '#666';
+    ctx.font = '9px sans-serif';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'top';
+    ctx.fillText(fmtPrice(maxP), 2, padT);
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(fmtPrice(minP), 2, H - padB);
+    // خطوط راهنمای افقی نازک برای max/min
+    ctx.strokeStyle = 'rgba(150,150,150,0.25)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([2, 3]);
+    ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(W - padR, padT); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+    ctx.setLineDash([]);
+    // ── تاریخ در سمت راست: اولین و آخرین کندل (بازهٔ ۶ ماه) ──
+    const firstT = candles[0].t, lastT = candles[candles.length - 1].t;
+    const fmtDate = (ts) => {
+        const d = new Date(ts);
+        // نمایش ماه/سال شمسی خلاصه (مثلاً ۳/۰۶ و ۹/۱۲)
+        try {
+            return new Intl.DateTimeFormat('fa-IR', { month: 'short', day: 'numeric' }).format(d);
+        } catch (e) {
+            return (d.getMonth() + 1) + '/' + d.getDate();
+        }
+    };
+    ctx.fillStyle = '#666';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText(fmtDate(firstT), W - 2, padT);
+    ctx.textBaseline = 'bottom';
+    ctx.fillText(fmtDate(lastT), W - 2, H - padB);
+    // برچسب «۶ ماه» در وسط سمت راست
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = '#888';
+    ctx.fillText('۶ماه', W - 2, H / 2);
+}
+
+// قالب‌بندی قیمت فشرده برای برچسب نمودار (مثلاً 56k, 2.6k, 299k)
+function fmtPrice(p) {
+    if (!isFinite(p)) return '—';
+    if (p >= 1000) {
+        const k = p / 1000;
+        return (k >= 100 ? k.toFixed(0) : k.toFixed(1)) + 'k';
+    }
+    return p.toFixed(p < 1 ? 4 : 2);
 }
 
 
