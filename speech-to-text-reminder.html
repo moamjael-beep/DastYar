@@ -204,6 +204,84 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
         background: linear-gradient(135deg, #FBC02D, #F57F17);
     }
 }
+
+/* ════════════════════════════════════════════════════════════════
+   🔧 v288.0-۴: گیف‌های متحرک وضعیت هوا در پس‌زمینه هدر.
+   هر وضعیت یک انیمیشن CSS-only با تم رنگ کاربر (var(--primary)) است.
+   لایهٔ .header-weather-gif با position:absolute کل هدر را می‌پوشاند.
+   ════════════════════════════════════════════════════════════════ */
+.header-weather-gif { position: absolute; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.header > .header-info, .header > .header-actions { position: relative; z-index: 2; }
+
+/* ☀️ آفتاب: پرتوهای چرخان طلایی + گرمای متغیر */
+.gif-clear { background: radial-gradient(circle at 75% 50%, rgba(255,235,150,0.45), transparent 55%); animation: gifClearPulse 4s ease-in-out infinite; }
+@keyframes gifClearPulse {
+    0%,100% { background: radial-gradient(circle at 75% 50%, rgba(255,235,150,0.30), transparent 50%); }
+    50%     { background: radial-gradient(circle at 75% 50%, rgba(255,220,100,0.55), transparent 60%); }
+}
+.gif-clear::before {
+    content: '☀'; position: absolute; right: 4%; top: 50%; transform: translateY(-50%);
+    font-size: 70px; opacity: 0.55; animation: gifClearSpin 18s linear infinite;
+    filter: drop-shadow(0 0 8px rgba(255,200,50,0.6));
+}
+@keyframes gifClearSpin { from { transform: translateY(-50%) rotate(0deg); } to { transform: translateY(-50%) rotate(360deg); } }
+
+/* 🌤️ نیمه‌آفتابی: آفتاب کوچک + ابر متحرک */
+.gif-partly { animation: gifPartlyShift 8s ease-in-out infinite; }
+@keyframes gifPartlyShift {
+    0%,100% { background: linear-gradient(90deg, rgba(255,235,150,0.30) 0%, rgba(200,210,220,0.25) 70%); }
+    50%     { background: linear-gradient(90deg, rgba(255,235,150,0.40) 0%, rgba(200,210,220,0.35) 70%); }
+}
+.gif-partly::before { content: '🌤'; position: absolute; right: 6%; top: 50%; transform: translateY(-50%); font-size: 56px; opacity: 0.5; animation: gifFloatX 9s ease-in-out infinite; }
+.gif-partly::after  { content: '☁'; position: absolute; left: 12%; top: 30%; font-size: 44px; opacity: 0.4; animation: gifFloatX 11s ease-in-out infinite reverse; }
+
+/* ☁️ ابری: ابرهای شناور */
+.gif-cloudy { background: linear-gradient(120deg, rgba(180,190,200,0.30), rgba(150,160,175,0.30)); }
+.gif-cloudy::before { content: '☁'; position: absolute; left: 8%; top: 35%; font-size: 60px; opacity: 0.45; animation: gifFloatX 10s ease-in-out infinite; }
+.gif-cloudy::after  { content: '☁'; position: absolute; right: 20%; top: 55%; font-size: 44px; opacity: 0.35; animation: gifFloatX 13s ease-in-out infinite reverse; }
+
+/* 🌫️ مه: لایه‌های متحرک محو */
+.gif-fog { background: linear-gradient(90deg, rgba(200,200,200,0.20), rgba(220,220,220,0.35), rgba(200,200,200,0.20)); background-size: 200% 100%; animation: gifFogDrift 7s linear infinite; }
+@keyframes gifFogDrift { from { background-position: 0% 0; } to { background-position: 200% 0; } }
+
+/* 🌧️ باران: باران‌های متحرک + ابر */
+.gif-rain { background: linear-gradient(180deg, rgba(120,140,160,0.35), rgba(80,100,130,0.30)); }
+.gif-rain::before { content: '🌧'; position: absolute; right: 8%; top: 45%; transform: translateY(-50%); font-size: 60px; opacity: 0.55; animation: gifFloatY 3s ease-in-out infinite; }
+.gif-rain::after {
+    content: ''; position: absolute; inset: 0;
+    background-image: repeating-linear-gradient(105deg, transparent 0 14px, rgba(180,200,230,0.45) 14px 15px, transparent 15px 22px);
+    animation: gifRainFall 0.6s linear infinite; opacity: 0.6;
+}
+@keyframes gifRainFall { from { background-position: 0 0; } to { background-position: -22px 38px; } }
+
+/* ❄️ برف: دانه‌های برف متحرک */
+.gif-snow { background: linear-gradient(180deg, rgba(200,215,235,0.35), rgba(170,190,220,0.30)); }
+.gif-snow::before { content: '❄'; position: absolute; right: 8%; top: 45%; transform: translateY(-50%); font-size: 56px; opacity: 0.55; animation: gifFloatY 3.5s ease-in-out infinite; }
+.gif-snow::after {
+    content: '❅ ❆ ❅ ❆ ❅ ❆ ❅ ❆ ❅ ❆'; position: absolute; inset: 0;
+    color: rgba(255,255,255,0.7); font-size: 14px; letter-spacing: 18px;
+    animation: gifSnowFall 4s linear infinite; line-height: 1.4;
+}
+@keyframes gifSnowFall { from { transform: translateY(-20px); } to { transform: translateY(20px); } }
+
+/* ⛈️ رعدوبرق: پس‌زمینه تاریک + فلش */
+.gif-storm { background: linear-gradient(180deg, rgba(60,70,90,0.45), rgba(40,50,70,0.40)); }
+.gif-storm::before { content: '⛈'; position: absolute; right: 8%; top: 45%; transform: translateY(-50%); font-size: 60px; opacity: 0.6; }
+.gif-storm::after {
+    content: ''; position: absolute; inset: 0;
+    background: rgba(255,255,200,0); animation: gifStormFlash 3s ease-in-out infinite;
+}
+@keyframes gifStormFlash {
+    0%, 92%, 100% { background: rgba(255,255,200,0); }
+    93%, 95%      { background: rgba(255,255,180,0.50); }
+    96%, 98%      { background: rgba(255,255,200,0); }
+    97%           { background: rgba(255,255,180,0.35); }
+}
+
+/* انیمیشن‌های کمکی شناور */
+@keyframes gifFloatX { 0%,100% { transform: translateX(0); } 50% { transform: translateX(14px); } }
+@keyframes gifFloatY { 0%,100% { transform: translateY(-50%); } 50% { transform: translateY(calc(-50% + 8px)); } }
+
 .header-info {
     display: flex;
     flex-direction: column;
@@ -9105,7 +9183,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v287.9-2026-12-03-market-urgent-header';
+const APP_VERSION = 'v288.0-2026-12-03-market-ir-header-gif';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -29700,10 +29778,10 @@ const WEATHER_KEY = 'yadavar_weather_v1';
 //   min <= temp < max. هر دو کف و سقف در پنل قابل ویرایش‌اند.
 //   مهاجرت: ردیف‌های قدیمیِ بدون min در getWeatherState پر می‌شوند.
 const WEATHER_DEFAULT_TABLE = [
-    { min: -100, max: 0,  color: '#1976D2', label: 'آبی (زیر ۰)' },     // زیر صفر
-    { min: 0,    max: 10, color: '#FBC02D', label: 'زرد (۰ تا ۱۰)' },    // ۰–۱۰
-    { min: 10,   max: 20, color: '#FB8C00', label: 'نارنجی (۱۰ تا ۲۰)' },// ۱۰–۲۰
-    { min: 20,   max: 999, color: '#E53935', label: 'قرمز (بالای ۲۰)' }  // بالای ۲۰
+    { min: -100, max: 5,  color: '#1976D2', label: 'آبی (زیر ۵)' },     // زیر ۵
+    { min: 5,    max: 15, color: '#FBC02D', label: 'زرد (۵ تا ۱۵)' },    // ۵–۱۵
+    { min: 15,   max: 25, color: '#FB8C00', label: 'نارنجی (۱۵ تا ۲۵)' },// ۱۵–۲۵
+    { min: 25,   max: 999, color: '#E53935', label: 'قرمز (بالای ۲۵)' }  // بالای ۲۵
 ];
 
 function getWeatherState() {
@@ -29711,6 +29789,21 @@ function getWeatherState() {
     try { s = JSON.parse(localStorage.getItem(WEATHER_KEY) || '{}'); }
     catch (e) { s = {}; }
     if (!s.table) s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
+    // 🔧 v288.0-۲: مهاجرت پیش‌فرض‌های قدیمی (۰/۱۰/۲۰) به پیش‌فرض‌های جدید
+    //   (۵/۱۵/۲۵). اگر جدول کاربر دقیقاً همان ۴ باند قدیمی باشد، با
+    //   پیش‌فرض جدید جایگزین می‌شود. در غیر این صورت جدول سفارشی کاربر
+    //   دست‌نخورده می‌ماند.
+    const isOldDefault = s.table.length === 4 &&
+        s.table[0].min === -100 && s.table[0].max === 0 &&
+        s.table[1].min === 0 && s.table[1].max === 10 &&
+        s.table[2].min === 10 && s.table[2].max === 20 &&
+        s.table[3].min === 20 && s.table[3].max === 999;
+    if (isOldDefault) {
+        s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
+        saveWeatherState(s);
+    }
+    // 🔧 v288.0-۴: حالت نمایش هدر هوا (آیکن کمرنگ / گیف متحرک / هیچ).
+    if (!s.headerMode) s.headerMode = 'icon';
     // 🔧 v287.8-۱: مهاجرت ردیف‌های قدیمی (بدون min) به مدل min/max.
     // کف هر باند = سقف باند قبلی (یا -۱۰۰ برای اولین).
     let prevMax = -100;
@@ -29721,8 +29814,8 @@ function getWeatherState() {
         prevMax = row.max;
     }
     // مرتب‌سازی بر اساس min برای اطمینان
-    s.table.sort((a,b) => (a.min||0) - (b.min||0));
-    if (migrated) saveWeatherState(s);
+    s.table.sort((a,b) => (a.min||0) - (a.min||0));
+    if (migrated && !isOldDefault) saveWeatherState(s);
     return s;
 }
 function saveWeatherState(s) { localStorage.setItem(WEATHER_KEY, JSON.stringify(s)); }
@@ -29822,41 +29915,68 @@ function applyWeatherHeader(temp06, temp15) {
     const s = getWeatherState();
     const c06 = weatherColorFor(temp06, s.table);
     const c15 = weatherColorFor(temp15, s.table);
-    // 🔧 v287.9-۳: آیکون وضعیت هوا کمرنگ در پس‌زمینه هدر.
-    //   کد ۶صبح در یک‌سوم راست، کد ۳بعدازظهر در دو‌سوم چپ.
     const ct = s.cachedTemps || {};
     const w06 = weatherCodeInfo(ct.code06);
     const w15 = weatherCodeInfo(ct.code15);
-    let iconLayer = document.getElementById('headerWeatherIcons');
-    // اگر هیچ دمایی نیست → گرادیان پیش‌فرض + پاک‌کردن آیکون‌ها
+    const mode = s.headerMode || 'icon'; // 'icon' | 'gif' | 'none'
+    let layer = document.getElementById('headerWeatherIcons');
+    // اگر هیچ دمایی نیست → گرادیان پیش‌فرض + پاک‌کردن لایه
     if (!c06 && !c15) {
         header.style.background = '';
-        if (iconLayer) iconLayer.innerHTML = '';
+        if (layer) { layer.className = ''; layer.innerHTML = ''; }
         return;
     }
     const rightColor = c06 || 'var(--primary-dark)';
     const leftColor  = c15 || 'var(--primary)';
     header.style.background = 'linear-gradient(to left, ' + rightColor + ' 0 33.33%, ' + leftColor + ' 33.33% 100%)';
-    // 🔧 v287.9-۳: لایهٔ آیکون‌های کمرنگ. اگه عنصر هنوز ساخته نشده، می‌سازیم.
-    if (!iconLayer) {
-        iconLayer = document.createElement('div');
-        iconLayer.id = 'headerWeatherIcons';
-        iconLayer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden;';
-        header.style.position = 'relative';
-        // مطمئن می‌شویم محتوای هدر بالای لایهٔ آیکون بماند
-        const info = header.querySelector('.header-info');
-        const actions = header.querySelector('.header-actions');
-        if (info) info.style.position = 'relative';
-        if (actions) actions.style.position = 'relative';
-        header.insertBefore(iconLayer, header.firstChild);
+    // 🔧 v288.0-۱: حذف position:relative روی هدر — هدر باید fixed بماند تا
+    //   فضای سفید بالای صفحه (بدنه body padding-top:62px) ظاهر نشود. لایهٔ
+    //   پس‌زمینه با position:absolute در داخل هدر fixed هم درست کار می‌کند.
+    if (!layer) {
+        layer = document.createElement('div');
+        layer.id = 'headerWeatherIcons';
+        layer.style.cssText = 'position:absolute;inset:0;pointer-events:none;z-index:0;overflow:hidden;';
+        header.insertBefore(layer, header.firstChild);
     }
-    // آیکون ۶صبح در سمت راست (RTL: راست = انتهای عرض)؛ آیکون ۳بعدازظهر در چپ.
-    // بزرگ و کمرنگ، کمی چرخیده برای جلوی زیبا.
+    // پاک‌کردن کلاس‌های گیف قبلی
+    layer.className = '';
+    layer.innerHTML = '';
+    if (mode === 'none') return;
+    if (mode === 'gif') {
+        // 🔧 v288.0-۴: گیف متحرک با تم رنگ کاربر. کد ۳بعدازظهر (دو‌سوم چپ)
+        //   غالب است؛ اگر null بود از کد ۶صبح استفاده می‌کنیم.
+        const code = ct.code15 != null ? ct.code15 : ct.code06;
+        const cond = weatherCondition(code);
+        layer.className = 'header-weather-gif gif-' + cond;
+        // آیکون وضعیت ۶صبح هم در سمت راست (کوچک) برای تمایز دو بخش
+        const icon06 = w06 ? w06.icon : '';
+        if (icon06) {
+            const span = document.createElement('span');
+            span.style.cssText = 'position:absolute;right:5%;top:50%;transform:translateY(-50%);font-size:54px;opacity:0.5;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));z-index:1;';
+            span.textContent = icon06;
+            layer.appendChild(span);
+        }
+        return;
+    }
+    // حالت 'icon' (پیش‌فرض): آیکون‌های کمرنگ (رفتار v287.9-۳)
     const icon06 = w06 ? w06.icon : '';
     const icon15 = w15 ? w15.icon : '';
-    iconLayer.innerHTML =
+    layer.innerHTML =
         (icon15 ? '<span style="position:absolute;left:6%;top:50%;transform:translateY(-50%) rotate(-8deg);font-size:100px;opacity:0.32;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon15 + '</span>' : '') +
         (icon06 ? '<span style="position:absolute;right:4%;top:50%;transform:translateY(-50%) rotate(8deg);font-size:72px;opacity:0.34;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon06 + '</span>' : '');
+}
+
+// 🔧 v288.0-۴: نگاشت کد WMO → دستهٔ وضعیت هوا (برای انتخاب گیف).
+function weatherCondition(code) {
+    if (code == null) return 'clear';
+    if (code === 0) return 'clear';
+    if (code === 1 || code === 2) return 'partly';
+    if (code === 3) return 'cloudy';
+    if (code === 45 || code === 48) return 'fog';
+    if ([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(code)) return 'rain';
+    if ([71,73,75,77,85,86].includes(code)) return 'snow';
+    if ([95,96,99].includes(code)) return 'storm';
+    return 'cloudy';
 }
 
 // بازخوانی هدر از state ذخیره‌شده (در startup و هر بار رفرش).
@@ -29867,6 +29987,15 @@ function refreshWeatherHeader() {
     } else {
         applyWeatherHeader(null, null);
     }
+}
+
+// 🔧 v288.0-۴: تنظیم حالت نمایش هدر هوا (icon | gif | none) + بازنقاش.
+function setWeatherHeaderMode(mode) {
+    const s = getWeatherState();
+    s.headerMode = mode;
+    saveWeatherState(s);
+    refreshWeatherHeader();
+    renderWeatherPanel(); // آپدیت chip‌های فعال
 }
 
 // ── نقشه و پنل ──
@@ -29945,6 +30074,21 @@ function renderWeatherPanel() {
         html += ' <button class="btn btn-secondary" style="margin:4px 0;" onclick="refreshWeatherData(true)">🔄 آپدیت</button>';
         html += '<div class="weather-hint" style="margin-top:2px;">آخرین آپدیت: ' + lastTxt + '</div>';
     }
+    // 🔧 v288.0-۴: انتخاب حالت نمایش هدر هوا (آیکن کمرنگ / گیف متحرک / هیچ)
+    html += '<div class="weather-section-title">🎨 حالت نمایش هدر هوا</div>';
+    html += '<div class="weather-hint">نمایش وضعیت هوا در پس‌زمینه هدر را انتخاب کنید:</div>';
+    html += '<div class="gm-symbols-grid">';
+    const modes = [
+        { v: 'icon', label: 'آیکن کمرنگ', icon: '🌤️' },
+        { v: 'gif',  label: 'گیف متحرک',  icon: '🎬' },
+        { v: 'none', label: 'بدون نمایش', icon: '🚫' }
+    ];
+    for (const m of modes) {
+        const active = (s.headerMode || 'icon') === m.v;
+        html += '<span class="gm-sym-chip' + (active ? ' active' : '') + '" onclick="setWeatherHeaderMode(\'' + m.v + '\')">' + m.icon + ' ' + escapeHtml(m.label) + '</span>';
+    }
+    html += '</div>';
+    html += '<div class="weather-hint">حالت «گیف متحرک» برای هر وضعیت (آفتاب/ابر/باران/برف/رعدوبرق/مه) انیمیشن رنگی با تم کاربر نمایش می‌دهد. آیکون ۶ صبح در سمت راست برای تمایز دو بخش باقی می‌ماند.</div>';
     // جدول‌های قابل تنظیم
     html += '<div class="weather-section-title">🎛️ تنظیم جدول دما → رنگ</div>';
     html += '<div class="weather-hint">کف و سقف دمای هر باند را تغییر دهید. تغییرها بلافاصله ذخیره و روی هدر اعمال می‌شوند. این جدول هم برای ۶ صبح و هم ۳ بعدازظهر اعمال می‌شود.</div>';
@@ -30114,21 +30258,33 @@ function bindWeatherAutoRefresh() {
 // ════════════════════════════════════════════════════════════════
 const GM_KEY = 'yadavar_global_market_v1';
 // کاتالوگ نمادهای پیشنهادی (نماد Binance + نام فارسی + یونیت)
+// کاتالوگ نمادهای پیشنهادی. نمادهای جهانی (بایننس) و نمادهای ایرانی
+// (Wallex تومانی) با پیشوند «IR_» متمایز می‌شوند تا fetch مناسب فراخوانی شود.
+// نماد ایرانی = نماد Wallex واقعی (مثلا USDTTMN) که توسط Edge Function
+// market-proxy-v2880 پروکسی می‌شود (CORS منابع ایرانی بسته است).
 const GM_CATALOG = [
-    { sym: 'BTCUSDT',  name: 'بیت‌کوین',          icon: '₿',  unit: '$' },
-    { sym: 'ETHUSDT',  name: 'اتریوم',            icon: 'Ξ',  unit: '$' },
-    { sym: 'BNBUSDT',  name: 'بایننس‌کوین',        icon: '🟡', unit: '$' },
-    { sym: 'PAXGUSDT', name: 'طلای جهانی (اونس)',  icon: '🥇', unit: '$' },
-    { sym: 'USDCUSDT', name: 'دلار/تتر (جهانی)',   icon: '💵', unit: '$' },
-    { sym: 'SOLUSDT',  name: 'سولانا',             icon: '◎',  unit: '$' },
-    { sym: 'XRPUSDT',  name: 'ریپل',               icon: '✕',  unit: '$' },
-    { sym: 'DOGEUSDT', name: 'دوج‌کوین',           icon: '🐕', unit: '$' }
+    { sym: 'BTCUSDT',  name: 'بیت‌کوین',          icon: '₿',  unit: '$',  src: 'binance' },
+    { sym: 'ETHUSDT',  name: 'اتریوم',            icon: 'Ξ',  unit: '$',  src: 'binance' },
+    { sym: 'BNBUSDT',  name: 'بایننس‌کوین',        icon: '🟡', unit: '$',  src: 'binance' },
+    { sym: 'PAXGUSDT', name: 'طلای جهانی (اونس)',  icon: '🥇', unit: '$',  src: 'binance' },
+    { sym: 'SOLUSDT',  name: 'سولانا',             icon: '◎',  unit: '$',  src: 'binance' },
+    { sym: 'XRPUSDT',  name: 'ریپل',               icon: '✕',  unit: '$',  src: 'binance' },
+    { sym: 'DOGEUSDT', name: 'دوج‌کوین',           icon: '🐕', unit: '$',  src: 'binance' },
+    // 🔧 v288.0-۳: نمادهای ایرانی (تومانی) از طریق Edge Function پروکسی.
+    { sym: 'USDTTMN',  name: 'تتر ایران (تومان)',  icon: '💵', unit: 'ت',  src: 'ir' },
+    { sym: 'BTCTMN',   name: 'بیت‌کوین (تومان)',    icon: '₿',  unit: 'ت',  src: 'ir' },
+    { sym: 'ETHTMN',   name: 'اتریوم (تومان)',      icon: 'Ξ',  unit: 'ت',  src: 'ir' }
 ];
 function gmGetState() {
     let s;
     try { s = JSON.parse(localStorage.getItem(GM_KEY) || '{}'); } catch (e) { s = {}; }
     if (!Array.isArray(s.symbols) || s.symbols.length === 0) {
-        s.symbols = ['BTCUSDT', 'PAXGUSDT', 'USDCUSDT']; // پیش‌فرض
+        s.symbols = ['BTCUSDT', 'PAXGUSDT', 'USDTTMN']; // پیش‌فرض: بیت‌کوین، طلا، تتر ایران
+    }
+    // 🔧 v288.0-۳: مهاجرت قدیمی‌ها — USDCUSDT قدیمی → USDTTMN واقعی ایران.
+    if (Array.isArray(s.symbols) && s.symbols.includes('USDCUSDT') && !s.symbols.includes('USDTTMN')) {
+        s.symbols = s.symbols.map(x => x === 'USDCUSDT' ? 'USDTTMN' : x);
+        gmSaveState(s);
     }
     return s;
 }
@@ -30169,7 +30325,7 @@ function renderGlobalMarketPanel() {
     html += '<input id="gmCustomSym" placeholder="مثال: ADAUSDT" onkeydown="if(event.key===\'Enter\')addGmCustom()">';
     html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="addGmCustom()">افزودن</button>';
     html += '</div>';
-    html += '<div class="weather-hint" style="margin-top:6px;">منبع: Binance جهانی (قیمت به دلار). نماد «دلار/تتر (جهانی)» معادل ۱ دلار است؛ نرخ تومانی آزاد تتر در ایران به‌دلیل محدودیت CORS از داخل مرورگر در دسترس نیست.</div>';
+    html += '<div class="weather-hint" style="margin-top:6px;">نمادهای جهانی (بیت‌کوین، طلا و...) از Binance مستقیم خوانده می‌شوند. نمادهای تومانی (تتر/بیت‌کوین تومان) از طریق Edge Function <b>market-proxy-v2880</b> (پروکسی Wallex) خوانده می‌شوند — برای فعال‌شدن آن، باید پروژهٔ Supabase خود را در «شبکه» پیکربندی کرده و تابع را مستقر کنید. نرخ تومانی واقعی تتر ایران اکنون در دسترس است.</div>';
     body.innerHTML = html;
     renderGmCards(); // کارت‌های خالی اولیه
 }
@@ -30198,7 +30354,19 @@ function addGmCustom() {
 }
 
 function gmCatalogEntry(sym) {
-    return GM_CATALOG.find(c => c.sym === sym) || { sym, name: sym, icon: '📈', unit: '$' };
+    return GM_CATALOG.find(c => c.sym === sym) || { sym, name: sym, icon: '📈', unit: '$', src: 'binance' };
+}
+
+// 🔧 v288.0-۳: آدرس Edge Function پروکسی بازار ایران.
+//   از تنظیمات شبکه (همان پروژهٔ Supabase کاربر) ساخته می‌شود.
+//   اگر تنظیمات شبکه نباشد، رشتهٔ خالی برمی‌گردد → fetch ایرانی شکست
+//   می‌خورد و کارت پیام خطا نشان می‌دهد.
+const GM_IR_FN = 'market-proxy-v2880';
+function gmIrProxyUrl() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    return url.replace(/\/$/, '') + '/functions/v1/' + GM_IR_FN;
 }
 
 // رندر کارت‌های خالی (placeholder)
@@ -30237,8 +30405,36 @@ async function refreshGlobalMarket(manual) {
     if (!manual && (now - (window[lastKey] || 0)) < 120000) return;
     window[lastKey] = now;
     if (manual) showToast('⏳ آپدیت بازار...');
-    // موازی: برای هر نماد ticker + klines
+    // 🔧 v288.0-۳: نمادها بر اساس منبع (binance | ir) تفکیک می‌شوند.
+    //   - binance: مستقیم از api.binance.com (CORS آزاد)
+    //   - ir: از Edge Function market-proxy-v2880 (CORS منابع ایرانی بسته)
+    const irProxy = gmIrProxyUrl();
     const results = await Promise.allSettled(s.symbols.map(async sym => {
+        const c = gmCatalogEntry(sym);
+        if (c.src === 'ir') {
+            // نماد ایرانی: ticker + klines از Edge Function
+            if (!irProxy) throw new Error('تنظیمات شبکه (Supabase URL) موجود نیست — برای نماد تومانی، ابتدا شبکه را پیکربندی کنید');
+            const [tickRes, klRes] = await Promise.all([
+                fetch(irProxy + '?ticker=' + encodeURIComponent(sym)),
+                fetch(irProxy + '?klines=' + encodeURIComponent(sym) + '&limit=90')
+            ]);
+            if (!tickRes.ok) throw new Error('ir ticker ' + tickRes.status);
+            const tick = await tickRes.json();
+            if (!tick.ok) throw new Error('ir ticker: ' + (tick.error || 'unknown'));
+            let klines = [];
+            if (klRes.ok) {
+                const kl = await klRes.json();
+                if (kl.ok && Array.isArray(kl.klines)) klines = kl.klines;
+            }
+            // نرمال‌سازی به فرمت بایننس برای کد پایین
+            return {
+                sym,
+                tick: { lastPrice: String(tick.last), priceChangePercent: String(tick.ch24) },
+                klines,
+                irSource: tick.source
+            };
+        }
+        // نماد جهانی (بایننس)
         const [tickRes, klRes] = await Promise.all([
             fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(sym)),
             fetch('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(sym) + '&interval=1d&limit=90')
@@ -30250,14 +30446,22 @@ async function refreshGlobalMarket(manual) {
         return { sym, tick, klines };
     }));
     let okCount = 0;
-    for (const r of results) {
-        if (r.status !== 'fulfilled') continue;
-        const { sym, tick, klines } = r.value;
+    for (let idx = 0; idx < results.length; idx++) {
+        const r = results[idx];
+        const sym = s.symbols[idx];
+        const chgEl = document.getElementById('gmchg-' + sym);
+        const loadEl = document.getElementById('gmload-' + sym);
+        if (r.status !== 'fulfilled') {
+            // نمایش خطا روی کارت
+            if (chgEl) { chgEl.className = 'gm-chg flat'; chgEl.textContent = '⚠️ خطا'; }
+            if (loadEl) loadEl.textContent = 'خطا در دریافت';
+            continue;
+        }
+        const { tick, klines, irSource } = r.value;
         const c = gmCatalogEntry(sym);
         const price = parseFloat(tick.lastPrice);
         const pct = parseFloat(tick.priceChangePercent);
         const priceEl = document.getElementById('gmprice-' + sym);
-        const chgEl = document.getElementById('gmchg-' + sym);
         const timeEl = document.getElementById('gmtime-' + sym);
         if (priceEl) {
             priceEl.textContent = c.unit + ' ' + toPersianDigits(price.toLocaleString('en-US', { maximumFractionDigits: price < 1 ? 6 : 2 }));
@@ -30269,15 +30473,16 @@ async function refreshGlobalMarket(manual) {
             chgEl.textContent = sign + ' ' + toPersianDigits(Math.abs(pct).toFixed(2)) + '٪ (۲۴ساعت)';
         }
         if (timeEl) {
-            timeEl.textContent = 'آپدیت: ' + toPersianDigits(new Date().toLocaleString('fa-IR'));
+            timeEl.textContent = 'آپدیت: ' + toPersianDigits(new Date().toLocaleString('fa-IR')) + (irSource ? ' · منبع: ' + irSource : '');
         }
         // کندل ۳ماه روزانه
         const canvas = document.getElementById('gmchart-' + sym);
-        const loadEl = document.getElementById('gmload-' + sym);
         if (canvas && Array.isArray(klines) && klines.length) {
             if (loadEl) loadEl.style.display = 'none';
             drawGmCandles(canvas, klines);
             okCount++;
+        } else if (loadEl) {
+            loadEl.textContent = 'بدون دادهٔ کندل';
         }
     }
     if (manual) showToast(okCount > 0 ? '✅ بازار آپدیت شد' : '❌ خطا در آپدیت');
