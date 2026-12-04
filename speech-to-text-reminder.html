@@ -313,12 +313,13 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
    🔧 v289.3-۱ (الزام کاربر): اعداد دما روی هم می‌افتادند چون هر دو نزدیک مرز
      با translateX(-50%) بودند. حالا هر دما با فاصلهٔ مشخص از مرز در ناحیهٔ
      خودش: دمای بعدازظهر در راستِ ناحیهٔ چپ (left:60٪)، دمای صبح در چپِ
-     ناحیهٔ راست (left:73٪) — ~۱۳٪ فاصله که هیچ هم‌پوشانی نیست. */
+     ناحیهٔ راست (left:73٪) — ~۱۳٪ فاصله که هیچ هم‌پوشانی نیست.
+   🔧 v289.4-۱ (الزام کاربر): فونت دماها را نصف کن — ریز و ظریف‌تر. */
 #headerWeatherIcons .hwg-temp {
     position: absolute; z-index: 4; pointer-events: none;
-    font-size: 13px; font-weight: 700; color: #fff;
-    text-shadow: 0 1px 3px rgba(0,0,0,0.55);
-    background: rgba(0,0,0,0.18); padding: 1px 5px; border-radius: 8px;
+    font-size: 7px; font-weight: 700; color: #fff;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.55);
+    background: rgba(0,0,0,0.18); padding: 1px 3px; border-radius: 6px;
     white-space: nowrap;
 }
 /* بعدازظهر: پایین ناحیهٔ چپ، نزدیک مرز (داخل ناحیهٔ خودش) */
@@ -327,11 +328,11 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 #headerWeatherIcons .hwg-temp-06 { left: 73%; bottom: 6px; transform: translateX(-50%); }
 #headerWeatherIcons .hwg-label {
     position: absolute; z-index: 4; pointer-events: none;
-    font-size: 10px; color: #fff; white-space: nowrap;
+    font-size: 5px; color: #fff; white-space: nowrap;
     text-shadow: 0 1px 2px rgba(0,0,0,0.6); opacity: 0.92;
 }
-#headerWeatherIcons .hwg-label-15 { left: 60%; bottom: 22px; transform: translateX(-50%); }
-#headerWeatherIcons .hwg-label-06 { left: 73%; bottom: 22px; transform: translateX(-50%); }
+#headerWeatherIcons .hwg-label-15 { left: 60%; bottom: 14px; transform: translateX(-50%); }
+#headerWeatherIcons .hwg-label-06 { left: 73%; bottom: 14px; transform: translateX(-50%); }
 
 .header-info {
     display: flex;
@@ -6560,6 +6561,11 @@ body.locked .header-actions button {
         <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openGlobalMarketPanel();">
             <span class="h-ico">🌍</span><span>بازار جهانی</span>
         </div>
+        <!-- 🔧 v289.4-۴ (الزام کاربر): «مرور بدون فیلتر» — صفحهٔ وب بدون فیلتر که
+             تمام جستجو و بازدید از سرور ما عبور می‌کند (Edge Function پروکسی). -->
+        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openUnfilterBrowser();">
+            <span class="h-ico">🛡️</span><span>مرور بدون فیلتر</span>
+        </div>
     </div>
 </div>
 
@@ -6603,6 +6609,30 @@ body.locked .header-actions button {
         <div id="globalMarketBody" style="font-size:13px; line-height:1.6;"></div>
         <div class="modal-buttons">
             <button class="btn btn-secondary" onclick="closeGlobalMarketPanel()">انصراف</button>
+        </div>
+    </div>
+</div>
+
+<!-- 🔧 v289.4-۴ (الزام کاربر): مرور بدون فیلتر — تمام جستجو و بازدید از
+     Edge Function پروکسی روی سرور ما عبور می‌کند تا فیلتر دور زده شود. -->
+<div class="modal-overlay" id="unfilterBrowserOverlay" onclick="if(event.target.id==='unfilterBrowserOverlay') closeUnfilterBrowser()">
+    <div class="modal" style="max-width:900px; width:96vw; height:90vh; display:flex; flex-direction:column; padding:10px;">
+        <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
+            <h2 style="margin:0; font-size:15px; white-space:nowrap;">🛡️ مرور بدون فیلتر</h2>
+            <input id="unfilterAddr" type="text" placeholder="آدرس سایت یا جستجو (مثلاً youtube.com یا golang docs)"
+                style="flex:1; min-width:180px; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px; direction:ltr; text-align:left;"
+                onkeydown="if(event.key==='Enter') unfilterGo()">
+            <button class="btn btn-primary" style="padding:7px 14px; font-size:13px;" onclick="unfilterGo()">رفتن</button>
+            <button class="btn btn-secondary" style="padding:7px 10px; font-size:13px;" onclick="unfilterBack()" title="برگشت">←</button>
+            <button class="btn btn-secondary" style="padding:7px 10px; font-size:13px;" onclick="unfilterReload()" title="تازه">⟳</button>
+        </div>
+        <div id="unfilterShortcuts" style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:6px; font-size:12px;"></div>
+        <div id="unfilterStatus" style="font-size:11px; color:#666; margin-bottom:4px; min-height:14px;"></div>
+        <iframe id="unfilterFrame" style="flex:1; width:100%; border:1px solid #ddd; border-radius:8px; background:#fff;"
+            sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:11px; color:#888;">
+            <span id="unfilterCurUrl">—</span>
+            <button class="btn btn-secondary" style="padding:6px 14px; font-size:12px;" onclick="closeUnfilterBrowser()">بستن</button>
         </div>
     </div>
 </div>
@@ -9278,7 +9308,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.3-2026-12-04-temps-icepink-map-members-gif-transfer-backup';
+const APP_VERSION = 'v289.4-2026-12-04-tempfont-5band-transfer-unfilter';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -14786,6 +14816,7 @@ function closeModalByType(type) {
         'groupSettings': 'groupSettingsOverlay',
         'weatherSettings': 'weatherSettingsOverlay',
         'globalMarket': 'globalMarketOverlay',
+        'unfilterBrowser': 'unfilterBrowserOverlay',
         'notes': 'notesOverlay',
         'contactPicker': 'contactPickerOverlay',
         'contactActionMenu': 'contactActionMenuOverlay',
@@ -26662,25 +26693,46 @@ async function netTransferContactSend(contactId) {
     const target = candidates[parseInt(sel.value, 10)];
     if (!target) return;
     const reqId = 'cr-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
-    // کل شخص را (بدون شناسهٔ محلی) ارسال می‌کنیم؛ گیرنده شناسهٔ جدید می‌سازد.
+    // 🔧 v289.4-۳ (الزام کاربر): انتقال کامل شخص — تمام فیلدها (شامل
+    //   کلیدواژه‌ها/تگ‌ها و هر فیلد ناشناخته برای forward-compat) ارسال می‌شود.
+    //   قبلاً فقط فیلدهای اصلی بود و فیلدهای اضافی (keywords, tags, email,
+    //   website, category, avatar و…) گم می‌شدند. حالا کل شیء شخص (به‌جز id
+    //   محلی) کپی می‌شود؛ گیرنده شناسهٔ جدید می‌سازد.
+    const contactPayload = {};
+    const _knownContactKeys = new Set([
+        'id', 'company', 'name', 'position',
+        'startDate', 'birthDate',
+        'commissions', 'commissionPercent',
+        'phones', 'primaryPhone', 'addresses', 'notes', 'createdAt'
+    ]);
+    // فیلدهای شناخته‌شده با مقدار امن.
+    contactPayload.company = c.company || '';
+    contactPayload.name = c.name || '';
+    contactPayload.position = c.position || '';
+    contactPayload.startDate = c.startDate || '';
+    contactPayload.birthDate = c.birthDate || '';
+    contactPayload.commissions = Array.isArray(c.commissions) ? c.commissions : [];
+    contactPayload.commissionPercent = c.commissionPercent || '';
+    contactPayload.phones = Array.isArray(c.phones) ? c.phones : [];
+    contactPayload.primaryPhone = c.primaryPhone || '';
+    contactPayload.addresses = Array.isArray(c.addresses) ? c.addresses : [];
+    contactPayload.notes = Array.isArray(c.notes) ? c.notes : [];
+    // تمام فیلدهای ناشناخته (keywords, tags, email, website, category, avatar,
+    // customFieldها و…) برای forward-compatibility کپی می‌شوند.
+    for (const key of Object.keys(c)) {
+        if (key === 'id') continue;   // شناسهٔ محلی ارسال نمی‌شود
+        if (_knownContactKeys.has(key)) continue;
+        if (contactPayload[key] !== undefined) continue;
+        const val = c[key];
+        if (val === null || val === undefined) continue;
+        try { JSON.stringify(val); contactPayload[key] = val; } catch(e) {}
+    }
     const payload = {
         t: 'contact-request',
         reqId: reqId,
         from: netMyUid(),
         fromName: NET_STATE.myName || 'کاربر شبکه',
-        contact: {
-            company: c.company || '',
-            name: c.name || '',
-            position: c.position || '',
-            startDate: c.startDate || '',
-            birthDate: c.birthDate || '',
-            commissions: c.commissions || [],
-            commissionPercent: c.commissionPercent || '',
-            phones: c.phones || [],
-            primaryPhone: c.primaryPhone || '',
-            addresses: c.addresses || [],
-            notes: c.notes || []
-        }
+        contact: contactPayload
     };
     netContactTransferClose();
     // 🔧 v289.3-۶ (الزام کاربر): صف آفلاین — اگر گیرنده آفلاین است، درخواست
@@ -30590,17 +30642,20 @@ function closeHamburgerMenuSilent() {
 // ════════════════════════════════════════════════════════════════════
 
 const WEATHER_KEY = 'yadavar_weather_v1';
-// 🔧 v289.3-۲ (الزام کاربر): جدول دما → رنگ. ۴ باند:
+// 🔧 v289.4-۲ (الزام کاربر): جدول دما → رنگ. ۵ باند پیش‌فرض:
 //   -100..-3  : آبی یخی (سردی شدید)
-//   -3..7     : آبی (سرد)
-//   7..27     : صورتی (خنک تا گرم — نارنجی حذف شد، فقط صورتی)
-//   27..100   : قرمز (داغ)
-//   مهاجرت: ردیف‌های قدیمیِ بدون min در getWeatherState پر می‌شوند.
+//   -2..7     : آبی (سرد)
+//   8..17     : نارنجی (خنک تا معتدل)
+//   18..27    : صورتی (گرم)
+//   28..100   : قرمز (داغ)
+//   ملاحظه: بین باندها فاصلهٔ ۱ درجه‌ای (مثلاً -3 تا -2 و 7 تا 8) هست؛ کف هر
+//   باند در مهاجرت getWeatherState با سقف باند قبلی پر می‌شود تا پیوسته شود.
 const WEATHER_DEFAULT_TABLE = [
-    { min: -100, max: -3, color: '#80DEEA', label: 'آبی یخی (زیر -۳)' },     // سردی شدید
-    { min: -3,   max: 7,  color: '#1976D2', label: 'آبی (-۳ تا ۷)' },          // سرد
-    { min: 7,    max: 27, color: '#EC407A', label: 'صورتی (۷ تا ۲۷)' },        // خنک تا گرم (نارنجی حذف شد)
-    { min: 27,   max: 100, color: '#E53935', label: 'قرمز (بالای ۲۷)' }       // داغ
+    { min: -100, max: -3, color: '#80DEEA', label: 'آبی یخی (زیر -۳)' },    // سردی شدید
+    { min: -2,   max: 7,  color: '#1976D2', label: 'آبی (-۲ تا ۷)' },         // سرد
+    { min: 8,    max: 17, color: '#FB8C00', label: 'نارنجی (۸ تا ۱۷)' },      // خنک تا معتدل
+    { min: 18,   max: 27, color: '#EC407A', label: 'صورتی (۱۸ تا ۲۷)' },      // گرم
+    { min: 28,   max: 100, color: '#E53935', label: 'قرمز (۲۸ تا ۱۰۰)' }     // داغ
 ];
 
 function getWeatherState() {
@@ -30637,6 +30692,18 @@ function getWeatherState() {
         s.table[3].min === 17 && s.table[3].max === 27 &&
         s.table[4].min === 27 && s.table[4].max === 100;
     if (isOld5BandDefault) {
+        s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
+        saveWeatherState(s);
+    }
+    // 🔧 v289.4-۲ (الزام کاربر): مهاجرت جدول ۴-باندی v289.3 (بدون نارنجی، فقط
+    //   صورتی) به جدول ۵-باندی جدید (با نارنجی). اگر جدول کاربر دقیقاً
+    //   پیش‌فرض ۴-باندی v289.3 است، با پیش‌فرض جدید جایگزین می‌شود.
+    const isOld4BandV2893 = s.table.length === 4 &&
+        s.table[0].min === -100 && s.table[0].max === -3 &&
+        s.table[1].min === -3 && s.table[1].max === 7 &&
+        s.table[2].min === 7 && s.table[2].max === 27 &&
+        s.table[3].min === 27 && s.table[3].max === 100;
+    if (isOld4BandV2893) {
         s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
         saveWeatherState(s);
     }
@@ -31337,6 +31404,147 @@ function openGlobalMarketPanel() {
 }
 function closeGlobalMarketPanel() {
     closeModalByType('globalMarket');
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 🛡️ v289.4-۴ (الزام کاربر): مرور بدون فیلتر.
+//   یک صفحهٔ وب داخلی (iframe) که تمام درخواست‌ها از Edge Function
+//   proxy-v2894 روی سرور Supabase عبور می‌کنند. کاربر هر آدرسی وارد
+//   می‌کند (یا جستجو)، پروکسی آن را fetch می‌کند، لینک‌ها/منابع را بازنویسی
+//   می‌کند تا از همان پروکسی عبور کنند، و HTML را برمی‌گرداند. این فیلتر
+//   شبکه را دور می‌زند چون سرور Supabase مسدود نیست.
+//
+//   مسیر Edge Function: /proxy-v2894?url=<encoded>&q=<optional search>
+//   استقرار: supabase functions deploy proxy-v2894 --no-verify-jwt
+// ══════════════════════════════════════════════════════════════════
+const UNFILTER_FN = 'proxy-v2894';
+function unfilterProxyUrl() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    return url.replace(/\/$/, '') + '/functions/v1/' + UNFILTER_FN;
+}
+// تاریخچهٔ ساده برای دکمهٔ برگشت.
+let _unfilterHistory = [];
+let _unfilterHistIdx = -1;
+function openUnfilterBrowser() {
+    document.getElementById('unfilterBrowserOverlay').classList.add('active');
+    navPush({ view: 'modal', type: 'unfilterBrowser' });
+    trackModalOpen('unfilterBrowser');
+    // میانبرهای سریع.
+    const sc = document.getElementById('unfilterShortcuts');
+    const shortcuts = [
+        { label: '🔍 گوگل', q: 'google' },
+        { label: '📺 یوتیوب', u: 'youtube.com' },
+        { label: '📚 ویکی‌پدیا', u: 'wikipedia.org' },
+        { label: '✈️ تلگرام', u: 'web.telegram.org' },
+        { label: '🐦 توییتر', u: 'twitter.com' },
+        { label: '💬 ردیت', u: 'reddit.com' },
+        { label: '💻 گیت‌هاب', u: 'github.com' }
+    ];
+    sc.innerHTML = shortcuts.map(s =>
+        '<button class="btn btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="unfilterOpenShortcut(' +
+        (s.u ? ('\'' + escA(s.u) + '\'') : ('null,\'' + escA(s.q) + '\'')) + ')">' + escapeHtml(s.label) + '</button>'
+    ).join(' ');
+    const proxy = unfilterProxyUrl();
+    const status = document.getElementById('unfilterStatus');
+    if (!proxy) {
+        status.textContent = '⚠️ ابتدا در بخش «شبکه» پروژهٔ Supabase خود را پیکربندی کنید و تابع proxy-v2894 را مستقر کنید.';
+        document.getElementById('unfilterFrame').srcdoc = '<div style="padding:20px;font-family:sans-serif;">برای استفاده از مرور بدون فیلتر، تابع Edge <b>proxy-v2894</b> را روی پروژهٔ Supabase خود مستقر کنید (دستور در DEPLOY.md).</div>';
+    } else {
+        status.textContent = 'آماده. آدرس سایت یا عبارت جستجو را وارد کنید و «رفتن» را بزنید.';
+    }
+    _unfilterHistory = [];
+    _unfilterHistIdx = -1;
+}
+function closeUnfilterBrowser() {
+    const ov = document.getElementById('unfilterBrowserOverlay');
+    if (ov) ov.classList.remove('active');
+    const f = document.getElementById('unfilterFrame');
+    if (f) f.srcdoc = '';
+    document.getElementById('unfilterAddr').value = '';
+    document.getElementById('unfilterCurUrl').textContent = '—';
+    document.getElementById('unfilterStatus').textContent = '';
+}
+// نرمال‌سازی ورودی کاربر: اگر URL نیست، جستجوی گوگل در نظر گرفته می‌شود.
+function unfilterNormalizeInput(input) {
+    const v = (input || '').trim();
+    if (!v) return null;
+    // اگر شامل فاصله است یا نقطه ندارد → جستجو.
+    if (/\s/.test(v) || !/\./.test(v)) {
+        return { search: v };
+    }
+    // اگر //: دارد یا با www شروع می‌شود → URL کامل.
+    let u = v;
+    if (!/^https?:\/\//i.test(u)) {
+        u = 'https://' + u.replace(/^\/+/, '');
+    }
+    try { new URL(u); return { url: u }; } catch(e) { return { search: v }; }
+}
+function unfilterGo() {
+    const inp = document.getElementById('unfilterAddr');
+    const norm = unfilterNormalizeInput(inp.value);
+    if (!norm) return;
+    const proxy = unfilterProxyUrl();
+    if (!proxy) { showToast('⚠️ پروکسی مستقر نیست — DEPLOY.md را ببینید'); return; }
+    let full;
+    if (norm.url) {
+        full = proxy + '?url=' + encodeURIComponent(norm.url);
+    } else {
+        full = proxy + '?q=' + encodeURIComponent(norm.search);
+    }
+    unfilterLoad(full, norm.url || ('جستجو: ' + norm.search));
+}
+function unfilterOpenShortcut(u, q) {
+    const inp = document.getElementById('unfilterAddr');
+    inp.value = u || q || '';
+    unfilterGo();
+}
+function unfilterLoad(proxyUrl, displayUrl) {
+    const status = document.getElementById('unfilterStatus');
+    const cur = document.getElementById('unfilterCurUrl');
+    const frame = document.getElementById('unfilterFrame');
+    status.textContent = '⏳ در حال بارگذاری از سرور...';
+    cur.textContent = displayUrl;
+    // لایهٔ بارگذاری.
+    frame.srcdoc = '<div style="padding:30px;font-family:sans-serif;color:#666;text-align:center;">⏳ در حال بارگذاری از طریق سرور...</div>';
+    // fetch HTML از پروکسی و نمایش در iframe با srcdoc (آم titel sandbox).
+    fetch(proxyUrl, { headers: { 'apikey': ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.anonKey : '') || '' } })
+        .then(r => r.text())
+        .then(html => {
+            frame.srcdoc = html;
+            status.textContent = '✅ بارگذاری شد';
+        })
+        .catch(e => {
+            frame.srcdoc = '<div style="padding:20px;font-family:sans-serif;color:#c00;">❌ خطا در بارگذاری: ' + escapeHtml(e.message || '') + '<br>ممکن است تابع proxy-v2894 مستقر نباشد یا آدرس نامعتبر باشد.</div>';
+            status.textContent = '❌ ' + (e.message || 'خطا');
+        });
+    // تاریخچه.
+    _unfilterHistory = _unfilterHistory.slice(0, _unfilterHistIdx + 1);
+    _unfilterHistory.push({ proxyUrl, displayUrl });
+    _unfilterHistIdx = _unfilterHistory.length - 1;
+}
+function unfilterBack() {
+    if (_unfilterHistIdx <= 0) { showToast('میانبر قبلی نیست'); return; }
+    _unfilterHistIdx--;
+    const h = _unfilterHistory[_unfilterHistIdx];
+    if (h) unfilterLoadRaw(h);
+}
+function unfilterLoadRaw(h) {
+    const status = document.getElementById('unfilterStatus');
+    const cur = document.getElementById('unfilterCurUrl');
+    const frame = document.getElementById('unfilterFrame');
+    status.textContent = '⏳ در حال بارگذاری...';
+    cur.textContent = h.displayUrl;
+    fetch(h.proxyUrl, { headers: { 'apikey': ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.anonKey : '') || '' } })
+        .then(r => r.text())
+        .then(html => { frame.srcdoc = html; status.textContent = '✅ بارگذاری شد'; })
+        .catch(e => { frame.srcdoc = '<div style="padding:20px;color:#c00;">❌ ' + escapeHtml(e.message||'') + '</div>'; status.textContent = '❌ ' + (e.message||''); });
+}
+function unfilterReload() {
+    if (_unfilterHistIdx < 0) return;
+    const h = _unfilterHistory[_unfilterHistIdx];
+    if (h) unfilterLoadRaw(h);
 }
 
 // رندر پنل: کارت‌ها + ابزار انتخاب نمادها
