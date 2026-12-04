@@ -301,7 +301,9 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 @keyframes gifFloatY { 0%,100% { transform: translateY(-50%); } 50% { transform: translateY(calc(-50% + 10px)); } }
 
 /* 🔧 v289.0-۴: دماهای ریز نزدیک مرز دو ناحیه در هدر.
-   🔧 v289.0-۷: برچسب وضعیت کوتاه زیر هر دما (یکسان با منو). */
+   🔧 v289.0-۷: برچسب وضعیت کوتاه زیر هر دما (یکسان با منو).
+   🔧 v289.2-۳ (الزام کاربر): هر دما در پایین ناحیهٔ خودش نزدیک مرز مشترک —
+     دمای صبح پایین-چپ ناحیهٔ صبح، دمای بعدازظهر پایین-راست ناحیهٔ بعدازظهر. */
 #headerWeatherIcons .hwg-temp {
     position: absolute; z-index: 4; pointer-events: none;
     font-size: 13px; font-weight: 700; color: #fff;
@@ -309,17 +311,17 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     background: rgba(0,0,0,0.18); padding: 1px 5px; border-radius: 8px;
     white-space: nowrap;
 }
-/* بعدازظهر: نزدیک مرز سمت راستِ ناحیهٔ چپ (یعنی ~۳۳٪ از چپ) */
-#headerWeatherIcons .hwg-temp-15 { left: 35%; top: 4px; transform: translateX(-50%); }
-/* صبح: نزدیک مرز سمت چپِ ناحیهٔ راست (یعنی ~۳۳٪ از چپ) */
-#headerWeatherIcons .hwg-temp-06 { left: 31%; top: 4px; transform: translateX(-50%); }
+/* بعدازظهر: پایین-راست ناحیهٔ چپ (یعنی نزدیک مرز ۶۶.۶۷٪، در پایین) */
+#headerWeatherIcons .hwg-temp-15 { left: 66%; bottom: 6px; transform: translateX(-50%); }
+/* صبح: پایین-چپ ناحیهٔ راست (یعنی نزدیک مرز ۶۶.۶۷٪، در پایین) */
+#headerWeatherIcons .hwg-temp-06 { left: 67.5%; bottom: 6px; transform: translateX(-50%); }
 #headerWeatherIcons .hwg-label {
     position: absolute; z-index: 4; pointer-events: none;
     font-size: 10px; color: #fff; white-space: nowrap;
     text-shadow: 0 1px 2px rgba(0,0,0,0.6); opacity: 0.92;
 }
-#headerWeatherIcons .hwg-label-15 { left: 35%; top: 20px; transform: translateX(-50%); }
-#headerWeatherIcons .hwg-label-06 { left: 31%; top: 20px; transform: translateX(-50%); }
+#headerWeatherIcons .hwg-label-15 { left: 66%; bottom: 22px; transform: translateX(-50%); }
+#headerWeatherIcons .hwg-label-06 { left: 67.5%; bottom: 22px; transform: translateX(-50%); }
 
 .header-info {
     display: flex;
@@ -440,6 +442,16 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     border: 3px solid rgba(255,255,255,0.5);
     animation: floatingIdle 1.5s ease-in-out infinite;
+    /* 🔧 v289.2-۵ (الزام کاربر): جلوگیری از منوی copy/select all هنگام
+       لمس طولانی و کشیدن دکمهٔ شناور — روی موبایل چسبیدن به دکمه منوی
+       انتخاب متن را می‌آورد که مزاحم است. */
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
 }
 .floating-add-btn:active {
     transform: scale(0.9);
@@ -519,6 +531,14 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     transition: transform 0.2s ease, box-shadow 0.2s ease;
     border: 3px solid rgba(255,255,255,0.5);
     animation: floatingContactIdle 1.5s ease-in-out infinite;
+    /* 🔧 v289.2-۵ (الزام کاربر): جلوگیری از منوی copy/select all هنگام لمس طولانی. */
+    -webkit-user-select: none;
+    -moz-user-select: none;
+    -ms-user-select: none;
+    user-select: none;
+    -webkit-touch-callout: none;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: none;
 }
 .floating-contact-btn:active {
     transform: scale(0.9);
@@ -9248,7 +9268,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.1-2026-12-04-contact-transfer-network';
+const APP_VERSION = 'v289.2-2026-12-04-weather-tomorrow-iceblue-header-fab-contextmenu';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15283,6 +15303,19 @@ function initFabDrag(fab) {
     fab.addEventListener('mousedown', onDown);
     window.addEventListener('mousemove', onMove);
     window.addEventListener('mouseup', onUp);
+    // 🔧 v289.2-۵ (الزام کاربر): جلوگیری از منوی copy/select all هنگام
+    //   لمس طولانی و کشیدن دکمهٔ شناور. روی موبایل، چسبیدن طولانی به دکمه
+    //   منوی انتخاب متن (copy/select all/share) را باز می‌کرد که مزاحم است.
+    fab.addEventListener('contextmenu', function(e) { e.preventDefault(); e.stopPropagation(); return false; }, true);
+    fab.addEventListener('selectstart', function(e) { e.preventDefault(); return false; });
+    fab.addEventListener('dragstart', function(e) { e.preventDefault(); return false; });
+    // 🔧 v289.2-۵: همین جلوگیری برای دکمهٔ شناور افزودن شخص هم اعمال شود.
+    var fcb = document.getElementById('floatingContactBtn');
+    if (fcb) {
+        fcb.addEventListener('contextmenu', function(e) { e.preventDefault(); e.stopPropagation(); return false; }, true);
+        fcb.addEventListener('selectstart', function(e) { e.preventDefault(); return false; });
+        fcb.addEventListener('dragstart', function(e) { e.preventDefault(); return false; });
+    }
     // 🔧 وقتی کاربر روی دکمه کلیک ساده کرد (بدون drag)، startAdding اجرا شود.
     //   این قبلاً با onclick="startAdding()" در HTML بود؛ چون حالا رویدادها را
     //   مدیریت می‌کنیم، کلیک‌های کوتاه را خودمان هندل می‌کنیم.
@@ -15291,6 +15324,20 @@ function initFabDrag(fab) {
         // کلیک عادی — startAdding را صدا بزن (مگر اینکه قبلاً onclick داشته باشد).
         // برای حفظ رفتار، اگر startAdding تعریف شده، صدا بزن.
         if (typeof startAdding === 'function') { startAdding(); }
+    });
+}
+
+// 🔧 v289.2-۵ (الزام کاربر): بایندینگ سراسری و زودهنگام — جلوگیری از منوی
+//   copy/select all هنگام لمس طولانی هر دکمهٔ شناور، مستقل از initFabDrag
+//   (که فقط در tasks view اجرا می‌شود). این تابع در startup صدا زده می‌شود.
+function _bindFloatingBtnsNoContextMenu() {
+    var btns = document.querySelectorAll('.floating-add-btn, .floating-contact-btn');
+    btns.forEach(function(b) {
+        if (b._noCtxBound) return;
+        b._noCtxBound = true;
+        b.addEventListener('contextmenu', function(e) { e.preventDefault(); e.stopPropagation(); return false; }, true);
+        b.addEventListener('selectstart', function(e) { e.preventDefault(); return false; });
+        b.addEventListener('dragstart', function(e) { e.preventDefault(); return false; });
     });
 }
 
@@ -30448,6 +30495,19 @@ function getWeatherState() {
         s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
         saveWeatherState(s);
     }
+    // 🔧 v289.2-۲ (الزام کاربر): اگر جدول کاربر ردیف «آبی یخی» ندارد (یعنی
+    //   هیچ باندی با برچسب شامل «یخی» نیست) ولی کم‌دمای جدول از -۳ بالاتر است،
+    //   یعنی سردی شدید پوشش داده نمی‌شود → ردیف آبی یخی پیش‌فرض را به ابتدا
+    //   اضافه می‌کنیم. رنگ‌های سفارشی کاربر دست‌نخورده می‌مانند. این کار فقط
+    //   یک‌بار رخ می‌دهد (چون بعد از آن ردیف آبی یخی وجود دارد).
+    const hasIceRow = s.table.some(function(r){ return r.label && r.label.indexOf('یخی') >= 0; });
+    const minMin = s.table.length ? Math.min.apply(null, s.table.map(function(r){return r.min||0;})) : 0;
+    if (!hasIceRow && minMin >= -3 && s.table.length >= 2) {
+        // ردیف آبی یخی را بالای همه بیاور و سقفش -۳؛ باند بعدی از -۳ شروع شود.
+        s.table.unshift({ min: -100, max: -3, color: '#80DEEA', label: 'آبی یخی (زیر -۳)' });
+        if (s.table[1]) { s.table[1].min = -3; }
+        saveWeatherState(s);
+    }
     // 🔧 v288.0-۴: حالت نمایش هدر هوا (آیکن کمرنگ / گیف متحرک / هیچ).
     if (!s.headerMode) s.headerMode = 'icon';
     // 🔧 v287.8-۱: مهاجرت ردیف‌های قدیمی (بدون min) به مدل min/max.
@@ -30638,13 +30698,39 @@ function applyWeatherHeader(temp06, temp15) {
         return;
     }
     // حالت 'icon' (پیش‌فرض): آیکون‌های کمرنگ + دماهای ریز (v289.0-۴)
+    // 🔧 v289.2-۴ (الزام کاربر): هر آیکون در لایهٔ جداگانهٔ ناحیهٔ خودش
+    //   (مثل حالت gif) تا هیچ نشتی به ناحیهٔ دیگر رخ ندهد.
     const icon06 = w06 ? w06.icon : '';
     const icon15 = w15 ? w15.icon : '';
-    layer.innerHTML =
-        (icon15 ? '<span style="position:absolute;left:6%;top:50%;transform:translateY(-50%) rotate(-8deg);font-size:100px;opacity:0.32;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon15 + '</span>' : '') +
-        (icon06 ? '<span style="position:absolute;right:4%;top:50%;transform:translateY(-50%) rotate(8deg);font-size:72px;opacity:0.34;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon06 + '</span>' : '') +
-        (temp15 != null ? '<span class="hwg-temp hwg-temp-15">' + toPersianDigits(Math.round(temp15)) + '°</span>' : '') +
-        (temp06 != null ? '<span class="hwg-temp hwg-temp-06">' + toPersianDigits(Math.round(temp06)) + '°</span>' : '');
+    // لایهٔ بعدازظهر (چپ ۶۶.۶۷٪) با overflow:hidden
+    const la = document.createElement('div');
+    la.className = 'header-weather-gif hwg-afternoon';
+    la.style.overflow = 'hidden';
+    if (icon15) {
+        la.innerHTML = '<span style="position:absolute;left:6%;top:50%;transform:translateY(-50%) rotate(-8deg);font-size:100px;opacity:0.32;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon15 + '</span>';
+    }
+    layer.appendChild(la);
+    // لایهٔ صبح (راست ۳۳.۳۳٪) با overflow:hidden
+    const lm = document.createElement('div');
+    lm.className = 'header-weather-gif hwg-morning';
+    lm.style.overflow = 'hidden';
+    if (icon06) {
+        lm.innerHTML = '<span style="position:absolute;right:4%;top:50%;transform:translateY(-50%) rotate(8deg);font-size:72px;opacity:0.34;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon06 + '</span>';
+    }
+    layer.appendChild(lm);
+    // دماها (مستقل از لایه‌ها، روی هر دو)
+    if (temp15 != null) {
+        const t15 = document.createElement('span');
+        t15.className = 'hwg-temp hwg-temp-15';
+        t15.textContent = toPersianDigits(Math.round(temp15)) + '°';
+        layer.appendChild(t15);
+    }
+    if (temp06 != null) {
+        const t06 = document.createElement('span');
+        t06.className = 'hwg-temp hwg-temp-06';
+        t06.textContent = toPersianDigits(Math.round(temp06)) + '°';
+        layer.appendChild(t06);
+    }
 }
 
 // 🔧 v288.0-۴: نگاشت کد WMO → دستهٔ وضعیت هوا (برای انتخاب گیف).
@@ -30776,8 +30862,21 @@ function renderWeatherPanel() {
     html += '<div class="weather-section-title">🎛️ تنظیم جدول دما → رنگ</div>';
     html += '<div class="weather-hint">کف و سقف دمای هر باند را تغییر دهید. تغییرها بلافاصله ذخیره و روی هدر اعمال می‌شوند. این جدول هم برای ۶ صبح و هم ۳ بعدازظهر اعمال می‌شود.</div>';
     html += '<table class="weather-table"><thead><tr><th>رنگ</th><th>کف دما (°س)</th><th>سقف دما (°س)</th></tr></thead><tbody id="weatherTableBody"></tbody></table>';
+    html += '<button class="btn btn-secondary" style="margin:8px 0 0;font-size:12px;" onclick="resetWeatherTable()">↺ بازنشانی جدول به پیش‌فرض (۵ باند با آبی یخی)</button>';
     body.innerHTML = html;
     renderWeatherTable();
+}
+
+// 🔧 v289.2-۲ (الزام کاربر): بازنشانی جدول دما به پیش‌فرض ۵-باندی استاندارد.
+function resetWeatherTable() {
+    if (!confirm('جدول دما به پیش‌فرض استاندارد (۵ باند با آبی یخی) بازنشانی شود؟')) return;
+    const s = getWeatherState();
+    s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
+    saveWeatherState(s);
+    renderWeatherTable();
+    refreshWeatherHeader();
+    renderWeatherPanel();
+    showToast('✅ جدول دما به پیش‌فرض بازنشانی شد');
 }
 
 function renderWeatherTable() {
@@ -30972,6 +31071,21 @@ function bindWeatherAutoRefresh() {
     window.addEventListener('focus', () => refreshWeatherData(false));
     // pageshow برای بازگشت از bfcache (موبایل: برگشت از بک‌گراند)
     window.addEventListener('pageshow', (e) => { if (e.persisted) refreshWeatherData(false); });
+    // 🔧 v289.2-۱ (الزام کاربر): تایمر دوره‌ای برای تشخیص عبور از ساعت ۱۸.
+    //   اگر برنامه باز بماند و ساعت از ۱۸ بگذرد، باید خودکار از فردا نشان دهد.
+    //   هر ۶۰ ثانیه یک‌بار فقط مرز امروز/فردا را چک می‌کنیم؛ در صورت تغییر،
+    //   throttle نادیده گرفته شده و fetch تازه انجام می‌شود (در refreshWeatherData).
+    let _lastTomorrowFlag = (new Date().getHours() >= 18);
+    setInterval(() => {
+        const cur = (new Date().getHours() >= 18);
+        if (cur !== _lastTomorrowFlag) {
+            _lastTomorrowFlag = cur;
+            refreshWeatherData(false);
+        }
+    }, 60 * 1000);
+    // 🔧 همچنین در نیمه‌شب (عبور از ۲۴:۰۰) هم تاریخ مرجع عوض می‌شود؛ همان
+    //   تایمر بالا آن را هم پوشش می‌دهد چون isTomorrow در ۰۰:۰۰ همچنان true
+    //   می‌ماند ولی today عوض می‌شود و dateRolled در refreshWeatherData تشخیصش می‌کند.
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -34273,6 +34387,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 🔧 v287.8-۳: آپدیت اتوماتیک دما هنگام ورود مجدد + listenerهای visibility/focus
     bindWeatherAutoRefresh();
     refreshWeatherData(false);
+    // 🔧 v289.2-۵ (الزام کاربر): جلوگیری از منوی copy/select all هنگام لمس طولانی
+    //   دکمه‌های شناور (افزودن تسک و افزودن شخص).
+    _bindFloatingBtnsNoContextMenu();
     // 🔧 v156: همگام‌سازی ارتفاع هدر در بارگذاری اولیه
     syncHeaderHeight();
     // و بعد از رندر اولیه
