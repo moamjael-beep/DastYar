@@ -6566,6 +6566,14 @@ body.locked .header-actions button {
         <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openUnfilterBrowser();">
             <span class="h-ico">🛡️</span><span>مرور بدون فیلتر</span>
         </div>
+        <!-- 🔧 v289.5-۳ (الزام کاربر): بازیابی اشخاص از سرور با نام + کد یکتا. -->
+        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openContactRestorePanel();">
+            <span class="h-ico">💾</span><span>بازیابی اشخاص از سرور</span>
+        </div>
+        <!-- 🔧 v289.5-۴ (الزام کاربر): جستجوی کالا (AND/AND/NOT + سورت قیمت). -->
+        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openProductSearchPanel();">
+            <span class="h-ico">🔍</span><span>جستجوی کالا</span>
+        </div>
     </div>
 </div>
 
@@ -6634,6 +6642,68 @@ body.locked .header-actions button {
             <span id="unfilterCurUrl">—</span>
             <button class="btn btn-secondary" style="padding:6px 14px; font-size:12px;" onclick="closeUnfilterBrowser()">بستن</button>
         </div>
+    </div>
+</div>
+
+<!-- 🔧 v289.5-۳ (الزام کاربر): بازیابی اشخاص از سرور با نام + کد یکتا
+     (سناریوی سوختن گوشی). -->
+<div class="modal-overlay" id="contactRestoreOverlay" onclick="if(event.target.id==='contactRestoreOverlay') closeContactRestorePanel()">
+    <div class="modal" style="max-width:440px;">
+        <h2 style="margin:0 0 8px;">💾 بازیابی اشخاص از سرور</h2>
+        <p style="font-size:12px; color:#666; line-height:1.7; margin-bottom:12px;">
+            اگر گوشی‌تان سوخت یا گم شد، در یک برنامهٔ نو با <b>نام اکانت</b> و <b>کد یکتای بازیابی</b> می‌توانید همهٔ اشخاص خود را برگردانید. کد یکتا هنگام اولین بک‌آپ اتوماتیک به شما نمایش داده شد.
+        </p>
+        <div class="net-field" style="margin-bottom:8px;">
+            <label>نام اکانت (مثلاً REZA)</label>
+            <input id="restoreName" type="text" placeholder="نامی که در تنظیمات شبکه وارد کرده بودید"
+                style="width:100%; padding:8px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;">
+        </div>
+        <div class="net-field" style="margin-bottom:8px;">
+            <label>کد یکتای بازیابی (۸ رقم)</label>
+            <input id="restoreCode" type="text" placeholder="مثلاً 12345678" maxlength="8" inputmode="numeric"
+                style="width:100%; padding:8px 10px; border:1px solid #ccc; border-radius:8px; font-size:14px; font-family:monospace; direction:ltr; text-align:center; letter-spacing:2px;">
+        </div>
+        <div id="restoreResult" style="margin:8px 0;"></div>
+        <div class="modal-buttons">
+            <button class="btn btn-primary" onclick="doContactRestore()">بازیابی اشخاص</button>
+            <button class="btn btn-secondary" onclick="showMyRecoveryCode()">🔑 نمایش کد یکتای من</button>
+            <button class="btn btn-secondary" onclick="closeContactRestorePanel()">انصراف</button>
+        </div>
+        <div style="font-size:11px; color:#999; margin-top:8px; line-height:1.6;">
+            بک‌آپ اتوماتیک هر ۲۴ ساعت یک‌بار از اشخاص شما روی سرور گرفته می‌شود. اشخاص موجود در گوشی فعلی تکراری نمی‌شوند (ادغام بر اساس نام + شرکت).
+        </div>
+    </div>
+</div>
+
+<!-- 🔧 v289.5-۴ (الزام کاربر): جستجوی کالا با سه گروه لیست کلمات
+     (AND/AND/NOT) + سورت قیمت + فقط موجود. -->
+<div class="modal-overlay" id="productSearchOverlay" onclick="if(event.target.id==='productSearchOverlay') closeProductSearchPanel()">
+    <div class="modal" style="max-width:680px; width:96vw; max-height:92vh; display:flex; flex-direction:column;">
+        <h2 style="margin:0 0 8px;">🔍 جستجوی کالا</h2>
+        <p style="font-size:11px; color:#666; line-height:1.6; margin-bottom:8px;">
+            کالایی پیدا کن که حداقل یک کلمه از <b>لیست ۱</b> و حداقل یک کلمه از <b>لیست ۲</b> را داشته باشد و <b>هیچ‌کدام</b> از کلمات <b>لیست ۳ (ممنوع)</b> را نداشته باشد. کلمات هر لیست را با ویرگول جدا کنید. نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند و فقط کالاهای موجود نمایش داده می‌شوند.
+        </p>
+        <div style="display:grid; grid-template-columns:1fr; gap:6px; margin-bottom:8px;">
+            <div class="net-field">
+                <label>لیست ۱ (AND — حداقل یکی) — مثلاً: کلاه، کلاه ایمنی</label>
+                <input id="psList1" type="text" placeholder="کلمات با ویرگول" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;">
+            </div>
+            <div class="net-field">
+                <label>لیست ۲ (AND — حداقل یکی) — مثلاً: کار در ارتفاع، زرد، هترمن</label>
+                <input id="psList2" type="text" placeholder="کلمات با ویرگول" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;">
+            </div>
+            <div class="net-field">
+                <label>لیست ۳ (NOT — هیچ‌کدام) — مثلاً: پرشین سیفتی</label>
+                <input id="psNotList" type="text" placeholder="کلمات با ویرگول (اختیاری)" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;">
+            </div>
+        </div>
+        <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+            <button class="btn btn-primary" style="padding:8px 16px; font-size:13px;" onclick="doProductSearch()">🔍 جستجو</button>
+            <button class="btn btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="psLoadExample()">📋 مثال (کلاه ایمنی)</button>
+            <button class="btn btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="closeProductSearchPanel()">انصراف</button>
+        </div>
+        <div id="psStatus" style="font-size:11px; color:#666; margin-bottom:6px; min-height:14px;"></div>
+        <div id="psResults" style="flex:1; overflow-y:auto; font-size:12px; line-height:1.6;"></div>
     </div>
 </div>
 
@@ -9308,7 +9378,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.4-2026-12-04-tempfont-5band-transfer-unfilter';
+const APP_VERSION = 'v289.5-2026-12-04-proxy-nettab-backup-search';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -14817,6 +14887,8 @@ function closeModalByType(type) {
         'weatherSettings': 'weatherSettingsOverlay',
         'globalMarket': 'globalMarketOverlay',
         'unfilterBrowser': 'unfilterBrowserOverlay',
+        'contactRestore': 'contactRestoreOverlay',
+        'productSearch': 'productSearchOverlay',
         'notes': 'notesOverlay',
         'contactPicker': 'contactPickerOverlay',
         'contactActionMenu': 'contactActionMenuOverlay',
@@ -21302,6 +21374,19 @@ function netAutoConnectStart() {
             if (!document.hidden && netIsConfigured() && !NET_STATE.sb && !NET_STATE.gh && !NET_STATE.connecting) NET_connect();
         } catch(e) {}
     });
+    // 🔧 v289.5-۳: بک‌آپ اتوماتیک روزانه اشخاص — هر ۱۰ دقیقه چک کن.
+    //   contactBackupMaybeRun خودش هر ۲۴ ساعت یک‌بار اجرا می‌شود.
+    setInterval(function() {
+        try {
+            if (!document.hidden && netIsConfigured() && typeof contactBackupMaybeRun === 'function') {
+                contactBackupMaybeRun();
+            }
+        } catch(e) {}
+    }, 10 * 60 * 1000);
+    // اجرای اولیه بعد از ۳۰ ثانیه (پس از اتصال اولیه).
+    setTimeout(function() {
+        try { if (netIsConfigured() && typeof contactBackupMaybeRun === 'function') contactBackupMaybeRun(); } catch(e) {}
+    }, 30000);
 }
 document.addEventListener('DOMContentLoaded', function() { try { netAutoConnectStart(); } catch(e) {} });
 function netStatusSet(txt, cls) {
@@ -24220,6 +24305,33 @@ function netSetTab(t) {
         const ag = NET_STATE.group || netActiveGroup();
         if (ag) { NET_STATE.unreadByGroup[ag.code] = 0; netNotifStripRender(); }
     }
+    // 🔧 v289.5-۱ (الزام کاربر): کلاس active سربرگ‌ها را همین‌جا آپدیت کن تا
+    //   سربری که کلیک شد آبی شود. قبلاً فقط netRenderTab صدا زده می‌شد و هدر
+    //   سربرگ‌ها (که بالاتر رندر شده) بازنویسی نمی‌شد، پس همیشه «گروه‌ها» آبی
+    //   می‌ماند. حالا مستقیماً کلاس‌ها را عوض می‌کنیم بدون رندر کل پنل (حفظ
+    //   state چت/فوکس). همچنین شمارندهٔ unread چت را هم تازه می‌کنیم.
+    const tabs = document.querySelectorAll('.net-tab');
+    tabs.forEach(function(tab) {
+        const isChat = tab.textContent.indexOf('چت گروه') >= 0;
+        const isMembers = tab.textContent.indexOf('اعضا') >= 0;
+        const isGroups = tab.textContent.indexOf('گروه‌ها') >= 0;
+        let isActive = false;
+        if (t === 'chat' && isChat) isActive = true;
+        else if (t === 'members' && isMembers) isActive = true;
+        else if (t === 'groups' && isGroups) isActive = true;
+        if (isActive) tab.classList.add('active');
+        else tab.classList.remove('active');
+        // تازه‌سازی نشان unread چت
+        if (isChat) {
+            const badge = tab.querySelector('.net-unread');
+            if (NET_STATE.unread && t !== 'chat') {
+                if (badge) badge.textContent = toPersianNumber(NET_STATE.unread);
+                else tab.innerHTML = '💬 چت گروه<span class="net-unread">' + toPersianNumber(NET_STATE.unread) + '</span>';
+            } else if (badge) {
+                badge.remove();
+            }
+        }
+    });
     netRenderTab();
 }
 function netRenderTab() {
@@ -26907,6 +27019,322 @@ function netContactResponseIncoming(p) {
         showToast('🚫 ' + (rec ? rec.targetName : 'گیرنده') + ' انتقال را رد کرد');
     }
 }
+
+// ══════════════════════════════════════════════════════════════════
+// 💾 v289.5-۳ (الزام کاربر): بک‌آپ اتوماتیک روزانه اشخاص روی سرور +
+//   بازیابی با نام + کد یکتا (سناریوی سوختن گوشی).
+//   • هر ۲۴ ساعت یک‌بار، کل اشخاص به تابع contact-backup-v2895 فرستاده
+//     می‌شود و در جدول net_contact_backups ذخیره می‌شود.
+//   • اولین بک‌آپ یک recovery_code ۸ رقمی تولید می‌کند که به کاربر نمایش
+//     داده می‌شود و باید آن را یاد بگیرد.
+//   • در سناریوی «گوشی سوخت»، کاربر با نام + recovery_code در یک برنامهٔ
+//     نو اشخاصش را بازیابی می‌کند.
+// ══════════════════════════════════════════════════════════════════
+const CONTACT_BACKUP_FN = 'contact-backup-v2895';
+const CONTACT_BACKUP_KEY = 'yadavar_contact_backup_v1';   // { lastRun, recoveryCode, savedName }
+const CONTACT_BACKUP_INTERVAL = 24 * 60 * 60 * 1000;       // ۲۴ ساعت
+
+function contactBackupEndpoint() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    return url.replace(/\/$/, '') + '/functions/v1/' + CONTACT_BACKUP_FN;
+}
+// گرفتن access_token فعلی کاربر (از session Supabase).
+async function contactBackupAccessToken() {
+    if (!NET_STATE || !NET_STATE.sb || !NET_STATE.sb.auth) return '';
+    try {
+        const gs = await NET_STATE.sb.auth.getSession();
+        return (gs && gs.data && gs.data.session && gs.data.session.access_token) || '';
+    } catch (e) { return ''; }
+}
+function contactBackupGetState() {
+    try { return JSON.parse(localStorage.getItem(CONTACT_BACKUP_KEY) || '{}'); }
+    catch (e) { return {}; }
+}
+function contactBackupSaveState(s) {
+    localStorage.setItem(CONTACT_BACKUP_KEY, JSON.stringify(s));
+}
+// آیا وقت بک‌آپ است؟ (هر ۲۴ ساعت)
+function contactBackupShouldRun() {
+    const s = contactBackupGetState();
+    const last = s.lastRun || 0;
+    return (Date.now() - last) >= CONTACT_BACKUP_INTERVAL;
+}
+// اجرای بک‌آپ اتوماتیک (در startup و بعد از اتصال شبکه).
+async function contactBackupMaybeRun() {
+    if (!contactBackupShouldRun()) return;
+    if (!(await netEnsureConnected())) return;
+    // امنیت: netSecureAuth باید done باشد.
+    if (typeof netSecureAuth === 'function') {
+        try { await netSecureAuth(); } catch (e) { return; }
+    }
+    const contacts = getContacts();
+    if (!contacts || contacts.length === 0) return;   // شخصی نیست
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const name = (st && st.name) || 'کاربر';
+    await contactBackupSave(contacts, name);
+}
+// ذخیرهٔ بک‌آپ روی سرور.
+async function contactBackupSave(contacts, name) {
+    const endpoint = contactBackupEndpoint();
+    if (!endpoint) return false;
+    const token = await contactBackupAccessToken();
+    if (!token) {
+        showToast('⚠️ بک‌آپ اشخاص: توکن احراز هویت موجود نیست');
+        return false;
+    }
+    const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
+    try {
+        const resp = await fetch(endpoint + '?action=save', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'apikey': anonKey,
+                'authorization': 'Bearer ' + token,
+            },
+            body: JSON.stringify({ contacts: contacts, name: name }),
+        });
+        const data = await resp.json();
+        if (data && data.ok) {
+            const st = contactBackupGetState();
+            st.lastRun = Date.now();
+            st.recoveryCode = data.recovery_code;
+            st.savedName = name;
+            st.savedCount = data.count;
+            contactBackupSaveState(st);
+            if (data.is_new) {
+                // اولین بک‌آپ → کد یکتا را به کاربر نمایش بده.
+                showRecoveryCodeModal(data.recovery_code, name, data.count);
+            } else {
+                showToast('✅ بک‌آپ اشخاص روی سرور ذخیره شد (' + toPersianNumber(data.count) + ' شخص)');
+            }
+            return true;
+        } else {
+            showToast('⚠️ بک‌آپ اشخاص خطا: ' + (data && data.error ? data.error : 'نامشخص'));
+            return false;
+        }
+    } catch (e) {
+        showToast('⚠️ بک‌آپ اشخاص: ' + (e.message || ''));
+        return false;
+    }
+}
+// مودال نمایش کد یکتا (اولین بک‌آپ).
+function showRecoveryCodeModal(code, name, count) {
+    const ov = document.createElement('div');
+    ov.className = 'modal-overlay active';
+    ov.style.zIndex = 100000;
+    ov.innerHTML = '<div class="modal" style="max-width:420px;text-align:center;">' +
+        '<div style="font-size:48px;">🔑</div>' +
+        '<h2 style="margin:8px 0;">کد یکتای بازیابی شما</h2>' +
+        '<p style="font-size:13px;color:#666;line-height:1.7;">این کد را در جای امن یادداشت کنید. اگر گوشی‌تان سوخت یا گم شد، با <b>نام «' + escapeHtml(name) + '»</b> و این کد، در یک برنامهٔ نو می‌توانید همهٔ اشخاص (' + toPersianNumber(count) + ' نفر) را بازیابی کنید.</p>' +
+        '<div style="font-size:32px;font-weight:700;letter-spacing:4px;background:#f5f5f5;padding:14px;border-radius:10px;margin:12px 0;font-family:monospace;direction:ltr;">' + escapeHtml(code) + '</div>' +
+        '<p style="font-size:11px;color:#999;">این کد فقط یک‌بار نمایش داده می‌شود ولی در سرور ذخیره است. هر روز بک‌آپ اتوماتیک تازه می‌شود.</p>' +
+        '<div class="modal-buttons"><button class="btn btn-primary" onclick="this.closest(\'.modal-overlay\').remove();">فهمیدم</button></div>' +
+        '</div>';
+    document.body.appendChild(ov);
+}
+// بازیابی اشخاص با نام + کد (سناریوی گوشی نو).
+async function contactBackupRestore(name, code) {
+    const endpoint = contactBackupEndpoint();
+    if (!endpoint) { showToast('⚠️ شبکه پیکربندی نشده'); return null; }
+    if (!name || !code) { showToast('نام و کد لازم است'); return null; }
+    const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
+    try {
+        const resp = await fetch(endpoint + '?action=restore', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'apikey': anonKey,
+            },
+            body: JSON.stringify({ name: name, code: code }),
+        });
+        const data = await resp.json();
+        return data;
+    } catch (e) {
+        return { ok: false, error: e.message || '' };
+    }
+}
+// باز کردن پنل بازیابی اشخاص از سرور.
+function openContactRestorePanel() {
+    const ov = document.getElementById('contactRestoreOverlay');
+    if (!ov) return;
+    ov.classList.add('active');
+    navPush({ view: 'modal', type: 'contactRestore' });
+    trackModalOpen('contactRestore');
+    document.getElementById('restoreName').value = '';
+    document.getElementById('restoreCode').value = '';
+    document.getElementById('restoreResult').innerHTML = '';
+}
+function closeContactRestorePanel() {
+    const ov = document.getElementById('contactRestoreOverlay');
+    if (ov) ov.classList.remove('active');
+    document.getElementById('restoreResult').innerHTML = '';
+}
+async function doContactRestore() {
+    const name = (document.getElementById('restoreName').value || '').trim();
+    const code = (document.getElementById('restoreCode').value || '').trim();
+    if (!name || !code) { showToast('نام و کد را وارد کنید'); return; }
+    const res = document.getElementById('restoreResult');
+    res.innerHTML = '<div style="padding:14px;color:#666;">⏳ در حال بازیابی...</div>';
+    const data = await contactBackupRestore(name, code);
+    if (data && data.ok && Array.isArray(data.contacts)) {
+        const existing = getContacts();
+        // ادغام: اشخاص موجود را تکرار نزن (بر اساس name+company).
+        const existingKeys = new Set(existing.map(c => (c.name || '') + '|' + (c.company || '')));
+        let added = 0;
+        data.contacts.forEach(function(c) {
+            const key = (c.name || '') + '|' + (c.company || '');
+            if (!existingKeys.has(key)) {
+                existing.push(Object.assign({}, c, {
+                    id: 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
+                    createdAt: new Date().toISOString(),
+                    transferredFrom: 'restore:' + name
+                }));
+                added++;
+            }
+        });
+        setContacts(existing);
+        res.innerHTML = '<div style="padding:14px;color:#0a7d0a;">✅ ' + toPersianNumber(added) + ' شخص از ' + toPersianNumber(data.count) + ' شخص بازیابی شد.<br>نام اکانت: <b>' + escapeHtml(data.display_name || name) + '</b></div>';
+        showToast('✅ ' + toPersianNumber(added) + ' شخص بازیابی شد');
+    } else {
+        res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data && data.error) || 'یافت نشد') + '. نام یا کد اشتباه است.</div>';
+    }
+}
+// نمایش کد یکتای فعلی (دوباره).
+async function showMyRecoveryCode() {
+    const endpoint = contactBackupEndpoint();
+    if (!endpoint) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
+    if (!(await netEnsureConnected())) { showToast('⚠️ شبکه وصل نیست'); return; }
+    if (typeof netSecureAuth === 'function') { try { await netSecureAuth(); } catch (e) { return; } }
+    const token = await contactBackupAccessToken();
+    if (!token) { showToast('⚠️ توکن موجود نیست'); return; }
+    const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
+    try {
+        const resp = await fetch(endpoint + '?action=get', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': anonKey, 'authorization': 'Bearer ' + token },
+            body: '{}',
+        });
+        const data = await resp.json();
+        if (data && data.ok) {
+            showRecoveryCodeModal(data.recovery_code, data.display_name || 'کاربر', data.count);
+        } else {
+            showToast('⚠️ ' + ((data && data.error) || 'بک‌آپی موجود نیست. صبر کنید تا بک‌آپ اتوماتیک ساخته شود.'));
+        }
+    } catch (e) { showToast('⚠️ ' + (e.message || '')); }
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 🔍 v289.5-۴ (الزام کاربر): جستجوی کالا — سه گروه لیست کلمات
+//   (list1 AND list2 NOT notList) + سورت قیمت + فقط موجود.
+//   Edge Function: product-search-v2895 (DuckDuckGo + استخراج قیمت/موجودی).
+// ══════════════════════════════════════════════════════════════════
+const PRODUCT_SEARCH_FN = 'product-search-v2895';
+function productSearchEndpoint() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    return url.replace(/\/$/, '') + '/functions/v1/' + PRODUCT_SEARCH_FN;
+}
+function openProductSearchPanel() {
+    const ov = document.getElementById('productSearchOverlay');
+    if (!ov) return;
+    ov.classList.add('active');
+    navPush({ view: 'modal', type: 'productSearch' });
+    trackModalOpen('productSearch');
+    document.getElementById('psList1').value = '';
+    document.getElementById('psList2').value = '';
+    document.getElementById('psNotList').value = '';
+    document.getElementById('psResults').innerHTML = '';
+    document.getElementById('psStatus').textContent = '';
+    const ep = productSearchEndpoint();
+    if (!ep) {
+        document.getElementById('psStatus').textContent = '⚠️ ابتدا شبکه را پیکربندی کنید و تابع product-search-v2895 را مستقر کنید.';
+    }
+}
+function closeProductSearchPanel() {
+    const ov = document.getElementById('productSearchOverlay');
+    if (ov) ov.classList.remove('active');
+    document.getElementById('psResults').innerHTML = '';
+    document.getElementById('psStatus').textContent = '';
+}
+function psLoadExample() {
+    document.getElementById('psList1').value = 'کلاه، کلاه ایمنی';
+    document.getElementById('psList2').value = 'کار در ارتفاع، زرد، هترمن';
+    document.getElementById('psNotList').value = 'پرشین سیفتی';
+}
+function psParseList(str) {
+    return (str || '').split(/[,،]/).map(s => s.trim()).filter(Boolean);
+}
+async function doProductSearch() {
+    const list1 = psParseList(document.getElementById('psList1').value);
+    const list2 = psParseList(document.getElementById('psList2').value);
+    const notList = psParseList(document.getElementById('psNotList').value);
+    const status = document.getElementById('psStatus');
+    const res = document.getElementById('psResults');
+    if (list1.length === 0 || list2.length === 0) {
+        showToast('لیست ۱ و ۲ هر کدام حداقل یک کلمه لازم است');
+        return;
+    }
+    const ep = productSearchEndpoint();
+    if (!ep) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
+    status.textContent = '⏳ در حال جستجو... ممکن است ۲۰-۴۰ ثانیه طول بکشد (fetch صفحات محصول).';
+    res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ در حال جستجو در وب و استخراج قیمت...</div>';
+    const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
+    try {
+        const resp = await fetch(ep, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
+            body: JSON.stringify({ list1: list1, list2: list2, notList: notList, max: 20 }),
+        });
+        const data = await resp.json();
+        if (data && data.ok) {
+            renderProductResults(data, { list1, list2, notList });
+            status.textContent = '✅ ' + toPersianNumber(data.count) + ' کالا پیدا شد (از ' + toPersianNumber(data.totalCandidates) + ' نتیجه).' + (data.errors && data.errors.length ? ' ' + toPersianNumber(data.errors.length) + ' صفحه خطا داشت.' : '');
+        } else {
+            res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data && data.error) || 'خطای نامشخص') + '</div>';
+            status.textContent = '❌ خطا';
+        }
+    } catch (e) {
+        res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(e.message || '') + '<br>ممکن است تابع product-search-v2895 مستقر نباشد.</div>';
+        status.textContent = '❌ ' + (e.message || 'خطا');
+    }
+}
+function renderProductResults(data, q) {
+    const res = document.getElementById('psResults');
+    const results = data.results || [];
+    const escAttr = s => String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+    if (results.length === 0) {
+        res.innerHTML = '<div style="padding:14px;color:#666;">هیچ کالای منطبق و موجود پیدا نشد. کلمات را ساده‌تر کنید یا لیست NOT را کمتر کنید.<br><br><b>کوئری:</b> ' + escapeHtml(data.query) + '</div>';
+        return;
+    }
+    let html = '<div style="font-size:11px; color:#999; margin-bottom:8px;"><b>کوئری:</b> ' + escapeHtml(data.query) + '</div>';
+    html += '<div style="display:flex; flex-direction:column; gap:8px;">';
+    results.forEach(function(r, i) {
+        const scoreLabel = r.score >= 2 ? '✅ تطبیق کامل' : (r.score === 1 ? '🟡 تطبیق 部分' : '⚪');
+        const availLabel = r.available === false ? '🔴 ناموجود' : (r.available === true ? '🟢 موجود' : '⚪ نامشخص');
+        html += '<div style="border:1px solid #e0e0e0; border-radius:8px; padding:8px; background:#fafafa;">';
+        html += '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">';
+        html += '<div style="flex:1;"><div style="font-weight:600; font-size:13px;">' + (i + 1) + '. ' + escapeHtml(r.title || '') + '</div>';
+        html += '<div style="font-size:10px; color:#888; margin-top:2px;">' + escapeHtml(r.site || '') + ' — <a href="' + escAttr(r.url) + '" target="_blank" style="color:#1a237e;">مشاهده</a></div></div>';
+        html += '<div style="text-align:left; white-space:nowrap;"><div style="font-weight:700; color:#0a7d0a; font-size:13px;">' + escapeHtml(r.priceText || '—') + '</div>';
+        html += '<div style="font-size:10px;">' + scoreLabel + ' · ' + availLabel + '</div></div>';
+        html += '</div>';
+        // جزئیات تطبیق
+        html += '<div style="font-size:10px; color:#999; margin-top:4px;">';
+        html += 'لیست۱: ' + (r.match1 ? '✓' : '✗') + ' · لیست۲: ' + (r.match2 ? '✓' : '✗') + (q.notList.length ? ' · ممنوع: ' + (r.matchNot ? '✗ (دارد)' : '✓ (ندارد)') : '');
+        html += '</div>';
+        html += '</div>';
+    });
+    html += '</div>';
+    if (data.errors && data.errors.length > 0) {
+        html += '<div style="font-size:10px; color:#999; margin-top:8px;">⚠️ ' + toPersianNumber(data.errors.length) + ' صفحه قابل دسترسی نبود (مثلاً 403/429 از سایت‌های بزرگ).</div>';
+    }
+    res.innerHTML = html;
+}
+
+
 function netPvRender() {
     const el = document.getElementById('netPvList');
     if (!el) return;
@@ -31407,17 +31835,18 @@ function closeGlobalMarketPanel() {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// 🛡️ v289.4-۴ (الزام کاربر): مرور بدون فیلتر.
-//   یک صفحهٔ وب داخلی (iframe) که تمام درخواست‌ها از Edge Function
-//   proxy-v2894 روی سرور Supabase عبور می‌کنند. کاربر هر آدرسی وارد
-//   می‌کند (یا جستجو)، پروکسی آن را fetch می‌کند، لینک‌ها/منابع را بازنویسی
-//   می‌کند تا از همان پروکسی عبور کنند، و HTML را برمی‌گرداند. این فیلتر
-//   شبکه را دور می‌زند چون سرور Supabase مسدود نیست.
+// 🛡️ v289.5-۲ (الزام کاربر): مرور بدون فیلتر — بازنویسی کامل.
+//   مشکلات v289.4: کند، درشت، اجزای صفحه لود نشده.
+//   رفع: تابع proxy-v2895 بازنویسی کامل‌تر (CSS url()، viewport، حذف base،
+//   اسکریپت runtime برای fetch/XHR). کلاینت به‌جای srcdoc از src مستقیم
+//   استفاده می‌کند — مرورگر خودش منابع (CSS/JS/img) را از پروکسی می‌خواند،
+//   پس هم سریع‌تر است و هم اجزا درست لود می‌شوند. viewport تزریق‌شده در
+//   تابع، نمایش موبایل درست می‌دهد (رفع «درشت»).
 //
-//   مسیر Edge Function: /proxy-v2894?url=<encoded>&q=<optional search>
-//   استقرار: supabase functions deploy proxy-v2894 --no-verify-jwt
+//   مسیر Edge Function: /proxy-v2895?url=<encoded> یا ?q=<search>
+//   استقرار: supabase functions deploy proxy-v2895 --no-verify-jwt
 // ══════════════════════════════════════════════════════════════════
-const UNFILTER_FN = 'proxy-v2894';
+const UNFILTER_FN = 'proxy-v2895';
 function unfilterProxyUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
@@ -31427,6 +31856,7 @@ function unfilterProxyUrl() {
 // تاریخچهٔ ساده برای دکمهٔ برگشت.
 let _unfilterHistory = [];
 let _unfilterHistIdx = -1;
+let _unfilterLoadTimer = null;
 function openUnfilterBrowser() {
     document.getElementById('unfilterBrowserOverlay').classList.add('active');
     navPush({ view: 'modal', type: 'unfilterBrowser' });
@@ -31449,8 +31879,8 @@ function openUnfilterBrowser() {
     const proxy = unfilterProxyUrl();
     const status = document.getElementById('unfilterStatus');
     if (!proxy) {
-        status.textContent = '⚠️ ابتدا در بخش «شبکه» پروژهٔ Supabase خود را پیکربندی کنید و تابع proxy-v2894 را مستقر کنید.';
-        document.getElementById('unfilterFrame').srcdoc = '<div style="padding:20px;font-family:sans-serif;">برای استفاده از مرور بدون فیلتر، تابع Edge <b>proxy-v2894</b> را روی پروژهٔ Supabase خود مستقر کنید (دستور در DEPLOY.md).</div>';
+        status.textContent = '⚠️ ابتدا در بخش «شبکه» پروژهٔ Supabase خود را پیکربندی کنید و تابع proxy-v2895 را مستقر کنید.';
+        document.getElementById('unfilterFrame').srcdoc = '<div style="padding:20px;font-family:sans-serif;">برای استفاده از مرور بدون فیلتر، تابع Edge <b>proxy-v2895</b> را روی پروژهٔ Supabase خود مستقر کنید (دستور در DEPLOY.md).</div>';
     } else {
         status.textContent = 'آماده. آدرس سایت یا عبارت جستجو را وارد کنید و «رفتن» را بزنید.';
     }
@@ -31461,10 +31891,11 @@ function closeUnfilterBrowser() {
     const ov = document.getElementById('unfilterBrowserOverlay');
     if (ov) ov.classList.remove('active');
     const f = document.getElementById('unfilterFrame');
-    if (f) f.srcdoc = '';
+    if (f) { f.src = 'about:blank'; f.removeAttribute('srcdoc'); }
     document.getElementById('unfilterAddr').value = '';
     document.getElementById('unfilterCurUrl').textContent = '—';
     document.getElementById('unfilterStatus').textContent = '';
+    if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
 }
 // نرمال‌سازی ورودی کاربر: اگر URL نیست، جستجوی گوگل در نظر گرفته می‌شود.
 function unfilterNormalizeInput(input) {
@@ -31474,7 +31905,6 @@ function unfilterNormalizeInput(input) {
     if (/\s/.test(v) || !/\./.test(v)) {
         return { search: v };
     }
-    // اگر //: دارد یا با www شروع می‌شود → URL کامل.
     let u = v;
     if (!/^https?:\/\//i.test(u)) {
         u = 'https://' + u.replace(/^\/+/, '');
@@ -31500,25 +31930,32 @@ function unfilterOpenShortcut(u, q) {
     inp.value = u || q || '';
     unfilterGo();
 }
+// 🔧 v289.5-۲: src مستقیم به پروکسی (به‌جای srcdoc+fetch). مرورگر خودش
+//   HTML و تمام منابع (CSS/JS/img) را از پروکسی می‌خواند → سریع‌تر و اجزا
+//   درست لود می‌شوند. onload/onerror برای وضعیت.
 function unfilterLoad(proxyUrl, displayUrl) {
     const status = document.getElementById('unfilterStatus');
     const cur = document.getElementById('unfilterCurUrl');
     const frame = document.getElementById('unfilterFrame');
     status.textContent = '⏳ در حال بارگذاری از سرور...';
     cur.textContent = displayUrl;
-    // لایهٔ بارگذاری.
-    frame.srcdoc = '<div style="padding:30px;font-family:sans-serif;color:#666;text-align:center;">⏳ در حال بارگذاری از طریق سرور...</div>';
-    // fetch HTML از پروکسی و نمایش در iframe با srcdoc (آم titel sandbox).
-    fetch(proxyUrl, { headers: { 'apikey': ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.anonKey : '') || '' } })
-        .then(r => r.text())
-        .then(html => {
-            frame.srcdoc = html;
-            status.textContent = '✅ بارگذاری شد';
-        })
-        .catch(e => {
-            frame.srcdoc = '<div style="padding:20px;font-family:sans-serif;color:#c00;">❌ خطا در بارگذاری: ' + escapeHtml(e.message || '') + '<br>ممکن است تابع proxy-v2894 مستقر نباشد یا آدرس نامعتبر باشد.</div>';
-            status.textContent = '❌ ' + (e.message || 'خطا');
-        });
+    // تایمر timeout: اگر بعد از ۲۵ ثانیه بارگذاری نشد، هشدار بده.
+    if (_unfilterLoadTimer) clearTimeout(_unfilterLoadTimer);
+    _unfilterLoadTimer = setTimeout(function() {
+        if (status.textContent.indexOf('⏳') === 0) {
+            status.textContent = '⚠️ بارگذاری طول کشید — ممکن است سایت سنگین باشد یا فیلترشده. صبر کنید یا برگردید.';
+        }
+    }, 25000);
+    frame.onload = function() {
+        if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
+        status.textContent = '✅ بارگذاری شد';
+    };
+    frame.onerror = function() {
+        if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
+        status.textContent = '❌ خطا در بارگذاری';
+    };
+    frame.removeAttribute('srcdoc');
+    frame.src = proxyUrl;
     // تاریخچه.
     _unfilterHistory = _unfilterHistory.slice(0, _unfilterHistIdx + 1);
     _unfilterHistory.push({ proxyUrl, displayUrl });
@@ -31528,23 +31965,12 @@ function unfilterBack() {
     if (_unfilterHistIdx <= 0) { showToast('میانبر قبلی نیست'); return; }
     _unfilterHistIdx--;
     const h = _unfilterHistory[_unfilterHistIdx];
-    if (h) unfilterLoadRaw(h);
-}
-function unfilterLoadRaw(h) {
-    const status = document.getElementById('unfilterStatus');
-    const cur = document.getElementById('unfilterCurUrl');
-    const frame = document.getElementById('unfilterFrame');
-    status.textContent = '⏳ در حال بارگذاری...';
-    cur.textContent = h.displayUrl;
-    fetch(h.proxyUrl, { headers: { 'apikey': ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.anonKey : '') || '' } })
-        .then(r => r.text())
-        .then(html => { frame.srcdoc = html; status.textContent = '✅ بارگذاری شد'; })
-        .catch(e => { frame.srcdoc = '<div style="padding:20px;color:#c00;">❌ ' + escapeHtml(e.message||'') + '</div>'; status.textContent = '❌ ' + (e.message||''); });
+    if (h) unfilterLoad(h.proxyUrl, h.displayUrl);
 }
 function unfilterReload() {
     if (_unfilterHistIdx < 0) return;
     const h = _unfilterHistory[_unfilterHistIdx];
-    if (h) unfilterLoadRaw(h);
+    if (h) unfilterLoad(h.proxyUrl, h.displayUrl);
 }
 
 // رندر پنل: کارت‌ها + ابزار انتخاب نمادها
