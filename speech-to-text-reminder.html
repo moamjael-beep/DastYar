@@ -217,8 +217,15 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .header-weather-gif.hwg-afternoon { left: 0; width: 66.667%; }
 /* ناحیهٔ صبح: یک‌سوم راست (جهت RTL: همان سمت راست تصویری) */
 .header-weather-gif.hwg-morning { right: 0; width: 33.333%; }
-/* جداکنندهٔ مرز بین دو ناحیه (خط نازک) */
-.header-weather-gif.hwg-afternoon::after { content:''; position:absolute; top:0; bottom:0; right:0; width:1px; background: rgba(0,0,0,0.18); z-index:3; }
+/* 🔧 v289.3-۵ (الزام کاربر): جداکنندهٔ مرز بین دو ناحیه به‌صورت عنصر جدا
+/*   (نه ::after) تا با ::after گیف‌های هوا (باران/برف/رعدوبرق) تداخل نکند.
+/*   قبلاً .hwg-afternoon::after با .gif-rain::after هر دو ::after بودند و
+/*   specificity بالاترِ جداکننده، انیمیشن باران را بازنویسی می‌کرد → باران
+/*   در ناحیهٔ اشتباه (صبح) دیده می‌شد. حالا جداکننده یک div مستقل است. */
+#headerWeatherIcons .hwg-divider {
+    position: absolute; top: 0; bottom: 0; left: 66.667%; width: 1px;
+    background: rgba(0,0,0,0.18); z-index: 3; pointer-events: none;
+}
 .header > .header-info, .header > .header-actions { position: relative; z-index: 2; }
 
 /* ☀️ آفتاب: پرتوهای چرخان طلایی + گرمای متغیر — سریع‌تر (4s→2.5s, 18s→7s) */
@@ -302,8 +309,11 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 
 /* 🔧 v289.0-۴: دماهای ریز نزدیک مرز دو ناحیه در هدر.
    🔧 v289.0-۷: برچسب وضعیت کوتاه زیر هر دما (یکسان با منو).
-   🔧 v289.2-۳ (الزام کاربر): هر دما در پایین ناحیهٔ خودش نزدیک مرز مشترک —
-     دمای صبح پایین-چپ ناحیهٔ صبح، دمای بعدازظهر پایین-راست ناحیهٔ بعدازظهر. */
+   🔧 v289.2-۳: هر دما در پایین ناحیهٔ خودش نزدیک مرز مشترک.
+   🔧 v289.3-۱ (الزام کاربر): اعداد دما روی هم می‌افتادند چون هر دو نزدیک مرز
+     با translateX(-50%) بودند. حالا هر دما با فاصلهٔ مشخص از مرز در ناحیهٔ
+     خودش: دمای بعدازظهر در راستِ ناحیهٔ چپ (left:60٪)، دمای صبح در چپِ
+     ناحیهٔ راست (left:73٪) — ~۱۳٪ فاصله که هیچ هم‌پوشانی نیست. */
 #headerWeatherIcons .hwg-temp {
     position: absolute; z-index: 4; pointer-events: none;
     font-size: 13px; font-weight: 700; color: #fff;
@@ -311,17 +321,17 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
     background: rgba(0,0,0,0.18); padding: 1px 5px; border-radius: 8px;
     white-space: nowrap;
 }
-/* بعدازظهر: پایین-راست ناحیهٔ چپ (یعنی نزدیک مرز ۶۶.۶۷٪، در پایین) */
-#headerWeatherIcons .hwg-temp-15 { left: 66%; bottom: 6px; transform: translateX(-50%); }
-/* صبح: پایین-چپ ناحیهٔ راست (یعنی نزدیک مرز ۶۶.۶۷٪، در پایین) */
-#headerWeatherIcons .hwg-temp-06 { left: 67.5%; bottom: 6px; transform: translateX(-50%); }
+/* بعدازظهر: پایین ناحیهٔ چپ، نزدیک مرز (داخل ناحیهٔ خودش) */
+#headerWeatherIcons .hwg-temp-15 { left: 60%; bottom: 6px; transform: translateX(-50%); }
+/* صبح: پایین ناحیهٔ راست، نزدیک مرز (داخل ناحیهٔ خودش) */
+#headerWeatherIcons .hwg-temp-06 { left: 73%; bottom: 6px; transform: translateX(-50%); }
 #headerWeatherIcons .hwg-label {
     position: absolute; z-index: 4; pointer-events: none;
     font-size: 10px; color: #fff; white-space: nowrap;
     text-shadow: 0 1px 2px rgba(0,0,0,0.6); opacity: 0.92;
 }
-#headerWeatherIcons .hwg-label-15 { left: 66%; bottom: 22px; transform: translateX(-50%); }
-#headerWeatherIcons .hwg-label-06 { left: 67.5%; bottom: 22px; transform: translateX(-50%); }
+#headerWeatherIcons .hwg-label-15 { left: 60%; bottom: 22px; transform: translateX(-50%); }
+#headerWeatherIcons .hwg-label-06 { left: 73%; bottom: 22px; transform: translateX(-50%); }
 
 .header-info {
     display: flex;
@@ -9268,7 +9278,7 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.2-2026-12-04-weather-tomorrow-iceblue-header-fab-contextmenu';
+const APP_VERSION = 'v289.3-2026-12-04-temps-icepink-map-members-gif-transfer-backup';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -16832,6 +16842,26 @@ function importDatabase() {
                     if (confirm(replaceMsg)) {
                         // ===== REPLACE MODE =====
                         restoredMode = 'replace';
+                        // 🔧 v289.3-۷ (الزام کاربر): پاک‌سازی کامل localStorage قبل از
+                        //   جایگزینی، تا داده‌های قدیمی (تنظیمات هواشناسی، صف انتقال
+                        //   شخص، موقعیت FAB، حافظه‌های UI و…) که در بک‌آپ نیستند هم
+                        //   پاک شوند و برنامه دقیقاً به وضعیت لحظهٔ بک‌آپ برگردد.
+                        //   net_uid و یادداشت‌ها (yadavar_notes_v1*) جدا نگه‌داشته
+                        //   می‌شوند تا بعداً بازنویسی شوند (uid از importNet، notes
+                        //   بالاتر از data.notes بازیابی شده ولی clear آن را پاک می‌کرد).
+                        const _keepUid = localStorage.getItem('net_uid');
+                        const _keepNotes = {};
+                        for (let _k = 0; _k < localStorage.length; _k++) {
+                            const _key = localStorage.key(_k);
+                            if (_key && _key.indexOf('yadavar_notes_v1') === 0) {
+                                _keepNotes[_key] = localStorage.getItem(_key);
+                            }
+                        }
+                        try { localStorage.clear(); } catch(e) {}
+                        if (_keepUid) try { localStorage.setItem('net_uid', _keepUid); } catch(e) {}
+                        Object.keys(_keepNotes).forEach(function(_key) {
+                            try { localStorage.setItem(_key, _keepNotes[_key]); } catch(e) {}
+                        });
                         // 1. جایگزینی گروه‌ها — گروه‌های سیستمی (all, urgent) خودکار ساخته می‌شوند
                         //    فقط گروه‌های سفارشی از بک‌آپ می‌آیند
                         const replacedGroups = [
@@ -16868,6 +16898,24 @@ function importDatabase() {
                             }
                         }
 
+                        // 🔧 v289.3-۷ (الزام کاربر): اعمال kv (تمام کلیدهای localStorage
+                        //   بک‌آپ) و net (هویت شبکه) **قبل از** fullRender، تا رندر
+                        //   نهایی با تنظیمات درست انجام شود (موقعیت FAB، حالت هدر هوا،
+                        //   جدول دما، صف انتقال شخص و…). در replace mode بالاتر localStorage
+                        //   clear شد، پس اینجا kv آن را دوباره می‌سازد.
+                        if (importKv) {
+                            Object.keys(importKv).forEach(function(k) {
+                                if (k.indexOf('yadavar_notes_v1') === 0) return;   // بالاتر بازیابی شد
+                                try { localStorage.setItem(k, importKv[k]); } catch(e) {}
+                            });
+                        }
+                        if (importNet) {
+                            // uid بک‌آپ را قبل از هر اتصال بنویس تا پیوستن = همان ردیف عضویت.
+                            if (importNet.uid) {
+                                try { localStorage.setItem('net_uid', importNet.uid); } catch(e) {}
+                            }
+                        }
+
                         // 🔧 v207: بعد از جایگزینی کامل گروه‌ها، اگر کاربر داخل تسک‌های
                         // گروهی بود که در بک‌آپ نیست، به لیست گروه‌ها برگرد
                         try { validateCurrentViewAfterDataChange(); } catch(e) {}
@@ -16878,24 +16926,30 @@ function importDatabase() {
                         if (validImportedGroups.length > 0) parts.push(`${validImportedGroups.length} گروه`);
                         parts.push(`${validImportedContacts.length} شخص`);
                         parts.push(`${(importedAccounting || accDefaultDB()).docs.length} سند حسابداری`);
+                        if (importKv) parts.push(`${Object.keys(importKv).length} کلید تنظیمات`);
                         showToast(parts.join('، ') + ' ✓');
                     }
                 }
 
-                // 🔧 v283.11 (الزام کاربر): بازگشتِ کامل برنامه — بعد از نوشتن
-                // داده‌ها، تمام کلیدهای localStorage بکاپ (تنظیمات، هویت،
-                // حافظه‌ها و…) اعمال می‌شود تا برنامه دقیقاً به وضعیت لحظهٔ
-                // بکاپ برگردد؛ بعد عضویت شبکه «خودکار» با همان uid و کدها.
-                if (restoredMode && importKv) {
+                // 🔧 v289.3-۷: در merge mode هم kv اعمال می‌شود (تنظیمات بازنویسی می‌شوند
+                //   ولی داده‌های موجود دست‌نخورده می‌مانند). در replace mode بالاتر اعمال شد.
+                if (restoredMode === 'merge' && importKv) {
                     Object.keys(importKv).forEach(function(k) {
-                        if (k.indexOf('yadavar_notes_v1') === 0) return;   // بالا بازیابی شد
+                        if (k.indexOf('yadavar_notes_v1') === 0) return;
                         try { localStorage.setItem(k, importKv[k]); } catch(e) {}
                     });
                     showToast('⚙️ تنظیمات و داده‌های کامل بکاپ برگردانده شد');
                 }
+                // 🔧 v283.11: عضویت شبکه «خودکار» با همان uid و کدها (هر دو mode).
                 if (restoredMode && importNet) {
                     try { netRestoreMemberships(importNet); } catch(e) {}
                 }
+                // 🔧 v289.3-۷: بعد از بازیابی، OPFS را هم به‌روز کن تا mirror با
+                //   داده‌های جدید هماهنگ باشد (در غیر این صورت readFromOPFS در
+                //   بارگذاری بعدی دادهٔ قدیمی را برمی‌گرداند).
+                try { if (typeof writeToOPFS === 'function') writeToOPFS(); } catch(e) {}
+                // 🔧 v289.3-۷: اگر هواشناسی ذخیره‌شده هست، هدر را دوباره بساز.
+                try { if (typeof refreshWeatherHeader === 'function') refreshWeatherHeader(); } catch(e) {}
             } catch(e) {
                 console.error('Import error:', e);
                 showToast('خطا در خواندن فایل: ' + (e.message || 'نامشخص'));
@@ -21750,6 +21804,9 @@ function NET_subscribe() {
         // 🔧 v283.8: کد گروه هم پاس داده می‌شود (استثنای EVSRV)
         netPresenceDiffs(NET_STATE.online, map, g.code);
         NET_STATE.online = map;
+        // 🔧 v289.3-۶: هر بار حضور به‌روز شد، صف آفلاین انتقال شخص را فلاش کن
+        //   (بی‌صدا — اگر گیرنده‌ای آنلاین شده، درخواستش دوباره ارسال می‌شود).
+        try { netContactOutboxFlush(); } catch(e) {}
         // 🔧 v287.3: حضورسمک‌های جلسهٔ صوتی (lis=true) که هنوز PC ندارند →
         // عضوِ میک‌دار مذاکره را با آنها شروع می‌کند؛ و تازه-واردِ lis هم ثبت
         // می‌شود (uid کوچک‌تر offer می‌دهد یا من میک‌دارم).
@@ -24199,7 +24256,15 @@ function netRenderMembersList() {
     const me = netMyUid();
     if (!NET_STATE.members.length) { el.innerHTML = '<div class="net-empty">هنوز عضوی نیست</div>'; return; }
     const ghMode = ghEnabled();
-    el.innerHTML = NET_STATE.members.map(function(m) {
+    // 🔧 v289.3-۴ (الزام کاربر): نام من همیشه بالای فهرست اعضا نمایش داده شود.
+    //   اعضا را مرتب می‌کنیم: اول «من»، سپس بقیه به ترتیب arrival (همان
+    //   ترتیب سرور). این ترتیب فقط نمایشی است و داده‌های سرور دست‌نخورده می‌مانند.
+    const sorted = NET_STATE.members.slice().sort(function(a, b) {
+        const am = (a.user_id === me) ? 1 : 0;
+        const bm = (b.user_id === me) ? 1 : 0;
+        return bm - am;
+    });
+    el.innerHTML = sorted.map(function(m) {
         // 🔧 v287: حضور یکپارچه (فعال + side) تا عضوی که در گروه دیگری
         // آنلاین است هم درست نشان داده شود.
         const on = !!netUnifiedPresence()[m.user_id];
@@ -26617,15 +26682,83 @@ async function netTransferContactSend(contactId) {
             notes: c.notes || []
         }
     };
-    const ok = await netSigSendTo(target.uid, 'pv', payload);
     netContactTransferClose();
+    // 🔧 v289.3-۶ (الزام کاربر): صف آفلاین — اگر گیرنده آفلاین است، درخواست
+    //   در net_contact_outbox_v1 ذخیره می‌شود و در اولین آنلاین‌شدن گیرنده
+    //   (تشخیص با netUnifiedPresence) خودکار دوباره ارسال می‌شود. این از گم‌شدن
+    //   درخواست وقتی گیرنده آنلاین نیست جلوگیری می‌کند.
+    const targetOnline = !!(netUnifiedPresence()[target.uid]);
+    const ok = targetOnline ? await netSigSendTo(target.uid, 'pv', payload) : false;
+    // ثبت محلی برای ردگیری وضعیت.
+    NET_STATE.contactTransfers = NET_STATE.contactTransfers || {};
+    NET_STATE.contactTransfers[reqId] = { targetUid: target.uid, targetName: target.name, contactName: c.name, status: 'pending', at: Date.now() };
     if (ok) {
-        // ثبت محلی برای ردگیری وضعیت.
-        NET_STATE.contactTransfers = NET_STATE.contactTransfers || {};
-        NET_STATE.contactTransfers[reqId] = { targetUid: target.uid, targetName: target.name, contactName: c.name, status: 'pending', at: Date.now() };
         showToast('📤 درخواست انتقال برای ' + target.name + ' ارسال شد — منتظر تأیید');
     } else {
-        showToast('⚠️ ارسال ناموفق — شبکه را بررسی کنید');
+        // در صف آفلاین بگذار.
+        netContactOutboxAdd({ reqId: reqId, targetUid: target.uid, targetName: target.name, contactName: c.name, payload: payload, at: Date.now() });
+        showToast('📤 گیرنده آفلاین است — در اولین آنلاین‌شدن ' + target.name + ' خودکار ارسال می‌شود');
+        // بلافاصله یک بار تلاش کن (شاید همین حالا آنلاین شده).
+        netContactOutboxFlush();
+    }
+}
+
+// ══════════════════════════════════════════════════════════════════
+// 🔧 v289.3-۶ (الزام کاربر): صف آفلاین انتقال شخص.
+//   درخواست‌های contact-request که گیرنده‌شان آفلاین بوده در localStorage
+//   (net_contact_outbox_v1) نگه‌داری می‌شوند. هر بار حضور شبکه به‌روز می‌شود
+//   (یا کاربر به برنامه برمی‌گردد)، netContactOutboxFlush پیام‌هایی که
+//   گیرنده‌شان الان آنلاین شده را دوباره ارسال می‌کند و در صورت موفقیت از
+//   صف حذف می‌کند. این مکانیزم فقط سمت فرستنده است؛ گیرنده نیازی به تغییر
+//   ندارد چون netContactRequestIncoming هنگام دریافت پیام کار می‌کند.
+// ══════════════════════════════════════════════════════════════════
+const NET_CONTACT_OUTBOX_KEY = 'net_contact_outbox_v1';
+function netContactOutboxLoad() {
+    try { return JSON.parse(localStorage.getItem(NET_CONTACT_OUTBOX_KEY) || '[]'); }
+    catch(e) { return []; }
+}
+function netContactOutboxSave(list) {
+    try { localStorage.setItem(NET_CONTACT_OUTBOX_KEY, JSON.stringify(list)); } catch(e) {}
+}
+function netContactOutboxAdd(item) {
+    const list = netContactOutboxLoad();
+    // جلوگیری از تکرار با reqId.
+    if (list.some(function(x){ return x.reqId === item.reqId; })) return;
+    list.push(item);
+    netContactOutboxSave(list);
+}
+function netContactOutboxRemove(reqId) {
+    const list = netContactOutboxLoad().filter(function(x){ return x.reqId !== reqId; });
+    netContactOutboxSave(list);
+}
+// ارسال مجدد پیام‌های صف که گیرنده‌شان آنلاین شده.
+async function netContactOutboxFlush() {
+    const list = netContactOutboxLoad();
+    if (!list.length) return;
+    const presence = netUnifiedPresence();
+    const stillPending = [];
+    for (let i = 0; i < list.length; i++) {
+        const item = list[i];
+        if (presence[item.targetUid]) {
+            // گیرنده آنلاین است — دوباره بفرست.
+            let ok = false;
+            try { ok = await netSigSendTo(item.targetUid, 'pv', item.payload); } catch(e) { ok = false; }
+            if (ok) {
+                // از صف حذف؛ ثبت وضعیت محلی را هم به‌روز کن.
+                if (NET_STATE.contactTransfers && NET_STATE.contactTransfers[item.reqId]) {
+                    NET_STATE.contactTransfers[item.reqId].status = 'sent';
+                    NET_STATE.contactTransfers[item.reqId].sentAt = Date.now();
+                }
+                showToast('📤 درخواست انتقال شخص برای ' + item.targetName + ' ارسال شد');
+            } else {
+                stillPending.push(item);
+            }
+        } else {
+            stillPending.push(item);
+        }
+    }
+    if (stillPending.length !== list.length) {
+        netContactOutboxSave(stillPending);
     }
 }
 
@@ -30457,19 +30590,17 @@ function closeHamburgerMenuSilent() {
 // ════════════════════════════════════════════════════════════════════
 
 const WEATHER_KEY = 'yadavar_weather_v1';
-// 🔧 v289.0-۵/۶ (الزام کاربر): جدول دما → رنگ. ۵ باند جدید:
-//   -100..-3  : آبی یخی (جدید — سردی شدید)
-//   -3..7     : آبی
-//   7..17     : زرد→نارنجی (قبلاً زرد)
-//   17..27    : نارنجی→صورتی‌نارنجی (قبلاً نارنجی)
-//   27..100   : قرمز
+// 🔧 v289.3-۲ (الزام کاربر): جدول دما → رنگ. ۴ باند:
+//   -100..-3  : آبی یخی (سردی شدید)
+//   -3..7     : آبی (سرد)
+//   7..27     : صورتی (خنک تا گرم — نارنجی حذف شد، فقط صورتی)
+//   27..100   : قرمز (داغ)
 //   مهاجرت: ردیف‌های قدیمیِ بدون min در getWeatherState پر می‌شوند.
 const WEATHER_DEFAULT_TABLE = [
-    { min: -100, max: -3, color: '#80DEEA', label: 'آبی یخی (زیر -۳)' },   // سردی شدید (جدید)
-    { min: -3,   max: 7,  color: '#1976D2', label: 'آبی (-۳ تا ۷)' },        // سرد
-    { min: 7,    max: 17, color: '#FB8C00', label: 'نارنجی (۷ تا ۱۷)' },     // خنک-معتدل (زرد→نارنجی)
-    { min: 17,   max: 27, color: '#FF6E40', label: 'صورتی‌نارنجی (۱۷ تا ۲۷)' },// گرم (نارنجی→صورتی‌نارنجی)
-    { min: 27,   max: 100, color: '#E53935', label: 'قرمز (بالای ۲۷)' }     // داغ
+    { min: -100, max: -3, color: '#80DEEA', label: 'آبی یخی (زیر -۳)' },     // سردی شدید
+    { min: -3,   max: 7,  color: '#1976D2', label: 'آبی (-۳ تا ۷)' },          // سرد
+    { min: 7,    max: 27, color: '#EC407A', label: 'صورتی (۷ تا ۲۷)' },        // خنک تا گرم (نارنجی حذف شد)
+    { min: 27,   max: 100, color: '#E53935', label: 'قرمز (بالای ۲۷)' }       // داغ
 ];
 
 function getWeatherState() {
@@ -30492,6 +30623,20 @@ function getWeatherState() {
         s.table[2].min === 15 && s.table[2].max === 25 &&
         s.table[3].min === 25 && s.table[3].max === 999;
     if (isOldDefaultV0 || isOldDefaultV1) {
+        s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
+        saveWeatherState(s);
+    }
+    // 🔧 v289.3-۲ (الزام کاربر): مهاجرت جدول ۵-باندی قدیمی (با نارنجی/صورتی‌نارنجی)
+    //   به جدول ۴-باندی جدید (بدون نارنجی، فقط صورتی). اگر جدول کاربر دقیقاً
+    //   پیش‌فرض ۵-باندی v289.0-۵/۶ است (با باند نارنجی)، با پیش‌فرض جدید جایگزین
+    //   می‌شود. جدول سفارشی دست‌نخورده می‌ماند.
+    const isOld5BandDefault = s.table.length === 5 &&
+        s.table[0].min === -100 && s.table[0].max === -3 &&
+        s.table[1].min === -3 && s.table[1].max === 7 &&
+        s.table[2].min === 7 && s.table[2].max === 17 &&
+        s.table[3].min === 17 && s.table[3].max === 27 &&
+        s.table[4].min === 27 && s.table[4].max === 100;
+    if (isOld5BandDefault) {
         s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
         saveWeatherState(s);
     }
@@ -30667,6 +30812,11 @@ function applyWeatherHeader(temp06, temp15) {
         const lm = document.createElement('div'); // لایهٔ صبح
         lm.className = 'header-weather-gif hwg-morning gif-' + cond06;
         layer.appendChild(lm);
+        // 🔧 v289.3-۵: خط جداکنندهٔ مرز به‌صورت div مستقل (نه ::after) تا با
+        //   انیمیشن ::after گیف‌های هوا تداخل نکند.
+        const divLine = document.createElement('div');
+        divLine.className = 'hwg-divider';
+        layer.appendChild(divLine);
         // 🔧 v289.0-۴: دماهای ریز نزدیک مرز — عدد دمای هر ناحیه در کنار
         //   مرز مشترک (نزدیک خط جداکننده) نمایش داده می‌شود.
         if (temp15 != null) {
@@ -30718,6 +30868,10 @@ function applyWeatherHeader(temp06, temp15) {
         lm.innerHTML = '<span style="position:absolute;right:4%;top:50%;transform:translateY(-50%) rotate(8deg);font-size:72px;opacity:0.34;filter:drop-shadow(0 2px 6px rgba(0,0,0,0.25));">' + icon06 + '</span>';
     }
     layer.appendChild(lm);
+    // 🔧 v289.3-۵: خط جداکنندهٔ مرز (div مستقل)
+    const divLine = document.createElement('div');
+    divLine.className = 'hwg-divider';
+    layer.appendChild(divLine);
     // دماها (مستقل از لایه‌ها، روی هر دو)
     if (temp15 != null) {
         const t15 = document.createElement('span');
@@ -31050,7 +31204,40 @@ async function refreshWeatherData(manual) {
         applyWeatherHeader(temps.temp06, temps.temp15);
         // اگر پنل باز است، رندر را به‌روز کن
         if (document.getElementById('weatherSettingsOverlay').classList.contains('active')) {
+            // 🔧 v289.3-۳ (الزام کاربر): نقشه بعد از آپدیت سفید می‌شد چون
+            //   renderWeatherPanel عنصر #weatherMap را با innerHTML نابود می‌کرد
+            //   ولی _weatherMap همچنان به شیء Leaflet مرده اشاره می‌کرد و
+            //   initWeatherMapRetry فقط invalidateSize می‌زد. راه‌حل: نقشه را
+            //   preserve کنیم — قبل از re-render، عنصر نقشه و مارکر را از DOM
+            //   جدا می‌کنیم، re-render می‌کنیم، سپس عنصر را در جای خودش دوباره
+            //   می‌گذاریم تا Leaflet بدون بازسازی نقشه به‌کار ادامه دهد.
+            const oldMapEl = document.getElementById('weatherMap');
+            const oldParent = oldMapEl && oldMapEl.parentNode;
+            const oldNext = oldMapEl && oldMapEl.nextSibling;
+            let savedMapEl = null;
+            if (oldMapEl && _weatherMap) {
+                // عنصر را موقتاً detach کنیم تا re-render آن را نابود نکند.
+                savedMapEl = oldMapEl;
+                if (oldParent) oldParent.removeChild(savedMapEl);
+            }
             renderWeatherPanel();
+            if (savedMapEl && _weatherMap) {
+                // عنصر نقشه را در جای جدید (که renderWeatherPanel ساخته) پیدا و
+                // با عنصر saved جایگزین کنیم تا شیء Leaflet زنده بماند.
+                const newMapEl = document.getElementById('weatherMap');
+                if (newMapEl && newMapEl.parentNode) {
+                    newMapEl.parentNode.replaceChild(savedMapEl, newMapEl);
+                    // بعد از بازگشت به DOM، اندازه را به‌روز کن.
+                    setTimeout(function() { try { _weatherMap.invalidateSize(); } catch(e) {} }, 60);
+                } else {
+                    // اگر جای جدید پیدا نشد، نقشه را از نو بساز.
+                    _weatherMap = null; _weatherMarker = null;
+                    initWeatherMapRetry();
+                }
+            } else if (!_weatherMap) {
+                // اگر نقشه‌ای نبود، از نو بساز.
+                initWeatherMapRetry();
+            }
         }
         if (manual) showToast('✅ دما آپدیت شد' + (temps.isTomorrow ? ' (فردا)' : ''));
     } catch (e) {
@@ -34390,6 +34577,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     // 🔧 v289.2-۵ (الزام کاربر): جلوگیری از منوی copy/select all هنگام لمس طولانی
     //   دکمه‌های شناور (افزودن تسک و افزودن شخص).
     _bindFloatingBtnsNoContextMenu();
+    // 🔧 v289.3-۶: در startup، صف آفلاین انتقال شخص را فلاش کن (شاید گیرنده
+    //   الان آنلاین است یا اتصال برقرار شده).
+    try { netContactOutboxFlush(); } catch(e) {}
     // 🔧 v156: همگام‌سازی ارتفاع هدر در بارگذاری اولیه
     syncHeaderHeight();
     // و بعد از رندر اولیه
