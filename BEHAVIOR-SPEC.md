@@ -5899,6 +5899,47 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.9 (۱۴۰۵ آذر ۱۵) — مسیر چندمرحله‌ای اکانت + هوای فردا + redirect proxy + تشخیص قیمت (الزام کاربر)
+#   ۴ اصلاح کاربر (هرکدام با آزمایش واقعی تأیید شد):
+#   a) «بازیابی اکانت یکتا»: ۴ پنجرهٔ confirm حذف شد. به‌جای آن یک مسیر چندمرحله‌ای
+#      در همان نتیجهٔ تنظیمات اتصال ساخته شد: ۴ بخش (ماهیت عمل، جزئیات اکانت،
+#      خاموش‌شدن بک‌آپ، اجرای نهایی) + دکمهٔ «رفتن» در هر بخش که به بخش بعد
+#      می‌رود + دکمهٔ «بازگشت» و «انصراف». نوار پیشرفت ۱/۴..۴/۴. مرحلهٔ ۴ عمل
+#      را اجرا می‌کند (صفر کردن + نصب اکانت خام + خاموش‌کردن بک‌آپ خودکار).
+#      CSS کلاس‌های .acc-restore-card/.acc-step-bar/.acc-step-dot/.acc-warn-* اضافه شد.
+#   b) هواشناسی — باگ بحرانی: از ۶ بعدازظهر به بعد هنوز هوای همان روز نشان می‌داد.
+#      ریشه: refDate با new Date(...).toISOString().slice(0,10) ساخته می‌شد که
+#      تاریخ را به UTC تبدیل می‌کرد. برای ایران (UTC+3:30)، 00:00 محلیِ فردا =
+#      20:30 UTCِ امروز ← refDate به اشتباه «امروز» می‌شد. اصلاح: تاریخ‌ها مستقیماً
+#      از آرایهٔ times (که با timezone=auto محلی هستند) استخراج می‌شوند — هیچ
+#      تبدیل UTC‌ای صورت نمی‌گیرد. now.getHours() >= 18 → فردا.
+#   c) مرور بدون فیلتر — باگ: redirect هندل نمی‌شد. اگر سایت redirect دهد
+#      (مثلاً github.com → github.com/)، منابع نسبی به URL اشتباه حل می‌شدند.
+#      اصلاح: baseUrl = resp.url (URL نهایی پس از redirect)، نه targetUrl.toString().
+#      آزمایش: ۱۰ سایت واقعی + CSS + تصویر + redirect — همگی ✅.
+#   d) جستجوی کالا — باگ‌های چندگانه:
+#      - باگ swap JSON-LD: وقتی priceCurrency قبل از price بود، گروه‌ها اشتباه
+#        swap می‌شد. اصلاح با دو الگوی جدا.
+#      - ارقام داخل class name (مثل productCard_..._b3uMQ) با قیمت اشتباه می‌شد.
+#        اصلاح: plainText = HTML با تگ‌های حذف‌شده برای regex‌های فارسی.
+#      - \b (word boundary) با حروف فارسی کار نمی‌کرد → حذف شد.
+#      - الگوی «NUMBER تومان/ریال» با فاصله زیاد اضافه شد (سایت‌های React).
+#      - data-price/product-price/itemprop=price با currency محلی.
+#      - تشخیص consent گوگل (enablejs/httpservice/retry/صفحه کوچک) → fallback
+#        سریع به DuckDuckGo و سپس Bing.
+#      - extractGoogleResults تقویت: /url?q= + data-href + لینک مستقیم.
+#      - extractBingResults اضافه شد.
+#      - اولویت تومان قبل از ریال (اکثر سایت‌های ایرانی تومان).
+#      آزمایش: ۱۰ سناریو (۴ سایت واقعی + ۶ HTML ساختگی) — ۳۵ ✅ / ۰ ❌.
+#      E2E: کوئری «کلاه ایمنی زرد» → گوگل consent → DDG fallback → ۵ نتیجه،
+#      اولین: «کلاه ایمنی زرد → ۹۸۰٬۰۰۰ ریال» ✅.
+#
+#   فایل‌ها: speech-to-text-reminder.html (doAccountRestore بازنویسی + CSS،
+#   fetchWeatherTemps باگ UTC)، edge-function-proxy-v2897.ts (resp.url baseUrl)،
+#   edge-function-product-search-v2895.ts (extractPrice بازنویسی + plainText،
+#   extractBingResults، fallback consent، extractGoogleResults تقویت).
+#   اسکریپت‌های تست: scripts/test-proxy*.mjs، scripts/test-product*.mjs.
+#
 ### v289.8 (۱۴۰۵ آذر ۱۵) — بازیابی اکانت یکتا با صفرسازی + بوکمارک‌ها + zoom مرور + جستجوی کالا (الزام کاربر)
 #   ۵ اصلاح کاربر:
 #   a) «بازیابی اکانت یکتا» (doAccountRestore) اکنون:

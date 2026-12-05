@@ -5222,6 +5222,22 @@ body.locked .header-actions button {
 .net-btn.secondary { background: #eceff1; color: #37474f; }
 .net-btn.danger { background: #c62828; color: #fff; }
 .net-btn.small { padding: 6px 10px; font-size: 11.5px; border-radius: 8px; }
+/* 🔧 v289.9: کارت مسیر چندمرحله‌ای بازیابی اکانت یکتا. */
+.acc-restore-card { border:1px solid #e0e0e0; border-radius:10px; padding:12px; background:#fafafa; }
+.acc-step-bar { display:flex; align-items:center; gap:4px; margin-bottom:10px; }
+.acc-step-dot {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:26px; height:26px; border-radius:50%; font-size:12px; font-weight:700;
+    background:#e0e0e0; color:#666;
+}
+.acc-step-dot.cur { background:#d32f2f; color:#fff; }
+.acc-step-dot.done { background:#0a7d0a; color:#fff; }
+.acc-step-sep { color:#bbb; font-size:12px; }
+.acc-warn-title { font-size:13px; font-weight:800; color:#d32f2f; margin-bottom:6px; }
+.acc-warn-body { font-size:12px; color:#333; line-height:1.7; }
+.acc-warn-body b { color:#000; }
+.acc-list { margin:6px 0 6px 4px; font-size:12px; color:#444; line-height:1.9; }
+.acc-step-actions { display:flex; gap:6px; margin-top:12px; flex-wrap:wrap; }
 .net-row { display: flex; gap: 8px; align-items: center; }
 .net-row > * { flex: 1; }
 .net-badge {
@@ -27417,16 +27433,11 @@ async function doContactRestore(fromSettings) {
 // ─── بازیابی «اکانت یکتا» (فقط هویت شبکه) ───
 //   بدون ۴ پرسش (چون داده‌ها دست‌نخورده می‌مانند) ولی با یک تأیید.
 async function doAccountRestore(fromSettings) {
-    // 🔧 v289.8 (الزام کاربر): «بازیابی اکانت یکتا» اکنون:
-    //   ۱) اکانت خام را از سرور می‌گیرد (فقط هویت شبکه: uid + نام + گروه‌ها).
-    //   ۲) ۴ هشدار پشت‌سرهم می‌دهد که کل برنامه صفر می‌شود.
-    //   ۳) کل localStorage را پاک می‌کند (یادآورها، اشخاص، تنظیمات، ...).
-    //   ۴) فقط اکانت خام را برمی‌گرداند (هویت شبکه).
-    //   ۵) بک‌آپ خودکار روزانه را حتماً خاموش می‌کند (در سرور + محلی) تا
-    //      اطلاعات خالی روی بک‌آپ سرور جایگزین نشود. کاربر اکنون می‌تواند:
-    //        - برنامه را صفر ادامه دهد، یا
-    //        - بک‌آپ دستی بگیرد، یا
-    //        - بعداً «بازیابی اطلاعات از روی سرور» بزند.
+    // 🔧 v289.9 (الزام کاربر): پنجره‌های confirm حذف شدند. به‌جای آن، یک
+    //   مسیر چندمرحله‌ای در همان نتیجهٔ تنظیمات اتصال ساخته می‌شود: ۴ بخش
+    //   با جزئیات هر هشدار + دکمهٔ «رفتن» در هر بخش که به بخش بعد می‌رود.
+    //   مرحلهٔ آخر عمل را اجرا می‌کند (صفر کردن + نصب اکانت خام + خاموش‌کردن
+    //   بک‌آپ خودکار). هیچ پرسش confirm پاپ‌آپی نیست.
     let name, code, res;
     name = (document.getElementById('netRestoreName') || {}).value || '';
     code = (document.getElementById('netRestoreCode') || {}).value || '';
@@ -27445,77 +27456,128 @@ async function doAccountRestore(fromSettings) {
         if (res) res.innerHTML = '<div style="padding:14px;color:#c00;">❌ این بک‌آپ شامل هویت شبکه نیست.</div>';
         return;
     }
+    // ذخیرهٔ دیتا برای مراحل بعدی (دکمه‌ها آن را می‌خوانند).
+    _accRestoreData = { net: net, name: name };
+    // نمایش مرحلهٔ ۱.
+    _accRestoreShowStep(1);
+}
 
-    // ═══ ۴ هشدار پشت‌سرهم — صفر شدن کامل برنامه ═══
-    const dispName = net.name || data.display_name || name;
+// متغیر ماژول برای نگهداری دیتای بازیابی بین مراحل.
+let _accRestoreData = null;
+
+// نمایش یک مرحله از مسیر بازیابی اکانت یکتا در #netRestoreResult.
+//   مرحله ۱: ماهیت عمل (صفر شدن برنامه).
+//   مرحله ۲: جزئیات اکانت خام.
+//   مرحله ۳: خاموش شدن بک‌آپ خودکار.
+//   مرحله ۴: اجرای نهایی.
+function _accRestoreShowStep(step) {
+    const res = document.getElementById('netRestoreResult');
+    if (!res || !_accRestoreData) return;
+    const net = _accRestoreData.net;
+    const name = _accRestoreData.name;
+    const dispName = net.name || name;
     const groupId = (net.uid || '').substring(0, 8);
+    const groupCount = (net.joined && net.joined.length) || 0;
 
-    // هشدار ۱: ماهیت عمل
-    const w1 = '⚠️ هشدار ۱ از ۴ ⚠️\n\n' +
-        'شما در حال «بازیابی اکانت یکتا» هستید.\n' +
-        'این عمل فقط هویت شبکه را برمی‌گرداند و\n' +
-        'تمام اطلاعات فعلی برنامه را صفر می‌کند.\n\n' +
-        'اطلاعاتی که حذف می‌شوند:\n' +
-        '• تمام یادآورها و کارها\n' +
-        '• تمام اشخاص و گروه‌ها\n' +
-        '• تنظیمات برنامه (هواشناسی، بازار، ...)\n' +
-        '• رنگ‌ها، آیکون‌ها، پین‌ها، فوری‌ها\n\n' +
-        'ادامه می‌دهید؟';
-    if (!confirm(w1)) { if (res) res.innerHTML = '<div style="padding:14px;color:#666;">لغو شد.</div>'; return; }
+    // نوار پیشرفت ۱/۴ .. ۴/۴.
+    const dots = [1,2,3,4].map(function(i){
+        const cls = i < step ? 'done' : (i === step ? 'cur' : '');
+        const ch = i < step ? '✓' : toPersianNumber(i);
+        return '<span class="acc-step-dot ' + cls + '">' + ch + '</span>';
+    }).join('<span class="acc-step-sep">›</span>');
 
-    // هشدار ۲: اکانت خام
-    const w2 = '⚠️ هشدار ۲ از ۴ ⚠️\n\n' +
-        'بعد از این عمل، برنامه خالی خواهد بود و فقط اکانت زیر روی آن می‌نشیند:\n' +
-        '• نام: ' + dispName + '\n' +
-        '• شناسه اکانت: ' + groupId + '...\n' +
-        '• گروه‌های شبکه: ' + (net.joined ? net.joined.length : 0) + '\n\n' +
-        'هیچ یادآور، شخص، یا دادهٔ دیگری برنمی‌گردد.\n\n' +
-        'آیا مطمئن هستید؟';
-    if (!confirm(w2)) { if (res) res.innerHTML = '<div style="padding:14px;color:#666;">لغو شد.</div>'; return; }
+    let body = '';
+    if (step === 1) {
+        body =
+            '<div class="acc-warn-title">⚠️ هشدار ۱ از ۴ — ماهیت عمل</div>' +
+            '<div class="acc-warn-body">' +
+            'شما در حال «بازیابی اکانت یکتا» هستید. این عمل فقط هویت شبکه را برمی‌گرداند و <b>تمام اطلاعات فعلی برنامه را صفر می‌کند</b>.' +
+            '<div class="acc-list">' +
+            '<div>• تمام یادآورها و کارها</div>' +
+            '<div>• تمام اشخاص و گروه‌ها</div>' +
+            '<div>• تنظیمات برنامه (هواشناسی، بازار، ...)</div>' +
+            '<div>• رنگ‌ها، آیکون‌ها، پین‌ها، فوری‌ها</div>' +
+            '</div>' +
+            'برای دیدن جزئیات اکانتی که نصب می‌شود، «رفتن» را بزنید.' +
+            '</div>';
+    } else if (step === 2) {
+        body =
+            '<div class="acc-warn-title">⚠️ هشدار ۲ از ۴ — اکانت خام</div>' +
+            '<div class="acc-warn-body">' +
+            'بعد از این عمل، برنامه خالی خواهد بود و فقط اکانت زیر روی آن می‌نشیند:' +
+            '<div class="acc-list">' +
+            '<div>• نام: <b>' + escapeHtml(dispName) + '</b></div>' +
+            '<div>• شناسه اکانت: <code style="direction:ltr;">' + escapeHtml(groupId) + '...</code></div>' +
+            '<div>• گروه‌های شبکه: ' + toPersianNumber(groupCount) + '</div>' +
+            '</div>' +
+            'هیچ یادآور، شخص، یا دادهٔ دیگری برنمی‌گردد.' +
+            '</div>';
+    } else if (step === 3) {
+        body =
+            '<div class="acc-warn-title">⚠️ هشدار ۳ از ۴ — خاموش شدن بک‌آپ خودکار</div>' +
+            '<div class="acc-warn-body">' +
+            'بک‌آپ خودکار روزانه <b>حتماً خاموش می‌شود</b> تا اطلاعات خالی این برنامه روی بک‌آپ سرور جایگزین نشود (وگرنه بک‌آپ قبلی روی سرور از بین می‌رفت).' +
+            '<div class="acc-list">' +
+            '<div>• برنامه را صفر ادامه دهید، یا</div>' +
+            '<div>• یک بک‌آپ دستی بگیرید، یا</div>' +
+            '<div>• بعداً «بازیابی اطلاعات از روی سرور» بزنید.</div>' +
+            '</div>' +
+            '</div>';
+    } else if (step === 4) {
+        body =
+            '<div class="acc-warn-title">⚠️ هشدار ۴ از ۴ — اجرای نهایی</div>' +
+            '<div class="acc-warn-body">' +
+            'با زدن «رفتن و صفر کردن»، کل برنامه همین حالا صفر می‌شود و فقط اکانت یکتا («<b>' + escapeHtml(dispName) + '</b>») برمی‌گردد. این عمل <b>قابل بازگشت نیست</b>.' +
+            '</div>';
+    }
 
-    // هشدار ۳: خاموش شدن بک‌آپ خودکار
-    const w3 = '⚠️ هشدار ۳ از ۴ ⚠️\n\n' +
-        'بک‌آپ خودکار روزانه حتماً خاموش می‌شود تا\n' +
-        'اطلاعات خالی این برنامه روی بک‌آپ سرور\n' +
-        'جایگزین نشود (وگرنه بک‌آپ قبلی روی سرور از بین می‌رفت).\n\n' +
-        'بعد از این عمل می‌توانید:\n' +
-        '• برنامه را صفر ادامه دهید، یا\n' +
-        '• یک بک‌آپ دستی بگیرید، یا\n' +
-        '• بعداً «بازیابی اطلاعات از روی سرور» بزنید.\n\n' +
-        'ادامه می‌دهید؟';
-    if (!confirm(w3)) { if (res) res.innerHTML = '<div style="padding:14px;color:#666;">لغو شد.</div>'; return; }
+    let footer = '';
+    if (step < 4) {
+        footer = '<button class="net-btn small" onclick="_accRestoreShowStep(' + (step + 1) + ')">رفتن ›</button>';
+    } else {
+        footer = '<button class="net-btn small" style="background:#d32f2f;color:#fff;" onclick="_accRestoreExecute()">رفتن و صفر کردن 🔑</button>';
+    }
+    const backBtn = step > 1 ? '<button class="net-btn secondary small" onclick="_accRestoreShowStep(' + (step - 1) + ')">‹ بازگشت</button>' : '';
+    const cancelBtn = '<button class="net-btn secondary small" onclick="_accRestoreCancel()">انصراف</button>';
 
-    // هشدار ۴: تأیید نهایی
-    const w4 = '⚠️ هشدار ۴ از ۴ — تأیید نهایی ⚠️\n\n' +
-        'این آخرین فرصت برای انصراف است.\n\n' +
-        'با تأیید، کل برنامه همین حالا صفر می‌شود\n' +
-        'و فقط اکانت یکتا («' + dispName + '») برمی‌گردد.\n\n' +
-        'این عمل قابل بازگشت نیست.\n\n' +
-        'برای تأیید = بله';
-    if (!confirm(w4)) { if (res) res.innerHTML = '<div style="padding:14px;color:#666;">لغو شد.</div>'; return; }
+    res.innerHTML =
+        '<div class="acc-restore-card">' +
+        '<div class="acc-step-bar">' + dots + '</div>' +
+        body +
+        '<div class="acc-step-actions">' + backBtn + cancelBtn + footer + '</div>' +
+        '</div>';
+}
 
-    if (res) res.innerHTML = '<div style="padding:14px;color:#666;">⏳ در حال صفر کردن برنامه و نصب اکانت خام...</div>';
+function _accRestoreCancel() {
+    const res = document.getElementById('netRestoreResult');
+    if (res) res.innerHTML = '<div style="padding:14px;color:#666;">لغو شد.</div>';
+    _accRestoreData = null;
+}
+
+// اجرای نهایی بازیابی اکانت یکتا: صفر کردن + نصب اکانت خام + خاموش‌کردن بک‌آپ.
+async function _accRestoreExecute() {
+    const res = document.getElementById('netRestoreResult');
+    if (!res || !_accRestoreData) return;
+    const net = _accRestoreData.net;
+    const name = _accRestoreData.name;
+    const groupId = (net.uid || '').substring(0, 8);
+    res.innerHTML = '<div style="padding:14px;color:#666;">⏳ در حال صفر کردن برنامه و نصب اکانت خام...</div>';
 
     // ═══ مرحله ۱: خاموش کردن بک‌آپ خودکار روزانه (سرور + محلی) ═══
-    //   قبل از clear، تا با توکن معتبر بزنیم (نباید بعد از clear باشد چون
-    //   شاید توکن از دست برود). اگر خطا داد، بعداً دوباره تلاش می‌کنیم.
     let dailyOff = false;
     try { dailyOff = await contactBackupSetDaily(false); } catch (e) {}
 
     // ═══ مرحله ۲: پاک‌سازی کامل localStorage ═══
-    //   فقط net_uid را نگه می‌داریم تا هویت شبکه حفظ شود؛ بقیه پاک می‌شوند.
     const _keepUid = net.uid;
     try { localStorage.clear(); } catch (e) {}
     try { localStorage.setItem('net_uid', _keepUid); } catch (e) {}
 
     // ═══ مرحله ۳: نصب اکانت خام (نام + گروه‌های شبکه) ═══
-    //   net_settings بازسازی می‌شود با نام و dailyBackup=false.
     const st = (typeof netSettings === 'function' && netSettings()) || {};
     st.name = net.name || st.name || name;
     st.dailyBackup = false;   // 🔧 حتماً خاموش
     try { localStorage.setItem('net_settings', JSON.stringify(st)); } catch (e) {}
 
-    // گروه‌های شبکه ذخیره می‌شوند تا بعد از اتصال خودکار عضو شوند.
     if (Array.isArray(net.joined) && net.joined.length) {
         try {
             const groups = net.joined.map(function(g) {
@@ -27531,31 +27593,26 @@ async function doAccountRestore(fromSettings) {
     }
 
     // ═══ مرحله ۵: راه‌اندازی مجدد ساختارهای پایه برنامه ═══
-    //   گروه‌های سیستمی و DB خالی ساخته می‌شوند تا برنامه به‌درستی بارگذاری شود.
     try {
-        if (typeof getGroups === 'function') getGroups();   // گروه‌های all/urgent خودکار
-        if (typeof getDB === 'function') getDB();           // DB خالی
+        if (typeof getGroups === 'function') getGroups();
+        if (typeof getDB === 'function') getDB();
         if (typeof getContacts === 'function') getContacts();
         if (typeof getAccounting === 'function') getAccounting();
         if (typeof saveBackupToLocal === 'function') saveBackupToLocal();
     } catch (e) {}
 
     const groupCount = (net.joined && net.joined.length) || 0;
-    if (res) res.innerHTML = '<div style="padding:14px;color:#0a7d0a;line-height:1.8;">' +
+    res.innerHTML = '<div style="padding:14px;color:#0a7d0a;line-height:1.8;">' +
         '✅ اکانت یکتا نصب شد و برنامه صفر شد:<br>' +
         '• نام: <b>' + escapeHtml(net.name || name) + '</b><br>' +
         '• شناسه: <code style="direction:ltr;">' + escapeHtml(groupId) + '...</code><br>' +
         '• گروه‌های شبکه: ' + toPersianNumber(groupCount) + '<br>' +
         '• بک‌آپ خودکار روزانه: <b>خاموش</b> ' + (dailyOff ? '✅' : '⚠️ (محلی خاموش شد؛ سرور را بعداً چک کنید)') + '<br>' +
-        '<small style="color:#666;">برنامه صفر است. می‌توانید ادامه دهید، بک‌آپ دستی بگیرید، یا بعداً «بازیابی اطلاعات از روی سرور» بزنید. برای اتصال کامل، برنامه را تازه‌سازی کنید.</small></div>';
+        '<small style="color:#666;">برنامه صفر است. می‌توانید ادامه دهید، بک‌آپ دستی بگیرید، یا بعداً «بازیابی اطلاعات از روی سرور» بزنید. برای اتصال کامل، برنامه را تازه‌سازی کنید.</small>' +
+        '<br><button class="net-btn small" style="margin-top:8px;" onclick="location.reload()">🔄 تازه‌سازی برنامه</button>' +
+        '</div>';
     showToast('✅ اکانت یکتا نصب شد — برنامه صفر شد');
-
-    // پیشنهاد تازه‌سازی برای بارگذاری کامل UI خالی.
-    setTimeout(function() {
-        if (confirm('برنامه صفر شد و اکانت یکتا نصب گردید.\nبرای بارگذاری کامل رابط کاربری، برنامه را تازه‌سازی کنیم؟')) {
-            try { location.reload(); } catch (e) {}
-        }
-    }, 600);
+    _accRestoreData = null;
 }
 // نمایش کد یکتای فعلی (دوباره) — از get_meta.
 async function showMyRecoveryCode() {
@@ -31620,6 +31677,12 @@ function weatherCodeInfo(code) {
 // 🔧 v288.1-۱: بعد از ساعت ۱۸:۰۰ (محلی)، چون ۶صبح و ۳بعدازظهرِ امروز
 //   گذشته است، دماهای فردا نشان داده می‌شود. دادهٔ فردا به‌علت forecast_days=2
 //   در همان پاسخ موجود است؛ فقط تاریخ مرجع را جابه‌جا می‌کنیم.
+// 🔧 v289.9 (الزام کاربر — باگ بحرانی): refDate قبلاً با toISOString().slice(0,10)
+//   ساخته می‌شد که تاریخ را به UTC تبدیل می‌کند. برای ایران (UTC+3:30)،
+//   00:00 محلیِ فردا = 20:30 UTCِ امروز ← refDate به اشتباه «امروز» می‌شد و
+//   دمای ۶صبحِ امروز برگردانده می‌شد، نه فردا. اصلاح: تاریخ‌ها مستقیماً از
+//   آرایهٔ times (که با timezone=auto محلی هستند) استخراج می‌شوند — هیچ
+//   تبدیل UTC‌ای صورت نمی‌گیرد.
 // بازگشت: { temp06, temp15, today, isTomorrow, error }
 async function fetchWeatherTemps(lat, lon) {
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat)
@@ -31632,12 +31695,20 @@ async function fetchWeatherTemps(lat, lon) {
     const temps = data.hourly && data.hourly.temperature_2m;
     const codes = data.hourly && data.hourly.weather_code;
     if (!times || !temps) throw new Error('پاسخ نامعتبر Open-Meteo');
+    // 🔧 v289.9: تاریخ‌های یکتا را مستقیماً از times بگیر (محلی، بدون تبدیل UTC).
+    //   times[0] = اولین ساعتِ امروز (00:00 محلی). تاریخ‌های یکتا به ترتیب هستند.
+    const uniqueDates = [];
+    for (let i = 0; i < times.length; i++) {
+        const d = times[i].slice(0, 10);
+        if (uniqueDates.indexOf(d) < 0) uniqueDates.push(d);
+    }
+    // امروز محلی = اولین تاریخ در پاسخ (چون timezone=auto).
+    const todayLocal = uniqueDates[0] || times[0].slice(0, 10);
+    const tomorrowLocal = uniqueDates[1] || todayLocal;
     // تاریخ مرجع: امروز یا فردا (اکنون ≥ ۱۸:۰۰ محلی → فردا).
     const now = new Date();
     const isTomorrow = now.getHours() >= 18;
-    const refDate = isTomorrow
-        ? new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toISOString().slice(0, 10)
-        : times[0].slice(0, 10);
+    const refDate = isTomorrow ? tomorrowLocal : todayLocal;
     const i06 = times.indexOf(refDate + 'T06:00');
     const i15 = times.indexOf(refDate + 'T15:00');
     return {
