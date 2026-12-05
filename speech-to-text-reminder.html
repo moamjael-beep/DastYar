@@ -6679,20 +6679,33 @@ body.locked .header-actions button {
     <div class="modal" style="max-width:680px; width:96vw; max-height:92vh; display:flex; flex-direction:column;">
         <h2 style="margin:0 0 8px;">🔍 جستجوی کالا</h2>
         <p style="font-size:11px; color:#666; line-height:1.6; margin-bottom:8px;">
-            کالایی پیدا کن که <b>حداقل یک کلمه</b> از <b>لیست ۱ (OR)</b> و <b>همهٔ کلمات</b> <b>لیست ۲ (AND)</b> را داشته باشد و <b>هیچ‌کدام</b> از کلمات <b>لیست ۳ (ممنوع)</b> را نداشته باشد. کلمات هر لیست را با <b>سه‌نقطه (...)</b> جدا کنید — مثلاً <code>کفش...پوتین...کفش ایمنی</code>. سه‌نقطه بعد از هر کلمه <b>خودکار</b> گذاشته می‌شود (با Enter یا خروج از فیلد). دقت: از <b>نقطهٔ تکی (.)</b> می‌توان داخل نام کالا استفاده کرد (مثل <code>گوشی s.24</code>) چون جداکننده فقط سه‌نقطه است. نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند و فقط کالاهای موجود نمایش داده می‌شوند.
+            کالایی پیدا کن که <b>حداقل یک کلمه</b> از <b>لیست ۱ (OR)</b> و <b>همهٔ کلمات</b> <b>لیست ۲ (AND)</b> را داشته باشد و <b>هیچ‌کدام</b> از کلمات <b>لیست ۳ (ممنوع)</b> را نداشته باشد. کلمه را بنویسید و <b>Enter</b> بزنید (یا دکمهٔ ➕) تا به‌صورت چیپ زیر فیلد اضافه شود — مثل تعریف کلیدواژه‌ها در بانک اشخاص. کلمهٔ مرکب با فاصله (مثل «کفش ایمنی» یا «پاتن پیروز») هم پشتیبانی می‌شود. نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند و فقط کالاهای موجود نمایش داده می‌شوند.
         </p>
-        <div style="display:grid; grid-template-columns:1fr; gap:6px; margin-bottom:8px;">
-            <div class="net-field">
-                <label>لیست ۱ (OR — حداقل یکی) — مثلاً: کفش...پوتین...کفش ایمنی</label>
-                <input id="psList1" type="text" placeholder="کلمات با سه‌نقطه" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;" onblur="psAutoDots(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();psAutoDots(this);}">
+        <div style="display:grid; grid-template-columns:1fr; gap:8px; margin-bottom:8px;">
+            <!-- 🔧 v289.12: چیپ‌محور مثل بانک اشخاص -->
+            <div class="contact-form-section" style="padding:8px; border:1px solid #e0e0e0; border-radius:8px;">
+                <div class="contact-form-section-title" style="font-size:12px; margin-bottom:4px;">لیست ۱ (OR — حداقل یکی باید باشد)</div>
+                <div class="contact-chip-row">
+                    <input id="psList1Input" type="text" placeholder="کلمه را بنویسید و Enter بزنید…" autocomplete="off" style="flex:1; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;" onkeydown="if(event.key==='Enter'){event.preventDefault();psChipAdd('list1');}">
+                    <button type="button" class="contact-chip-add" onclick="psChipAdd('list1')">➕</button>
+                </div>
+                <div class="contact-chip-list" id="psList1Chips"></div>
             </div>
-            <div class="net-field">
-                <label>لیست ۲ (AND — همه باید باشند) — مثلاً: پاتن...پیروز</label>
-                <input id="psList2" type="text" placeholder="کلمات با سه‌نقطه" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;" onblur="psAutoDots(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();psAutoDots(this);}">
+            <div class="contact-form-section" style="padding:8px; border:1px solid #e0e0e0; border-radius:8px;">
+                <div class="contact-form-section-title" style="font-size:12px; margin-bottom:4px;">لیست ۲ (AND — همه باید باشند)</div>
+                <div class="contact-chip-row">
+                    <input id="psList2Input" type="text" placeholder="کلمه را بنویسید و Enter بزنید…" autocomplete="off" style="flex:1; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;" onkeydown="if(event.key==='Enter'){event.preventDefault();psChipAdd('list2');}">
+                    <button type="button" class="contact-chip-add" onclick="psChipAdd('list2')">➕</button>
+                </div>
+                <div class="contact-chip-list" id="psList2Chips"></div>
             </div>
-            <div class="net-field">
-                <label>لیست ۳ (NOT — هیچ‌کدام) — مثلاً: دست دوم...اکسیدی</label>
-                <input id="psNotList" type="text" placeholder="کلمات با سه‌نقطه (اختیاری)" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;" onblur="psAutoDots(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();psAutoDots(this);}">
+            <div class="contact-form-section" style="padding:8px; border:1px solid #e0e0e0; border-radius:8px;">
+                <div class="contact-form-section-title" style="font-size:12px; margin-bottom:4px;">لیست ۳ (NOT — هیچ‌کدام نباشد — اختیاری)</div>
+                <div class="contact-chip-row">
+                    <input id="psNotListInput" type="text" placeholder="کلمه را بنویسید و Enter بزنید…" autocomplete="off" style="flex:1; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;" onkeydown="if(event.key==='Enter'){event.preventDefault();psChipAdd('not');}">
+                    <button type="button" class="contact-chip-add" onclick="psChipAdd('not')">➕</button>
+                </div>
+                <div class="contact-chip-list" id="psNotListChips"></div>
             </div>
         </div>
         <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
@@ -27690,9 +27703,12 @@ function openProductSearchPanel() {
     ov.classList.add('active');
     navPush({ view: 'modal', type: 'productSearch' });
     trackModalOpen('productSearch');
-    document.getElementById('psList1').value = '';
-    document.getElementById('psList2').value = '';
-    document.getElementById('psNotList').value = '';
+    // 🔧 v289.12: آرایه‌های چیپ را خالی کن و چیپ‌ها را تازه‌سازی کن.
+    _psChips = { list1: [], list2: [], not: [] };
+    psChipRender('list1'); psChipRender('list2'); psChipRender('not');
+    if (document.getElementById('psList1Input')) document.getElementById('psList1Input').value = '';
+    if (document.getElementById('psList2Input')) document.getElementById('psList2Input').value = '';
+    if (document.getElementById('psNotListInput')) document.getElementById('psNotListInput').value = '';
     document.getElementById('psResults').innerHTML = '';
     document.getElementById('psStatus').textContent = '';
     const ep = productSearchEndpoint();
@@ -27706,33 +27722,59 @@ function closeProductSearchPanel() {
     document.getElementById('psResults').innerHTML = '';
     document.getElementById('psStatus').textContent = '';
 }
+// 🔧 v289.12: مثال — چیپ‌های از پیش تعریف‌شده را در لیست‌ها بگذار.
 function psLoadExample() {
-    document.getElementById('psList1').value = 'کفش...پوتین...کفش ایمنی';
-    document.getElementById('psList2').value = 'پاتن...پیروز';
-    document.getElementById('psNotList').value = '';
+    _psChips = { list1: ['کفش', 'کفش ایمنی', 'پوتین'], list2: ['پاتن', 'پیروز'], not: [] };
+    psChipRender('list1'); psChipRender('list2'); psChipRender('not');
 }
-// 🔧 v289.11 (الزام کاربر): جداکنندهٔ کلمات = سه‌نقطه (...).
-//   - مثال: «کفش...پوتین...کفش ایمنی» → ['کفش','پوتین','کفش ایمنی'].
-//   - از نقطهٔ تکی (.) می‌توان داخل نام کالا استفاده کرد (مثل «گوشی s.24»).
-//   - سه‌نقطه بعد از هر کلمه با psAutoDots خودکار گذاشته می‌شود.
-function psParseList(str) {
-    return (str || '')
-        .split('...')               // سه‌نقطه جداکننده
-        .map(s => s.trim())
-        .filter(Boolean);
+// ─── چیپ‌محور (مثل بانک اشخاص) — v289.12 ──────────────────────────────
+//   _psChips: { list1: [...], list2: [...], not: [...] }
+//   psChipAdd(kind): متن input را می‌گیرد، اگر خالی نباشد به آرایه اضافه می‌کند.
+//   psChipRemove(kind, idx): چیپ را حذف می‌کند.
+//   psChipRender(kind): لیست چیپ‌ها را زیر input نمایش می‌دهد.
+//   psChipList(kind): آرایهٔ کلمات را برمی‌گرداند (برای ارسال به edge function).
+//   کلمهٔ مرکب با فاصله (مثل «کفش ایمنی» یا «پاتن پیروز») مجاز است.
+let _psChips = { list1: [], list2: [], not: [] };
+function psChipInputId(kind) { return kind === 'list1' ? 'psList1Input' : (kind === 'list2' ? 'psList2Input' : 'psNotListInput'); }
+function psChipBoxId(kind) { return kind === 'list1' ? 'psList1Chips' : (kind === 'list2' ? 'psList2Chips' : 'psNotListChips'); }
+function psChipAdd(kind) {
+    const inp = document.getElementById(psChipInputId(kind));
+    if (!inp) return;
+    const raw = String(inp.value || '').trim();
+    if (!raw) { showToast('کلمه را بنویسید'); return; }
+    const arr = _psChips[kind];
+    // بدون تکرار (با نرمال‌سازی ZWNJ/فاصله).
+    const nk = (s) => String(s || '').replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim().toLowerCase();
+    if (arr.some(x => nk(x) === nk(raw))) { showToast('قبلاً اضافه شده'); inp.value = ''; return; }
+    arr.push(raw);
+    inp.value = '';
+    psChipRender(kind);
+    inp.focus();
 }
-// 🔧 v289.11: درج خودکار «...» بعد از هر کلمه. وقتی کاربر Enter می‌زند یا از
-//   فیلد خارج می‌شود، کلمات را parse کرده و با «...» می‌چیند. این کار تایپ را
-//   آسان می‌کند و اجازه می‌دهد داخل نام کالا «.» استفاده شود.
-function psAutoDots(el) {
-    const words = psParseList(el.value);
-    if (words.length > 0) el.value = words.join('...') + '...';
-    else el.value = '';
+function psChipRemove(kind, idx) {
+    const arr = _psChips[kind];
+    if (idx < 0 || idx >= arr.length) return;
+    arr.splice(idx, 1);
+    psChipRender(kind);
 }
+function psChipRender(kind) {
+    const box = document.getElementById(psChipBoxId(kind));
+    if (!box) return;
+    const arr = _psChips[kind];
+    // رنگ چیپ: لیست۱ آبی، لیست۲ سبز، not قرمز.
+    const cls = kind === 'list1' ? 'contact-chip' : (kind === 'list2' ? 'contact-chip keyword' : 'contact-chip');
+    const style = kind === 'not' ? ' style="background:#ffebee;color:#c62828;"' : '';
+    box.innerHTML = arr.length === 0
+        ? '<span style="font-size:11px;color:#9e9e9e;">هیچ‌کدام — بنویسید و ➕ بزنید</span>'
+        : arr.map(function(t, i) {
+            return '<span class="' + cls + '"' + style + '>' + escapeHtml(t) + '<button type="button" onclick="psChipRemove(\'' + kind + '\',' + i + ')" title="حذف">✕</button></span>';
+        }).join('');
+}
+function psChipList(kind) { return _psChips[kind].slice(); }
 async function doProductSearch() {
-    const list1 = psParseList(document.getElementById('psList1').value);
-    const list2 = psParseList(document.getElementById('psList2').value);
-    const notList = psParseList(document.getElementById('psNotList').value);
+    const list1 = psChipList('list1');
+    const list2 = psChipList('list2');
+    const notList = psChipList('not');
     const status = document.getElementById('psStatus');
     const res = document.getElementById('psResults');
     if (list1.length === 0 || list2.length === 0) {
