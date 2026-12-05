@@ -6632,6 +6632,11 @@ body.locked .header-actions button {
             <button class="btn btn-primary" style="padding:7px 14px; font-size:13px;" onclick="unfilterGo()">رفتن</button>
             <button class="btn btn-secondary" style="padding:7px 10px; font-size:13px;" onclick="unfilterBack()" title="برگشت">←</button>
             <button class="btn btn-secondary" style="padding:7px 10px; font-size:13px;" onclick="unfilterReload()" title="تازه">⟳</button>
+            <span style="display:flex; align-items:center; gap:3px; border:1px solid #ccc; border-radius:8px; padding:2px 4px;">
+                <button class="btn btn-secondary" style="padding:5px 8px; font-size:12px; min-width:28px;" onclick="unfilterZoomOut()" title="کوچک‌تر">−</button>
+                <button class="btn btn-secondary" style="padding:5px 8px; font-size:12px; min-width:28px;" onclick="unfilterZoomIn()" title="بزرگ‌تر">+</button>
+                <span id="unfilterZoomLabel" style="font-size:11px; min-width:34px; text-align:center; font-family:monospace;">۵۵٪</span>
+            </span>
         </div>
         <div id="unfilterShortcuts" style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:6px; font-size:12px;"></div>
         <div id="unfilterStatus" style="font-size:11px; color:#666; margin-bottom:4px; min-height:14px;"></div>
@@ -6658,15 +6663,15 @@ body.locked .header-actions button {
     <div class="modal" style="max-width:680px; width:96vw; max-height:92vh; display:flex; flex-direction:column;">
         <h2 style="margin:0 0 8px;">🔍 جستجوی کالا</h2>
         <p style="font-size:11px; color:#666; line-height:1.6; margin-bottom:8px;">
-            کالایی پیدا کن که حداقل یک کلمه از <b>لیست ۱</b> و حداقل یک کلمه از <b>لیست ۲</b> را داشته باشد و <b>هیچ‌کدام</b> از کلمات <b>لیست ۳ (ممنوع)</b> را نداشته باشد. کلمات هر لیست را با ویرگول جدا کنید. نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند و فقط کالاهای موجود نمایش داده می‌شوند.
+            کالایی پیدا کن که <b>حداقل یک کلمه</b> از <b>لیست ۱ (OR)</b> و <b>همهٔ کلمات</b> <b>لیست ۲ (AND)</b> را داشته باشد و <b>هیچ‌کدام</b> از کلمات <b>لیست ۳ (ممنوع)</b> را نداشته باشد. کلمات هر لیست را با ویرگول جدا کنید. نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند و فقط کالاهای موجود نمایش داده می‌شوند.
         </p>
         <div style="display:grid; grid-template-columns:1fr; gap:6px; margin-bottom:8px;">
             <div class="net-field">
-                <label>لیست ۱ (AND — حداقل یکی) — مثلاً: کلاه، کلاه ایمنی</label>
+                <label>لیست ۱ (OR — حداقل یکی) — مثلاً: کلاه، کلاه ایمنی</label>
                 <input id="psList1" type="text" placeholder="کلمات با ویرگول" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;">
             </div>
             <div class="net-field">
-                <label>لیست ۲ (AND — حداقل یکی) — مثلاً: کار در ارتفاع، زرد، هترمن</label>
+                <label>لیست ۲ (AND — همه باید باشند) — مثلاً: کار در ارتفاع، زرد، هترمن</label>
                 <input id="psList2" type="text" placeholder="کلمات با ویرگول" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;">
             </div>
             <div class="net-field">
@@ -24176,7 +24181,7 @@ function netSetupHtml() {
         + '<div class="net-field"><label>کد یکتای اکانت (۸ رقم)</label><input id="netRestoreCode" maxlength="8" inputmode="numeric" style="direction:ltr;text-align:left;font-family:monospace;" placeholder="مثلاً 12345678"></div>'
         + '<div id="netRestoreResult" style="margin:6px 0;font-size:12px;"></div>'
         + '<div class="net-field" style="display:flex;gap:6px;flex-wrap:wrap;">'
-        + '<button class="net-btn secondary small" onclick="doAccountRestore(true)">🔑 بازیابی اکانت یکتا (فقط هویت شبکه)</button>'
+        + '<button class="net-btn secondary small" onclick="doAccountRestore(true)">🔑 بازیابی اکانت یکتا (صفر می‌کند + ۴ تأیید)</button>'
         + '<button class="net-btn small" onclick="doContactRestore(true)">♻️ بازیابی اطلاعات برنامه (با ۴ تأیید)</button>'
         + '</div>'
         + '</div>';
@@ -27412,37 +27417,145 @@ async function doContactRestore(fromSettings) {
 // ─── بازیابی «اکانت یکتا» (فقط هویت شبکه) ───
 //   بدون ۴ پرسش (چون داده‌ها دست‌نخورده می‌مانند) ولی با یک تأیید.
 async function doAccountRestore(fromSettings) {
-    // 🔧 v289.7b: مودال جداگانه حذف شد — فقط حالت تنظیمات اتصال.
+    // 🔧 v289.8 (الزام کاربر): «بازیابی اکانت یکتا» اکنون:
+    //   ۱) اکانت خام را از سرور می‌گیرد (فقط هویت شبکه: uid + نام + گروه‌ها).
+    //   ۲) ۴ هشدار پشت‌سرهم می‌دهد که کل برنامه صفر می‌شود.
+    //   ۳) کل localStorage را پاک می‌کند (یادآورها، اشخاص، تنظیمات، ...).
+    //   ۴) فقط اکانت خام را برمی‌گرداند (هویت شبکه).
+    //   ۵) بک‌آپ خودکار روزانه را حتماً خاموش می‌کند (در سرور + محلی) تا
+    //      اطلاعات خالی روی بک‌آپ سرور جایگزین نشود. کاربر اکنون می‌تواند:
+    //        - برنامه را صفر ادامه دهد، یا
+    //        - بک‌آپ دستی بگیرد، یا
+    //        - بعداً «بازیابی اطلاعات از روی سرور» بزند.
     let name, code, res;
     name = (document.getElementById('netRestoreName') || {}).value || '';
     code = (document.getElementById('netRestoreCode') || {}).value || '';
     res = document.getElementById('netRestoreResult');
     name = (name || '').trim(); code = (code || '').trim();
     if (!name || !code) { showToast('نام و کد را وارد کنید'); return; }
-    if (res) res.innerHTML = '<div style="padding:14px;color:#666;">⏳ در حال دریافت اکانت یکتا...</div>';
+    if (res) res.innerHTML = '<div style="padding:14px;color:#666;">⏳ در حال دریافت اکانت یکتا از سرور...</div>';
+
     const data = await contactBackupRestore(name, code);
     if (!data || !data.ok || !data.data) {
         if (res) res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data && data.error) || 'یافت نشد') + '.</div>';
         return;
     }
     const net = data.data.net || {};
-    const msg = 'بازیابی «اکانت یکتا» (فقط هویت شبکه):\n' +
-        '• نام: ' + (net.name || data.display_name || name) + '\n' +
-        '• شناسه اکانت: ' + (net.uid || '').substring(0, 8) + '...\n' +
-        '• گروه‌های شبکه: ' + (net.joined ? toPersianNumber(net.joined.length) : '۰') + '\n\n' +
-        'فقط هویت شبکه روی این دستگاه نوشته می‌شود؛ داده‌های فعلی برنامه دست‌نخورده می‌مانند.\n\nتأیید؟';
-    if (!confirm(msg)) { if (res) res.innerHTML = '<div style="padding:14px;color:#666;">لغو شد.</div>'; return; }
-    const result = applyAppBackupAccountOnly(data.data);
-    if (result.ok) {
-        if (res) res.innerHTML = '<div style="padding:14px;color:#0a7d0a;line-height:1.8;">' +
-            '✅ اکانت یکتا بازیابی شد:<br>' +
-            '• نام: <b>' + escapeHtml(result.name || name) + '</b><br>' +
-            '• گروه‌های شبکه: ' + toPersianNumber(result.groups) + '<br>' +
-            '<small style="color:#666;">برای اتصال با این اکانت، برنامه را تازه‌سازی کنید.</small></div>';
-        showToast('✅ اکانت یکتا بازیابی شد');
-    } else {
-        if (res) res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(result.error || 'نامشخص') + '</div>';
+    if (!net || !net.uid) {
+        if (res) res.innerHTML = '<div style="padding:14px;color:#c00;">❌ این بک‌آپ شامل هویت شبکه نیست.</div>';
+        return;
     }
+
+    // ═══ ۴ هشدار پشت‌سرهم — صفر شدن کامل برنامه ═══
+    const dispName = net.name || data.display_name || name;
+    const groupId = (net.uid || '').substring(0, 8);
+
+    // هشدار ۱: ماهیت عمل
+    const w1 = '⚠️ هشدار ۱ از ۴ ⚠️\n\n' +
+        'شما در حال «بازیابی اکانت یکتا» هستید.\n' +
+        'این عمل فقط هویت شبکه را برمی‌گرداند و\n' +
+        'تمام اطلاعات فعلی برنامه را صفر می‌کند.\n\n' +
+        'اطلاعاتی که حذف می‌شوند:\n' +
+        '• تمام یادآورها و کارها\n' +
+        '• تمام اشخاص و گروه‌ها\n' +
+        '• تنظیمات برنامه (هواشناسی، بازار، ...)\n' +
+        '• رنگ‌ها، آیکون‌ها، پین‌ها، فوری‌ها\n\n' +
+        'ادامه می‌دهید؟';
+    if (!confirm(w1)) { if (res) res.innerHTML = '<div style="padding:14px;color:#666;">لغو شد.</div>'; return; }
+
+    // هشدار ۲: اکانت خام
+    const w2 = '⚠️ هشدار ۲ از ۴ ⚠️\n\n' +
+        'بعد از این عمل، برنامه خالی خواهد بود و فقط اکانت زیر روی آن می‌نشیند:\n' +
+        '• نام: ' + dispName + '\n' +
+        '• شناسه اکانت: ' + groupId + '...\n' +
+        '• گروه‌های شبکه: ' + (net.joined ? net.joined.length : 0) + '\n\n' +
+        'هیچ یادآور، شخص، یا دادهٔ دیگری برنمی‌گردد.\n\n' +
+        'آیا مطمئن هستید؟';
+    if (!confirm(w2)) { if (res) res.innerHTML = '<div style="padding:14px;color:#666;">لغو شد.</div>'; return; }
+
+    // هشدار ۳: خاموش شدن بک‌آپ خودکار
+    const w3 = '⚠️ هشدار ۳ از ۴ ⚠️\n\n' +
+        'بک‌آپ خودکار روزانه حتماً خاموش می‌شود تا\n' +
+        'اطلاعات خالی این برنامه روی بک‌آپ سرور\n' +
+        'جایگزین نشود (وگرنه بک‌آپ قبلی روی سرور از بین می‌رفت).\n\n' +
+        'بعد از این عمل می‌توانید:\n' +
+        '• برنامه را صفر ادامه دهید، یا\n' +
+        '• یک بک‌آپ دستی بگیرید، یا\n' +
+        '• بعداً «بازیابی اطلاعات از روی سرور» بزنید.\n\n' +
+        'ادامه می‌دهید؟';
+    if (!confirm(w3)) { if (res) res.innerHTML = '<div style="padding:14px;color:#666;">لغو شد.</div>'; return; }
+
+    // هشدار ۴: تأیید نهایی
+    const w4 = '⚠️ هشدار ۴ از ۴ — تأیید نهایی ⚠️\n\n' +
+        'این آخرین فرصت برای انصراف است.\n\n' +
+        'با تأیید، کل برنامه همین حالا صفر می‌شود\n' +
+        'و فقط اکانت یکتا («' + dispName + '») برمی‌گردد.\n\n' +
+        'این عمل قابل بازگشت نیست.\n\n' +
+        'برای تأیید = بله';
+    if (!confirm(w4)) { if (res) res.innerHTML = '<div style="padding:14px;color:#666;">لغو شد.</div>'; return; }
+
+    if (res) res.innerHTML = '<div style="padding:14px;color:#666;">⏳ در حال صفر کردن برنامه و نصب اکانت خام...</div>';
+
+    // ═══ مرحله ۱: خاموش کردن بک‌آپ خودکار روزانه (سرور + محلی) ═══
+    //   قبل از clear، تا با توکن معتبر بزنیم (نباید بعد از clear باشد چون
+    //   شاید توکن از دست برود). اگر خطا داد، بعداً دوباره تلاش می‌کنیم.
+    let dailyOff = false;
+    try { dailyOff = await contactBackupSetDaily(false); } catch (e) {}
+
+    // ═══ مرحله ۲: پاک‌سازی کامل localStorage ═══
+    //   فقط net_uid را نگه می‌داریم تا هویت شبکه حفظ شود؛ بقیه پاک می‌شوند.
+    const _keepUid = net.uid;
+    try { localStorage.clear(); } catch (e) {}
+    try { localStorage.setItem('net_uid', _keepUid); } catch (e) {}
+
+    // ═══ مرحله ۳: نصب اکانت خام (نام + گروه‌های شبکه) ═══
+    //   net_settings بازسازی می‌شود با نام و dailyBackup=false.
+    const st = (typeof netSettings === 'function' && netSettings()) || {};
+    st.name = net.name || st.name || name;
+    st.dailyBackup = false;   // 🔧 حتماً خاموش
+    try { localStorage.setItem('net_settings', JSON.stringify(st)); } catch (e) {}
+
+    // گروه‌های شبکه ذخیره می‌شوند تا بعد از اتصال خودکار عضو شوند.
+    if (Array.isArray(net.joined) && net.joined.length) {
+        try {
+            const groups = net.joined.map(function(g) {
+                return { code: g.code, name: g.name, isOwner: !!g.isOwner, joinedAt: new Date().toISOString() };
+            });
+            localStorage.setItem('net_groups_v1', JSON.stringify(groups));
+        } catch (e) {}
+    }
+
+    // ═══ مرحله ۴: تلاش دوباره برای خاموش کردن بک‌آپ سرور (اگر اولین بار نشد) ═══
+    if (!dailyOff) {
+        try { dailyOff = await contactBackupSetDaily(false); } catch (e) {}
+    }
+
+    // ═══ مرحله ۵: راه‌اندازی مجدد ساختارهای پایه برنامه ═══
+    //   گروه‌های سیستمی و DB خالی ساخته می‌شوند تا برنامه به‌درستی بارگذاری شود.
+    try {
+        if (typeof getGroups === 'function') getGroups();   // گروه‌های all/urgent خودکار
+        if (typeof getDB === 'function') getDB();           // DB خالی
+        if (typeof getContacts === 'function') getContacts();
+        if (typeof getAccounting === 'function') getAccounting();
+        if (typeof saveBackupToLocal === 'function') saveBackupToLocal();
+    } catch (e) {}
+
+    const groupCount = (net.joined && net.joined.length) || 0;
+    if (res) res.innerHTML = '<div style="padding:14px;color:#0a7d0a;line-height:1.8;">' +
+        '✅ اکانت یکتا نصب شد و برنامه صفر شد:<br>' +
+        '• نام: <b>' + escapeHtml(net.name || name) + '</b><br>' +
+        '• شناسه: <code style="direction:ltr;">' + escapeHtml(groupId) + '...</code><br>' +
+        '• گروه‌های شبکه: ' + toPersianNumber(groupCount) + '<br>' +
+        '• بک‌آپ خودکار روزانه: <b>خاموش</b> ' + (dailyOff ? '✅' : '⚠️ (محلی خاموش شد؛ سرور را بعداً چک کنید)') + '<br>' +
+        '<small style="color:#666;">برنامه صفر است. می‌توانید ادامه دهید، بک‌آپ دستی بگیرید، یا بعداً «بازیابی اطلاعات از روی سرور» بزنید. برای اتصال کامل، برنامه را تازه‌سازی کنید.</small></div>';
+    showToast('✅ اکانت یکتا نصب شد — برنامه صفر شد');
+
+    // پیشنهاد تازه‌سازی برای بارگذاری کامل UI خالی.
+    setTimeout(function() {
+        if (confirm('برنامه صفر شد و اکانت یکتا نصب گردید.\nبرای بارگذاری کامل رابط کاربری، برنامه را تازه‌سازی کنیم؟')) {
+            try { location.reload(); } catch (e) {}
+        }
+    }, 600);
 }
 // نمایش کد یکتای فعلی (دوباره) — از get_meta.
 async function showMyRecoveryCode() {
@@ -27556,7 +27669,7 @@ async function doProductSearch() {
     }
     const ep = productSearchEndpoint();
     if (!ep) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
-    status.textContent = '⏳ در حال جستجو... ممکن است ۲۰-۴۰ ثانیه طول بکشد (fetch صفحات محصول).';
+    status.textContent = '⏳ در حال جستجو در ۳۰ صفحهٔ گوگل... ممکن است ۳۰-۹۰ ثانیه طول بکشد (fetch صفحات محصول).';
     res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ در حال جستجو در وب و استخراج قیمت...</div>';
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
     try {
@@ -27586,10 +27699,11 @@ function renderProductResults(data, q) {
         res.innerHTML = '<div style="padding:14px;color:#666;">هیچ کالای منطبق و موجود پیدا نشد. کلمات را ساده‌تر کنید یا لیست NOT را کمتر کنید.<br><br><b>کوئری:</b> ' + escapeHtml(data.query) + '</div>';
         return;
     }
-    let html = '<div style="font-size:11px; color:#999; margin-bottom:8px;"><b>کوئری:</b> ' + escapeHtml(data.query) + '</div>';
+    let html = '<div style="font-size:11px; color:#999; margin-bottom:8px;"><b>کوئری:</b> ' + escapeHtml(data.query) + (data.pagesSearched ? ' · <b>صفحات گوگل:</b> ' + toPersianNumber(data.pagesSearched) : '') + '</div>';
+    html += '<div style="font-size:10px; color:#999; margin-bottom:8px;">💰 قیمت‌ها به <b>ریال</b> نمایش داده می‌شوند (تومان‌ها ×۱۰ تبدیل شده‌اند).</div>';
     html += '<div style="display:flex; flex-direction:column; gap:8px;">';
     results.forEach(function(r, i) {
-        const scoreLabel = r.score >= 2 ? '✅ تطبیق کامل' : (r.score === 1 ? '🟡 تطبیق 部分' : '⚪');
+        const scoreLabel = r.score >= 2 ? '✅ تطبیق کامل' : (r.score === 1 ? '🟡 تطبیق ناقص' : '⚪');
         const availLabel = r.available === false ? '🔴 ناموجود' : (r.available === true ? '🟢 موجود' : '⚪ نامشخص');
         html += '<div style="border:1px solid #e0e0e0; border-radius:8px; padding:8px; background:#fafafa;">';
         html += '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">';
@@ -32134,6 +32248,35 @@ function unfilterProxyUrl() {
 let _unfilterHistory = [];
 let _unfilterHistIdx = -1;
 let _unfilterLoadTimer = null;
+// 🔧 v289.8: zoom پیش‌فرض ۰.۵۵ (ریز) تا تمام محتوا در یک شات دیده شود.
+let _unfilterZoom = 0.55;
+function unfilterApplyZoom() {
+    const frame = document.getElementById('unfilterFrame');
+    const label = document.getElementById('unfilterZoomLabel');
+    if (label) {
+        const pct = Math.round(_unfilterZoom * 100);
+        label.textContent = toPersianNumber(pct) + '٪';
+    }
+    // اعمال zoom روی محتوای iframe (srcdoc).
+    try {
+        const doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
+        if (doc) {
+            const root = doc.documentElement;
+            if (root) {
+                root.style.setProperty('--proxy-zoom', String(_unfilterZoom));
+                root.style.zoom = String(_unfilterZoom);
+            }
+        }
+    } catch (e) { /* cross-origin — باید از طریق تزریق CSS باشد */ }
+}
+function unfilterZoomIn() {
+    _unfilterZoom = Math.min(2.0, Math.round((_unfilterZoom + 0.1) * 100) / 100);
+    unfilterApplyZoom();
+}
+function unfilterZoomOut() {
+    _unfilterZoom = Math.max(0.2, Math.round((_unfilterZoom - 0.1) * 100) / 100);
+    unfilterApplyZoom();
+}
 function openUnfilterBrowser() {
     document.getElementById('unfilterBrowserOverlay').classList.add('active');
     navPush({ view: 'modal', type: 'unfilterBrowser' });
@@ -32143,10 +32286,10 @@ function openUnfilterBrowser() {
     const shortcuts = [
         { label: '🔍 گوگل', q: 'google' },
         { label: '📺 یوتیوب', u: 'youtube.com' },
-        { label: '📚 ویکی‌پدیا', u: 'wikipedia.org' },
+        { label: '📷 اینستاگرام', u: 'instagram.com' },
         { label: '✈️ تلگرام', u: 'web.telegram.org' },
         { label: '🐦 توییتر', u: 'twitter.com' },
-        { label: '💬 ردیت', u: 'reddit.com' },
+        { label: '💬 واتساپ', u: 'web.whatsapp.com' },
         { label: '💻 گیت‌هاب', u: 'github.com' }
     ];
     sc.innerHTML = shortcuts.map(s =>
@@ -32161,6 +32304,9 @@ function openUnfilterBrowser() {
     } else {
         status.textContent = 'آماده. آدرس سایت یا عبارت جستجو را وارد کنید و «رفتن» را بزنید.';
     }
+    // 🔧 v289.8: مقداردهی برچسب zoom.
+    const zlabel = document.getElementById('unfilterZoomLabel');
+    if (zlabel) zlabel.textContent = toPersianNumber(Math.round(_unfilterZoom * 100)) + '٪';
     _unfilterHistory = [];
     _unfilterHistIdx = -1;
 }
@@ -32247,6 +32393,14 @@ async function unfilterLoad(proxyUrl, displayUrl) {
         // srcdoc همیشه HTML رندر می‌کند — حتی اگر Content-Type غلط باشد.
         frame.srcdoc = html;
         status.textContent = '✅ بارگذاری شد';
+        // 🔧 v289.8: اعمال zoom فعلی روی محتوای تازه‌بارگذاری‌شده.
+        //   srcdoc async رندر می‌شود؛ بعد از load و یک ربع‌ثانیه دوباره اعمال می‌کنیم.
+        try {
+            const applyZ = function() { try { unfilterApplyZoom(); } catch(e){} };
+            frame.onload = applyZ;
+            setTimeout(applyZ, 200);
+            setTimeout(applyZ, 600);
+        } catch (e) {}
     } catch (e) {
         if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
         status.textContent = '❌ خطا در بارگذاری: ' + (e.message || '');
