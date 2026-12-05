@@ -27030,8 +27030,22 @@ function netContactResponseIncoming(p) {
 //   • در سناریوی «گوشی سوخت»، کاربر با نام + recovery_code در یک برنامهٔ
 //     نو اشخاصش را بازیابی می‌کند.
 // ══════════════════════════════════════════════════════════════════
-const CONTACT_BACKUP_FN = 'contact-backup-v2895';
-const CONTACT_BACKUP_KEY = 'yadavar_contact_backup_v1';   // { lastRun, recoveryCode, savedName }
+// ══════════════════════════════════════════════════════════════════
+// 💾 v289.6 (اصلاح الزام کاربر): بک‌آپ اتوماتیک روزانهٔ «کل برنامه»
+//   روی سرور + بازیابی با نام + کد یکتا.
+//   • هر ۲۴ ساعت یک‌بار، کل payload بک‌آپ دستی (همان saveBackupToLocal →
+//     فایل YadAvar_*.json نسخه ۸) به تابع app-backup-v2896 فرستاده می‌شود:
+//       { version, appVersion, exportedAt, groups, items, contacts,
+//         accounting, notes, kv, net, settings }
+//   • اولین بک‌آپ یک recovery_code ۸ رقمی تولید می‌کند که به کاربر نمایش
+//     داده می‌شود و باید آن را یاد بگیرد.
+//   • در سناریوی «گوشی سوخت»، کاربر با نام + recovery_code در یک برنامهٔ
+//     نو «کل برنامه» را بازیابی می‌کند — هم اکانت (هویت شبکه/net) و هم
+//     داده‌ها (یادآورها/اشخاص/گروه‌ها/حسابداری/یادداشت‌ها/تنظیمات).
+//   • نسخهٔ قبلی (v289.5) فقط اشخاص را بک‌آپ می‌گرفت — اشتباه بود.
+// ══════════════════════════════════════════════════════════════════
+const CONTACT_BACKUP_FN = 'app-backup-v2896';
+const CONTACT_BACKUP_KEY = 'yadavar_app_backup_v1';        // { lastRun, recoveryCode, savedName }
 const CONTACT_BACKUP_INTERVAL = 24 * 60 * 60 * 1000;       // ۲۴ ساعت
 
 function contactBackupEndpoint() {
@@ -27061,27 +27075,87 @@ function contactBackupShouldRun() {
     const last = s.lastRun || 0;
     return (Date.now() - last) >= CONTACT_BACKUP_INTERVAL;
 }
+// ─── ساخت payload بک‌آپ «کل برنامه» (دقیقاً همان saveBackupToLocal) ───
+//   این تابع داده‌ها را جمع می‌زند ولی فایل نمی‌سازد — برای ارسال به سرور.
+function buildAppBackupPayload() {
+    const items = getDB();
+    const customGroups = getGroups().filter(function(g) { return g.id !== 'all' && g.id !== 'urgent'; });
+    const contacts = getContacts();
+    const accounting = getAccounting();
+    const notes = {};
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.indexOf('yadavar_notes_v1') === 0) {
+            notes[key] = localStorage.getItem(key);
+        }
+    }
+    const kv = {};
+    for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (key && key.indexOf('yadavar_notes_v1') !== 0) kv[key] = localStorage.getItem(key);
+    }
+    let net = null;
+    try {
+        if (typeof netMyGroups === 'function' && typeof netMyUid === 'function') {
+            const joined = netMyGroups().map(function(g) { return { code: g.code, name: g.name, isOwner: !!g.isOwner }; });
+            if (joined.length) {
+                net = {
+                    uid: netMyUid(),
+                    name: (typeof NET_STATE !== 'undefined' && NET_STATE.myName) || null,
+                    joined: joined
+                };
+            }
+        }
+    } catch (e) { net = null; }
+    return {
+        version: 8,
+        appVersion: (typeof APP_VERSION !== 'undefined') ? APP_VERSION : 'unknown',
+        exportedAt: new Date().toISOString(),
+        exportedAtJalali: (typeof toJalaliLong === 'function') ? toJalaliLong(new Date()) : '',
+        count: items.length,
+        groupsCount: customGroups.length,
+        contactsCount: contacts.length,
+        accountingDocs: (accounting && Array.isArray(accounting.docs)) ? accounting.docs.length : 0,
+        kvCount: Object.keys(kv).length,
+        netGroups: net ? net.joined.length : 0,
+        groups: customGroups,
+        items: items,
+        contacts: contacts,
+        accounting: accounting,
+        notes: notes,
+        kv: kv,
+        net: net,
+        settings: {
+            appVersion: (typeof APP_VERSION !== 'undefined') ? APP_VERSION : 'unknown',
+            notificationPermission: ('Notification' in window) ? Notification.permission : 'unsupported'
+        }
+    };
+}
 // اجرای بک‌آپ اتوماتیک (در startup و بعد از اتصال شبکه).
 async function contactBackupMaybeRun() {
     if (!contactBackupShouldRun()) return;
     if (!(await netEnsureConnected())) return;
-    // امنیت: netSecureAuth باید done باشد.
     if (typeof netSecureAuth === 'function') {
         try { await netSecureAuth(); } catch (e) { return; }
     }
-    const contacts = getContacts();
-    if (!contacts || contacts.length === 0) return;   // شخصی نیست
+    // 🔧 v289.6: کل برنامه را بک‌آپ بگیر (نه فقط اشخاص).
+    const payload = buildAppBackupPayload();
+    if ((!payload.items || payload.items.length === 0) &&
+        (!payload.contacts || payload.contacts.length === 0) &&
+        (!payload.accounting || !payload.accounting.docs || payload.accounting.docs.length === 0)) {
+        return;   // برنامه خالی است
+    }
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const name = (st && st.name) || 'کاربر';
-    await contactBackupSave(contacts, name);
+    await contactBackupSave(payload, name);
 }
-// ذخیرهٔ بک‌آپ روی سرور.
-async function contactBackupSave(contacts, name) {
+// ذخیرهٔ بک‌آپ «کل برنامه» روی سرور.
+async function contactBackupSave(payload, name) {
     const endpoint = contactBackupEndpoint();
     if (!endpoint) return false;
     const token = await contactBackupAccessToken();
     if (!token) {
-        showToast('⚠️ بک‌آپ اشخاص: توکن احراز هویت موجود نیست');
+        showToast('⚠️ بک‌آپ برنامه: توکن احراز هویت موجود نیست');
         return false;
     }
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
@@ -27093,7 +27167,7 @@ async function contactBackupSave(contacts, name) {
                 'apikey': anonKey,
                 'authorization': 'Bearer ' + token,
             },
-            body: JSON.stringify({ contacts: contacts, name: name }),
+            body: JSON.stringify({ data: payload, name: name }),
         });
         const data = await resp.json();
         if (data && data.ok) {
@@ -27102,20 +27176,21 @@ async function contactBackupSave(contacts, name) {
             st.recoveryCode = data.recovery_code;
             st.savedName = name;
             st.savedCount = data.count;
+            st.savedSize = data.size;
             contactBackupSaveState(st);
             if (data.is_new) {
                 // اولین بک‌آپ → کد یکتا را به کاربر نمایش بده.
                 showRecoveryCodeModal(data.recovery_code, name, data.count);
             } else {
-                showToast('✅ بک‌آپ اشخاص روی سرور ذخیره شد (' + toPersianNumber(data.count) + ' شخص)');
+                showToast('✅ بک‌آپ کل برنامه روی سرور ذخیره شد (' + toPersianNumber(data.count) + ' یادآور)');
             }
             return true;
         } else {
-            showToast('⚠️ بک‌آپ اشخاص خطا: ' + (data && data.error ? data.error : 'نامشخص'));
+            showToast('⚠️ بک‌آپ برنامه خطا: ' + (data && data.error ? data.error : 'نامشخص'));
             return false;
         }
     } catch (e) {
-        showToast('⚠️ بک‌آپ اشخاص: ' + (e.message || ''));
+        showToast('⚠️ بک‌آپ برنامه: ' + (e.message || ''));
         return false;
     }
 }
@@ -27127,14 +27202,14 @@ function showRecoveryCodeModal(code, name, count) {
     ov.innerHTML = '<div class="modal" style="max-width:420px;text-align:center;">' +
         '<div style="font-size:48px;">🔑</div>' +
         '<h2 style="margin:8px 0;">کد یکتای بازیابی شما</h2>' +
-        '<p style="font-size:13px;color:#666;line-height:1.7;">این کد را در جای امن یادداشت کنید. اگر گوشی‌تان سوخت یا گم شد، با <b>نام «' + escapeHtml(name) + '»</b> و این کد، در یک برنامهٔ نو می‌توانید همهٔ اشخاص (' + toPersianNumber(count) + ' نفر) را بازیابی کنید.</p>' +
+        '<p style="font-size:13px;color:#666;line-height:1.7;">این کد را در جای امن یادداشت کنید. اگر گوشی‌تان سوخت یا گم شد، با <b>نام «' + escapeHtml(name) + '»</b> و این کد، در یک برنامهٔ نو می‌توانید <b>کل برنامه</b> را بازیابی کنید — هم اکانت و هم داده‌ها (' + toPersianNumber(count) + ' یادآور + اشخاص + گروه‌ها + حسابداری + یادداشت‌ها + تنظیمات).</p>' +
         '<div style="font-size:32px;font-weight:700;letter-spacing:4px;background:#f5f5f5;padding:14px;border-radius:10px;margin:12px 0;font-family:monospace;direction:ltr;">' + escapeHtml(code) + '</div>' +
         '<p style="font-size:11px;color:#999;">این کد فقط یک‌بار نمایش داده می‌شود ولی در سرور ذخیره است. هر روز بک‌آپ اتوماتیک تازه می‌شود.</p>' +
         '<div class="modal-buttons"><button class="btn btn-primary" onclick="this.closest(\'.modal-overlay\').remove();">فهمیدم</button></div>' +
         '</div>';
     document.body.appendChild(ov);
 }
-// بازیابی اشخاص با نام + کد (سناریوی گوشی نو).
+// بازیابی «کل برنامه» با نام + کد (سناریوی گوشی نو).
 async function contactBackupRestore(name, code) {
     const endpoint = contactBackupEndpoint();
     if (!endpoint) { showToast('⚠️ شبکه پیکربندی نشده'); return null; }
@@ -27155,7 +27230,7 @@ async function contactBackupRestore(name, code) {
         return { ok: false, error: e.message || '' };
     }
 }
-// باز کردن پنل بازیابی اشخاص از سرور.
+// باز کردن پنل بازیابی «کل برنامه» از سرور.
 function openContactRestorePanel() {
     const ov = document.getElementById('contactRestoreOverlay');
     if (!ov) return;
@@ -27171,32 +27246,140 @@ function closeContactRestorePanel() {
     if (ov) ov.classList.remove('active');
     document.getElementById('restoreResult').innerHTML = '';
 }
+// ─── اعمال بک‌آپ «کل برنامه» روی دستگاه (حالت جایگزینی کامل) ───
+//   در سناریوی گوشی نو، کاربر می‌خواهد کل برنامه برگردد (نه ادغام).
+//   این تابع دقیقاً همان مسیر importDatabase (replace mode) را طی می‌کند
+//   ولی به‌جای خواندن فایل، object را می‌گیرد.
+function applyAppBackupData(data) {
+    try {
+        if (!data || typeof data !== 'object') throw new Error('ساختار نامعتبر');
+        let importedItems = [];
+        let importedGroups = [];
+        let importedContacts = [];
+        let importedAccounting = null;
+        let importKv = null;
+        let importNet = null;
+        let backupVersion = 1;
+        if (Array.isArray(data)) {
+            importedItems = data; backupVersion = 1;
+        } else if (data && Array.isArray(data.items)) {
+            importedItems = data.items;
+            backupVersion = data.version || 2;
+            if (Array.isArray(data.groups)) importedGroups = data.groups;
+            if (Array.isArray(data.contacts)) importedContacts = data.contacts;
+            if (data.accounting && typeof data.accounting === 'object' && Array.isArray(data.accounting.docs)) {
+                importedAccounting = (typeof migrateAccounting === 'function') ? migrateAccounting(data.accounting) : data.accounting;
+            }
+            if (data.notes && typeof data.notes === 'object') {
+                for (const noteKey in data.notes) {
+                    if (noteKey.indexOf('yadavar_notes_v1') === 0) {
+                        localStorage.setItem(noteKey, data.notes[noteKey]);
+                    }
+                }
+            }
+            importKv = (data.kv && typeof data.kv === 'object') ? data.kv : null;
+            importNet = (data.net && data.net.uid && Array.isArray(data.net.joined)) ? data.net : null;
+            if (importNet) {
+                // 🔧 همان uid بکاپ = همان اکانت روی سرور (نه اکانت جدید).
+                try { if (typeof netMyUid === 'function' && netMyUid() !== importNet.uid) localStorage.setItem('net_uid', importNet.uid); } catch (e) {}
+            }
+        } else {
+            throw new Error('ساختار فایل نامعتبر است');
+        }
+        const validImportedGroups = (typeof migrateGroups === 'function') ? migrateGroups(importedGroups) : importedGroups;
+        const normalizedItems = (typeof migrateItemsSchema === 'function') ? migrateItemsSchema(importedItems, null) : importedItems;
+        const validImportedContacts = (typeof migrateContacts === 'function') ? migrateContacts(importedContacts) : importedContacts;
+        if (normalizedItems.length === 0 && validImportedContacts.length === 0 && !importedAccounting) {
+            return { ok: false, error: 'هیچ داده معتبری یافت نشد' };
+        }
+        // ===== REPLACE MODE (جایگزینی کامل — سناریوی گوشی نو) =====
+        // ۱. گروه‌ها: جایگزینی کامل (گروه‌های سیستمی all/urgent بعداً توسط getGroups بازمی‌گردند).
+        setGroups(validImportedGroups);
+        // ۲. items: اعتبارسنجی نهایی با group IDs نهایی، پاک کردن parentId یتیم.
+        const finalGroups = getGroups();
+        const finalGroupIds = new Set(finalGroups.map(function(g) { return g.id; }));
+        const fixedItems = (typeof migrateItemsSchema === 'function') ? migrateItemsSchema(normalizedItems, finalGroupIds) : normalizedItems;
+        const allIds = new Set(fixedItems.map(function(i) { return i.id; }));
+        const cleanedItems = fixedItems.map(function(item) {
+            if (item.parentId && !allIds.has(item.parentId)) {
+                const cp = Object.assign({}, item); delete cp.parentId; return cp;
+            }
+            return item;
+        });
+        setDB(cleanedItems);
+        // ۳. contacts: جایگزینی کامل.
+        setContacts(validImportedContacts);
+        // ۴. accounting: جایگزینی کامل.
+        if (importedAccounting) setAccounting(importedAccounting);
+        // ۵. kv: بازگردانی تمام کلیدهای localStorage (تنظیمات + حافظه‌های UI).
+        if (importKv) {
+            for (const k in importKv) {
+                try { localStorage.setItem(k, importKv[k]); } catch (e) {}
+            }
+        }
+        // ۶. net: uid قبلاً نوشته شد. نام/گروه‌ها بعد از اتصال شبکه خودکار برمی‌گردند.
+        return {
+            ok: true,
+            mode: 'replace',
+            items: cleanedItems.length,
+            contacts: validImportedContacts.length,
+            groups: validImportedGroups.length,
+            accounting: importedAccounting ? importedAccounting.docs.length : 0,
+            kv: importKv ? Object.keys(importKv).length : 0,
+            net: importNet ? importNet.joined.length : 0,
+            version: backupVersion
+        };
+    } catch (e) {
+        return { ok: false, error: e.message || String(e) };
+    }
+}
+// اجرای بازیابی «کل برنامه» از سرور (دکمهٔ بازیابی در پنل).
 async function doContactRestore() {
     const name = (document.getElementById('restoreName').value || '').trim();
     const code = (document.getElementById('restoreCode').value || '').trim();
     if (!name || !code) { showToast('نام و کد را وارد کنید'); return; }
     const res = document.getElementById('restoreResult');
-    res.innerHTML = '<div style="padding:14px;color:#666;">⏳ در حال بازیابی...</div>';
+    res.innerHTML = '<div style="padding:14px;color:#666;">⏳ در حال بازیابی کل برنامه...</div>';
     const data = await contactBackupRestore(name, code);
-    if (data && data.ok && Array.isArray(data.contacts)) {
-        const existing = getContacts();
-        // ادغام: اشخاص موجود را تکرار نزن (بر اساس name+company).
-        const existingKeys = new Set(existing.map(c => (c.name || '') + '|' + (c.company || '')));
-        let added = 0;
-        data.contacts.forEach(function(c) {
-            const key = (c.name || '') + '|' + (c.company || '');
-            if (!existingKeys.has(key)) {
-                existing.push(Object.assign({}, c, {
-                    id: 'c-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8),
-                    createdAt: new Date().toISOString(),
-                    transferredFrom: 'restore:' + name
-                }));
-                added++;
-            }
-        });
-        setContacts(existing);
-        res.innerHTML = '<div style="padding:14px;color:#0a7d0a;">✅ ' + toPersianNumber(added) + ' شخص از ' + toPersianNumber(data.count) + ' شخص بازیابی شد.<br>نام اکانت: <b>' + escapeHtml(data.display_name || name) + '</b></div>';
-        showToast('✅ ' + toPersianNumber(added) + ' شخص بازیابی شد');
+    if (data && data.ok && data.data) {
+        // تأیید کاربر قبل از جایگزینی کامل برنامه.
+        const payload = data.data;
+        const itemCount = Array.isArray(payload.items) ? payload.items.length : 0;
+        const contactCount = Array.isArray(payload.contacts) ? payload.contacts.length : 0;
+        const groupCount = Array.isArray(payload.groups) ? payload.groups.length : 0;
+        const accCount = (payload.accounting && Array.isArray(payload.accounting.docs)) ? payload.accounting.docs.length : 0;
+        const netLine = (payload.net && payload.net.joined && payload.net.joined.length)
+            ? '🌐 هویت شبکه: نام «' + (payload.net.name || '') + '» + ' + toPersianNumber(payload.net.joined.length) + ' گروه\n' : '';
+        const msg = 'بک‌آپ یافت شد:\n' +
+            '• یادآورها: ' + toPersianNumber(itemCount) + '\n' +
+            '• اشخاص: ' + toPersianNumber(contactCount) + '\n' +
+            '• گروه‌ها: ' + toPersianNumber(groupCount) + '\n' +
+            '• اسناد حسابداری: ' + toPersianNumber(accCount) + '\n' +
+            netLine +
+            '• نام اکانت: ' + (data.display_name || name) + '\n\n' +
+            '⚠️ کل برنامه فعلی با این بک‌آپ جایگزین می‌شود.\n' +
+            'برای تأیید = بله\n' +
+            'برای انصراف = خیر';
+        if (!confirm(msg)) {
+            res.innerHTML = '<div style="padding:14px;color:#666;">بازیابی لغو شد.</div>';
+            return;
+        }
+        const result = applyAppBackupData(payload);
+        if (result.ok) {
+            res.innerHTML = '<div style="padding:14px;color:#0a7d0a;line-height:1.8;">' +
+                '✅ کل برنامه بازیابی شد:<br>' +
+                '• یادآورها: ' + toPersianNumber(result.items) + '<br>' +
+                '• اشخاص: ' + toPersianNumber(result.contacts) + '<br>' +
+                '• گروه‌ها: ' + toPersianNumber(result.groups) + '<br>' +
+                '• اسناد حسابداری: ' + toPersianNumber(result.accounting) + '<br>' +
+                '• کلیدهای تنظیمات: ' + toPersianNumber(result.kv) + '<br>' +
+                (result.net ? '• گروه‌های شبکه: ' + toPersianNumber(result.net) + '<br>' : '') +
+                '• نام اکانت: <b>' + escapeHtml(data.display_name || name) + '</b><br>' +
+                '<small style="color:#666;">برای بازگردانی کامل، برنامه را تازه‌سازی (reload) کنید.</small></div>';
+            showToast('✅ کل برنامه بازیابی شد');
+        } else {
+            res.innerHTML = '<div style="padding:14px;color:#c00;">❌ خطا در اعمال بک‌آپ: ' + escapeHtml(result.error || 'نامشخص') + '</div>';
+        }
     } else {
         res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data && data.error) || 'یافت نشد') + '. نام یا کد اشتباه است.</div>';
     }

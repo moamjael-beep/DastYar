@@ -5899,7 +5899,70 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.6 (۱۴۰۵ آذر ۱۵) — اصلاح بک‌آپ: «کل برنامه» به‌جای فقط اشخاص (الزام کاربر)
+#   الزام: «برنامه روزی یک بار از کل برنامه مثل ذخیره بک‌آپ دستی یک فایل جامع
+#   از کل برنامه بک‌آپ بگیرد و با زدن کد یکتای بازیابی کل برنامه از روی سرور
+#   برگردد — هم اکانت و هم بک‌آپ.»
+#
+#   مشکل v289.5: بک‌آپ سرور فقط اشخاص را ذخیره می‌کرد و بازیابی هم فقط اشخاص
+#   را برمی‌گرداند. کاربر «کل برنامه» می‌خواست.
+#
+#   اصلاح v289.6 — کل payload بک‌آپ دستی روی سرور:
+#   • کلاینت (buildAppBackupPayload): دقیقاً همان ساختار saveBackupToLocal
+#     نسخه ۸ را می‌سازد — {version, appVersion, exportedAt, groups, items,
+#     contacts, accounting, notes, kv, net, settings} — و به app-backup-v2896
+#     می‌فرستد (نه contact-backup-v2895).
+#   • SQL (sql-v2896-app-backup.sql): جدول جدید net_app_backups با ستون
+#     app_data (jsonb). ۳ RPC: net_app_backup_save/restore/get.
+#   • Edge Function (edge-function-app-backup-v2896.ts): body.data می‌پذیرد
+#     (نه body.contacts)، محدودیت ۵MB.
+#   • بازیابی (applyAppBackupData): حالت «جایگزینی کامل» (replace) —
+#     setGroups/setDB/setContacts/setAccounting + localStorage kv + net_uid.
+#     کاربر قبل از جایگزینی تأیید می‌کند. در سناریوی گوشی نو، کل برنامه
+#     (اکانت + داده) برمی‌گردد.
+#
+#   رفع خطاهای قبلی (هات‌فیکس‌های v289.5):
+#   • pgcrypto در schema extensions + search_path = public, extensions →
+#     رفع «function digest(text, unknown) does not exist».
+#   • floor(random())::bigint % 1e8 → رفع «operator does not exist:
+#     double precision % integer».
+#   • v_name نرمال‌شده (btrim + fallback) هم در save هم restore → رفع
+#     ۸۲٪ شکست restore به‌خاطر فاصله در نام.
+#   • resolveSupabaseUrl (env یا host پدر) → رفع 404 مسیر PostgREST.
+#
+#   تست: شبیه‌ساز کامل (save ۶۰ یادآور+۲۰ شخص+۳ گروه → گوشی سوخت →
+#   restore → کل برنامه برگشت) موفق. فایل‌ها:
+#     sql-v2896-app-backup.sql، edge-function-app-backup-v2896.ts،
+#     speech-to-text-reminder.html (کلاینت).
+#   جدول قدیمی net_contact_backups خودکار حذف می‌شود.
+#
 ### v289.5 (۱۴۰۵ آذر ۱۴) — ۵ اصلاح فیلترشکن/سربرگ/بک‌آپ-شخص/جستجوی-کالا (الزام کاربر)
+#   🔧 هات‌فیکس ۱: خطای سینتکس SQL — خط ۸۴ تابع net_contact_backup_save یک
+#      پرانتز اضافه داشت (digest قبل از 'sha256' بسته می‌شد). رفع شد.
+#   🔧 هات‌فیکس ۳: خطای «operator does not exist: double precision % integer»
+#      (خطا ۴۲۸۸۳). در هات‌فیکس ۲ برای جلوگیری از کد ۹ رقمی، % 1e8 اضافه
+#      شده بود ولی floor() یک double برمی‌گرداند و % برای double تعریف
+#      نشده. اصلاح: floor(random()*1e8)::bigint % 1e8. تست: ۱۰۰۰۰/۱۰۰۰۰ کد
+#      ۸ رقمی معتبر.
+#   🔧 هات‌فیکس ۲: بک‌آپ اشخاص واقعاً خراب بود. شش bug رفع شد:
+#      (الف) bug هش: در save هش با p_name خام (بدون btrim) ساخته می‌شد ولی
+#           در restore تطابق نام با btrim(p_name) بود → فاصله در نام =>
+#           هش متفاوت => restore همیشه NOT_FOUND. شبیه‌سازی: ۸۲٪ شکست.
+#           اصلاح: v_name نرمال‌شده (btrim + fallback 'کاربر') در هر دو.
+#      (ب) bug کد ۹ رقمی: random()*1e8 می‌توانست ۱۰۰ملیون (۹ رقم) بسازد.
+#           اصلاح: mod 1e8.
+#      (ج) bug نام خالی: اگر p_name فاصله/خالی بود، display_name='کاربر'
+#           ولی هش با p_name خام → تطابق ناممکن. اصلاح: v_name هم در هش
+#           هم در display_name.
+#      (د) bug مسیر Edge Function: supabaseUrl از url.host می‌آمد که برای
+#           توابع Edge شامل functions.supabase.co است → مسیر PostgREST
+#           اشتباه → 404. اصلاح: resolveSupabaseUrl از env SUPABASE_URL یا
+#           استخراج host پدر.
+#      (هـ) fallback apikey: از env SUPABASE_ANON_KEY اگر کلاینت نفرستاد.
+#      (و) مهاجرت: بلاک do $$ که recovery_hash ردیف‌های قدیمی (با bug) را
+#           با recovery_code + lower(btrim(display_name)) بازسازی می‌کند
+#           تا کاربران قبلی هم restore کنند.
+#      تست: ۱۰۰۰۰/۱۰۰۰۰ restore موفق + مهاجرت تأیید شد.
 #   ۱) «مرور بدون فیلتر» بازنویسی کامل شد (الزام: «خراب است، کند، درشت، اجزا
 #      صفحه درست لود نشده»):
 #      • Edge Function جدید: edge-function-proxy-v2895.ts (Deno) — جایگزین v2894.
