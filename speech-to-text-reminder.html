@@ -6679,20 +6679,20 @@ body.locked .header-actions button {
     <div class="modal" style="max-width:680px; width:96vw; max-height:92vh; display:flex; flex-direction:column;">
         <h2 style="margin:0 0 8px;">🔍 جستجوی کالا</h2>
         <p style="font-size:11px; color:#666; line-height:1.6; margin-bottom:8px;">
-            کالایی پیدا کن که <b>حداقل یک کلمه</b> از <b>لیست ۱ (OR)</b> و <b>همهٔ کلمات</b> <b>لیست ۲ (AND)</b> را داشته باشد و <b>هیچ‌کدام</b> از کلمات <b>لیست ۳ (ممنوع)</b> را نداشته باشد. کلمات هر لیست را با <b>نقطه (.)</b> بدون فاصله جدا کنید — مثلاً <code>کفش.پوتین.کفش ایمنی</code> (دقت: فاصلهٔ داخل یک کلمهٔ مرکب مثل «کفش ایمنی» حفظ می‌شود، فقط نقطه جداکننده است). نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند و فقط کالاهای موجود نمایش داده می‌شوند.
+            کالایی پیدا کن که <b>حداقل یک کلمه</b> از <b>لیست ۱ (OR)</b> و <b>همهٔ کلمات</b> <b>لیست ۲ (AND)</b> را داشته باشد و <b>هیچ‌کدام</b> از کلمات <b>لیست ۳ (ممنوع)</b> را نداشته باشد. کلمات هر لیست را با <b>سه‌نقطه (...)</b> جدا کنید — مثلاً <code>کفش...پوتین...کفش ایمنی</code>. سه‌نقطه بعد از هر کلمه <b>خودکار</b> گذاشته می‌شود (با Enter یا خروج از فیلد). دقت: از <b>نقطهٔ تکی (.)</b> می‌توان داخل نام کالا استفاده کرد (مثل <code>گوشی s.24</code>) چون جداکننده فقط سه‌نقطه است. نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند و فقط کالاهای موجود نمایش داده می‌شوند.
         </p>
         <div style="display:grid; grid-template-columns:1fr; gap:6px; margin-bottom:8px;">
             <div class="net-field">
-                <label>لیست ۱ (OR — حداقل یکی) — مثلاً: کفش.پوتین.کفش ایمنی</label>
-                <input id="psList1" type="text" placeholder="کلمات با نقطه" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;">
+                <label>لیست ۱ (OR — حداقل یکی) — مثلاً: کفش...پوتین...کفش ایمنی</label>
+                <input id="psList1" type="text" placeholder="کلمات با سه‌نقطه" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;" onblur="psAutoDots(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();psAutoDots(this);}">
             </div>
             <div class="net-field">
-                <label>لیست ۲ (AND — همه باید باشند) — مثلاً: پاتن.پیروز</label>
-                <input id="psList2" type="text" placeholder="کلمات با نقطه" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;">
+                <label>لیست ۲ (AND — همه باید باشند) — مثلاً: پاتن...پیروز</label>
+                <input id="psList2" type="text" placeholder="کلمات با سه‌نقطه" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;" onblur="psAutoDots(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();psAutoDots(this);}">
             </div>
             <div class="net-field">
-                <label>لیست ۳ (NOT — هیچ‌کدام) — مثلاً: اسم.نوع.برند</label>
-                <input id="psNotList" type="text" placeholder="کلمات با نقطه (اختیاری)" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;">
+                <label>لیست ۳ (NOT — هیچ‌کدام) — مثلاً: دست دوم...اکسیدی</label>
+                <input id="psNotList" type="text" placeholder="کلمات با سه‌نقطه (اختیاری)" style="width:100%; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;" onblur="psAutoDots(this)" onkeydown="if(event.key==='Enter'){event.preventDefault();psAutoDots(this);}">
             </div>
         </div>
         <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
@@ -27707,16 +27707,27 @@ function closeProductSearchPanel() {
     document.getElementById('psStatus').textContent = '';
 }
 function psLoadExample() {
-    document.getElementById('psList1').value = 'کفش.پوتین.کفش ایمنی';
-    document.getElementById('psList2').value = 'پاتن.پیروز';
+    document.getElementById('psList1').value = 'کفش...پوتین...کفش ایمنی';
+    document.getElementById('psList2').value = 'پاتن...پیروز';
     document.getElementById('psNotList').value = '';
 }
-// 🔧 v289.10 (الزام کاربر): جداکنندهٔ کلمات = نقطه (.) بدون فاصله.
-//   مثال: «کفش.پوتین.کفش ایمنی» → ['کفش','پوتین','کفش ایمنی'].
-//   فاصلهٔ داخل کلمهٔ مرکب (مثل «کفش ایمنی») حفظ می‌شود — فقط نقطه جداکننده است.
-//   ویرگول هم پشتیبانی می‌شود (backward compat) ولی نقطه توصیه می‌شود.
+// 🔧 v289.11 (الزام کاربر): جداکنندهٔ کلمات = سه‌نقطه (...).
+//   - مثال: «کفش...پوتین...کفش ایمنی» → ['کفش','پوتین','کفش ایمنی'].
+//   - از نقطهٔ تکی (.) می‌توان داخل نام کالا استفاده کرد (مثل «گوشی s.24»).
+//   - سه‌نقطه بعد از هر کلمه با psAutoDots خودکار گذاشته می‌شود.
 function psParseList(str) {
-    return (str || '').split(/[.,،]/).map(s => s.trim()).filter(Boolean);
+    return (str || '')
+        .split('...')               // سه‌نقطه جداکننده
+        .map(s => s.trim())
+        .filter(Boolean);
+}
+// 🔧 v289.11: درج خودکار «...» بعد از هر کلمه. وقتی کاربر Enter می‌زند یا از
+//   فیلد خارج می‌شود، کلمات را parse کرده و با «...» می‌چیند. این کار تایپ را
+//   آسان می‌کند و اجازه می‌دهد داخل نام کالا «.» استفاده شود.
+function psAutoDots(el) {
+    const words = psParseList(el.value);
+    if (words.length > 0) el.value = words.join('...') + '...';
+    else el.value = '';
 }
 async function doProductSearch() {
     const list1 = psParseList(document.getElementById('psList1').value);
