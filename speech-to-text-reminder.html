@@ -6566,10 +6566,9 @@ body.locked .header-actions button {
         <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openUnfilterBrowser();">
             <span class="h-ico">🛡️</span><span>مرور بدون فیلتر</span>
         </div>
-        <!-- 🔧 v289.5-۳ (الزام کاربر): بازیابی اشخاص از سرور با نام + کد یکتا. -->
-        <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openContactRestorePanel();">
-            <span class="h-ico">💾</span><span>بازیابی اشخاص از سرور</span>
-        </div>
+        <!-- 🔧 v289.7b: «بازیابی اشخاص از سرور» از منوی همبرگری حذف شد.
+             بازیابی (اکانت یکتا / اطلاعات برنامه) اکنون در منوی 🛰️ شبکه ←
+             «⚙ تنظیمات اتصال» زیر «نام نمایشی من» قرار دارد. -->
         <!-- 🔧 v289.5-۴ (الزام کاربر): جستجوی کالا (AND/AND/NOT + سورت قیمت). -->
         <div class="hamburger-item" onclick="closeHamburgerMenuSilent(); openProductSearchPanel();">
             <span class="h-ico">🔍</span><span>جستجوی کالا</span>
@@ -6645,35 +6644,13 @@ body.locked .header-actions button {
     </div>
 </div>
 
-<!-- 🔧 v289.5-۳ (الزام کاربر): بازیابی اشخاص از سرور با نام + کد یکتا
-     (سناریوی سوختن گوشی). -->
-<div class="modal-overlay" id="contactRestoreOverlay" onclick="if(event.target.id==='contactRestoreOverlay') closeContactRestorePanel()">
-    <div class="modal" style="max-width:440px;">
-        <h2 style="margin:0 0 8px;">💾 بازیابی اشخاص از سرور</h2>
-        <p style="font-size:12px; color:#666; line-height:1.7; margin-bottom:12px;">
-            اگر گوشی‌تان سوخت یا گم شد، در یک برنامهٔ نو با <b>نام اکانت</b> و <b>کد یکتای بازیابی</b> می‌توانید همهٔ اشخاص خود را برگردانید. کد یکتا هنگام اولین بک‌آپ اتوماتیک به شما نمایش داده شد.
-        </p>
-        <div class="net-field" style="margin-bottom:8px;">
-            <label>نام اکانت (مثلاً REZA)</label>
-            <input id="restoreName" type="text" placeholder="نامی که در تنظیمات شبکه وارد کرده بودید"
-                style="width:100%; padding:8px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px;">
-        </div>
-        <div class="net-field" style="margin-bottom:8px;">
-            <label>کد یکتای بازیابی (۸ رقم)</label>
-            <input id="restoreCode" type="text" placeholder="مثلاً 12345678" maxlength="8" inputmode="numeric"
-                style="width:100%; padding:8px 10px; border:1px solid #ccc; border-radius:8px; font-size:14px; font-family:monospace; direction:ltr; text-align:center; letter-spacing:2px;">
-        </div>
-        <div id="restoreResult" style="margin:8px 0;"></div>
-        <div class="modal-buttons">
-            <button class="btn btn-primary" onclick="doContactRestore()">بازیابی اشخاص</button>
-            <button class="btn btn-secondary" onclick="showMyRecoveryCode()">🔑 نمایش کد یکتای من</button>
-            <button class="btn btn-secondary" onclick="closeContactRestorePanel()">انصراف</button>
-        </div>
-        <div style="font-size:11px; color:#999; margin-top:8px; line-height:1.6;">
-            بک‌آپ اتوماتیک هر ۲۴ ساعت یک‌بار از اشخاص شما روی سرور گرفته می‌شود. اشخاص موجود در گوشی فعلی تکراری نمی‌شوند (ادغام بر اساس نام + شرکت).
-        </div>
-    </div>
-</div>
+<!-- 🔧 v289.7b: مودال «بازیابی اشخاص از سرور» حذف شد.
+     بازیابی (اکانت یکتا / اطلاعات برنامه) اکنون در منوی 🛰️ شبکه ←
+     «⚙ تنظیمات اتصال» زیر «نام نمایشی من» قرار دارد (فیلدهای
+     netRestoreName / netRestoreCode / netRestoreResult).
+     توابع openContactRestorePanel / closeContactRestorePanel نگه داشته
+     شدند تا اگر از جای دیگری صدا زده شوند خطا ندهند، ولی ورودی منو دیگر
+     وجود ندارد. -->
 
 <!-- 🔧 v289.5-۴ (الزام کاربر): جستجوی کالا با سه گروه لیست کلمات
      (AND/AND/NOT) + سورت قیمت + فقط موجود. -->
@@ -27277,20 +27254,25 @@ async function contactBackupSetDaily(enabled) {
     } catch (e) { return false; }
 }
 // باز کردن پنل بازیابی «کل برنامه» از سرور (از منوی ☰ — حالت اطلاعات).
+// 🔧 v289.7b: مودال جداگانه حذف شد. این تابع اکنون به «تنظیمات اتصال»
+//   هدایت می‌کند (جایی که بازیابی اکانت/اطلاعات واقع شده است).
 function openContactRestorePanel() {
+    // اگر مودال قدیمی هنوز وجود دارد (مهاجرت)، آن را باز نکن.
     const ov = document.getElementById('contactRestoreOverlay');
-    if (!ov) return;
-    ov.classList.add('active');
-    navPush({ view: 'modal', type: 'contactRestore' });
-    trackModalOpen('contactRestore');
-    document.getElementById('restoreName').value = '';
-    document.getElementById('restoreCode').value = '';
-    document.getElementById('restoreResult').innerHTML = '';
+    if (ov) { ov.classList.remove('active'); }
+    // هدایت به تنظیمات اتصال شبکه.
+    closeHamburgerMenuSilent();
+    if (typeof openNetPanel === 'function') {
+        openNetPanel();
+        if (typeof netShowSetup === 'function') {
+            try { netShowSetup(); } catch (e) {}
+        }
+        showToast('بازیابی در «⚙ تنظیمات اتصال» زیر «نام نمایشی من»');
+    }
 }
 function closeContactRestorePanel() {
     const ov = document.getElementById('contactRestoreOverlay');
     if (ov) ov.classList.remove('active');
-    document.getElementById('restoreResult').innerHTML = '';
 }
 // ─── اعمال بک‌آپ «کل برنامه» روی دستگاه (حالت جایگزینی کامل) ───
 function applyAppBackupData(data) {
@@ -27366,16 +27348,11 @@ function applyAppBackupAccountOnly(data) {
 // ─── بازیابی «اطلاعات برنامه» با ۴ پرسش پشت‌سرهم + هشدار ───
 //   پارامتر fromSettings: اگر از تنظیمات اتصال صدا زده شود، نام/کد از همان فیلدها خوانده می‌شود.
 async function doContactRestore(fromSettings) {
+    // 🔧 v289.7b: مودال جداگانه حذف شد — فقط حالت تنظیمات اتصال.
     let name, code, res;
-    if (fromSettings) {
-        name = (document.getElementById('netRestoreName') || {}).value || '';
-        code = (document.getElementById('netRestoreCode') || {}).value || '';
-        res = document.getElementById('netRestoreResult');
-    } else {
-        name = (document.getElementById('restoreName').value || '').trim();
-        code = (document.getElementById('restoreCode').value || '').trim();
-        res = document.getElementById('restoreResult');
-    }
+    name = (document.getElementById('netRestoreName') || {}).value || '';
+    code = (document.getElementById('netRestoreCode') || {}).value || '';
+    res = document.getElementById('netRestoreResult');
     name = (name || '').trim(); code = (code || '').trim();
     if (!name || !code) { showToast('نام و کد را وارد کنید'); return; }
     if (res) res.innerHTML = '<div style="padding:14px;color:#666;">⏳ در حال دریافت بک‌آپ...</div>';
@@ -27435,16 +27412,11 @@ async function doContactRestore(fromSettings) {
 // ─── بازیابی «اکانت یکتا» (فقط هویت شبکه) ───
 //   بدون ۴ پرسش (چون داده‌ها دست‌نخورده می‌مانند) ولی با یک تأیید.
 async function doAccountRestore(fromSettings) {
+    // 🔧 v289.7b: مودال جداگانه حذف شد — فقط حالت تنظیمات اتصال.
     let name, code, res;
-    if (fromSettings) {
-        name = (document.getElementById('netRestoreName') || {}).value || '';
-        code = (document.getElementById('netRestoreCode') || {}).value || '';
-        res = document.getElementById('netRestoreResult');
-    } else {
-        name = (document.getElementById('restoreName').value || '').trim();
-        code = (document.getElementById('restoreCode').value || '').trim();
-        res = document.getElementById('restoreResult');
-    }
+    name = (document.getElementById('netRestoreName') || {}).value || '';
+    code = (document.getElementById('netRestoreCode') || {}).value || '';
+    res = document.getElementById('netRestoreResult');
     name = (name || '').trim(); code = (code || '').trim();
     if (!name || !code) { showToast('نام و کد را وارد کنید'); return; }
     if (res) res.innerHTML = '<div style="padding:14px;color:#666;">⏳ در حال دریافت اکانت یکتا...</div>';
@@ -32238,29 +32210,47 @@ function unfilterOpenShortcut(u, q) {
 // 🔧 v289.5-۲: src مستقیم به پروکسی (به‌جای srcdoc+fetch). مرورگر خودش
 //   HTML و تمام منابع (CSS/JS/img) را از پروکسی می‌خواند → سریع‌تر و اجزا
 //   درست لود می‌شوند. onload/onerror برای وضعیت.
-function unfilterLoad(proxyUrl, displayUrl) {
+// 🔧 v289.7b: fetch + srcdoc — مصون از مشکلات Content-Type. در v289.7
+//   با وجود هدرهای صحیح، Supabase Gateway Content-Type را نقض می‌کرد و
+//   مرورگر HTML خام را text/plain تفسیر می‌کرد. srcdoc همیشه HTML رندر
+//   می‌شود — هیچ نقشی برای Content-Type بازی نمی‌کند.
+//   منابع نسبی در HTML بازنویسی‌شده، به URL مطلق پروکسی تبدیل شده‌اند
+//   (در Edge Function)، پس در srcdoc هم درست حل می‌شوند.
+async function unfilterLoad(proxyUrl, displayUrl) {
     const status = document.getElementById('unfilterStatus');
     const cur = document.getElementById('unfilterCurUrl');
     const frame = document.getElementById('unfilterFrame');
     status.textContent = '⏳ در حال بارگذاری از سرور...';
     cur.textContent = displayUrl;
-    // تایمر timeout: اگر بعد از ۲۵ ثانیه بارگذاری نشد، هشدار بده.
     if (_unfilterLoadTimer) clearTimeout(_unfilterLoadTimer);
     _unfilterLoadTimer = setTimeout(function() {
         if (status.textContent.indexOf('⏳') === 0) {
             status.textContent = '⚠️ بارگذاری طول کشید — ممکن است سایت سنگین باشد یا فیلترشده. صبر کنید یا برگردید.';
         }
     }, 25000);
-    frame.onload = function() {
-        if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
-        status.textContent = '✅ بارگذاری شد';
-    };
-    frame.onerror = function() {
-        if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
-        status.textContent = '❌ خطا در بارگذاری';
-    };
+    // پاک کردن iframe قبلی.
     frame.removeAttribute('srcdoc');
-    frame.src = proxyUrl;
+    frame.src = 'about:blank';
+    try {
+        const resp = await fetch(proxyUrl, { method: 'GET', credentials: 'omit' });
+        if (!resp.ok) {
+            if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
+            status.textContent = '❌ خطای سرور: ' + resp.status;
+            return;
+        }
+        const html = await resp.text();
+        if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
+        if (!html || html.length < 50) {
+            status.textContent = '❌ پاسخ خالی از سرور';
+            return;
+        }
+        // srcdoc همیشه HTML رندر می‌کند — حتی اگر Content-Type غلط باشد.
+        frame.srcdoc = html;
+        status.textContent = '✅ بارگذاری شد';
+    } catch (e) {
+        if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
+        status.textContent = '❌ خطا در بارگذاری: ' + (e.message || '');
+    }
     // تاریخچه.
     _unfilterHistory = _unfilterHistory.slice(0, _unfilterHistIdx + 1);
     _unfilterHistory.push({ proxyUrl, displayUrl });
