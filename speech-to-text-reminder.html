@@ -1555,10 +1555,17 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .gm-chg.up { background: #e8f5e9; color: #2e7d32; }
 .gm-chg.down { background: #ffebee; color: #c62828; }
 .gm-chg.flat { background: #f5f5f5; color: #666; }
-/* 🔧 v289.13: کندل‌ها بزرگتر، واضح (DPR-aware) و زیباتر. */
-.gm-chart-box { width: 100%; height: 180px; background: linear-gradient(180deg,#fafbfc,#f3f5f8); border: 1px solid #e3e8ef; border-radius: 8px; position: relative; flex-shrink: 0; margin-top: 8px; overflow: hidden; }
+/* 🔧 v289.14: نوار تغییر ۲۴h + آخرین آپدیت در یک خط جدا در پایین کارت. */
+.gm-meta-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 6px; padding: 4px 6px; background: #f7f8fa; border-radius: 6px; font-size: 11px; color: #555; }
+.gm-meta-chg { font-weight: 700; direction: ltr; }
+.gm-meta-chg.up { color: #2e7d32; }
+.gm-meta-chg.down { color: #c62828; }
+.gm-meta-chg.flat { color: #666; }
+.gm-meta-time { color: #999; font-size: 10px; }
+/* 🔧 v289.14: نمودار با پس‌زمینه مشکی (کندل‌ها روی مشکی واضح‌تر و زیباتر). */
+.gm-chart-box { width: 100%; height: 180px; background: #0d1117; border: 1px solid #1f2937; border-radius: 8px; position: relative; flex-shrink: 0; margin-top: 8px; overflow: hidden; }
 .gm-chart-box canvas { width: 100%; height: 100%; display: block; }
-.gm-chart-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #999; }
+.gm-chart-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #8b949e; }
 .gm-time { font-size: 10px; color: #999; margin-top: 4px; }
 .gm-section-title { font-weight: 700; margin: 10px 0 4px; font-size: 13px; color: #1976D2; }
 .gm-symbols-grid { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
@@ -6706,7 +6713,12 @@ body.locked .header-actions button {
 <!-- 🔧 v289.5-۴ (الزام کاربر): جستجوی کالا با سه گروه لیست کلمات
      (AND/AND/NOT) + سورت قیمت + فقط موجود. -->
 <div class="modal-overlay" id="productSearchOverlay" onclick="if(event.target.id==='productSearchOverlay') closeProductSearchPanel()">
-    <div class="modal" style="max-width:680px; width:96vw; max-height:92vh; display:flex; flex-direction:column;">
+    <!-- 🔧 v289.14: مودال تمام‌صفحه — نتایج در کل صفحه قابل اسکرول باشند، نه
+         یک نوار باریک. قبلاً max-height:92vh + flex:1 روی psResults باعث می‌شد
+         وقتی فرم جستجو (۳ لیست چیپ + دکمه‌ها) فضای زیادی می‌گرفت، نوار نتایج
+         خیلی کوتاه شود. حالا مودال ۹۸vw × ۹۶vh است و کل محتوا (فرم + نتایج)
+         با هم اسکرول می‌شوند. -->
+    <div class="modal" id="productSearchModal" style="max-width:980px; width:98vw; max-height:96vh; display:flex; flex-direction:column; overflow-y:auto; padding:16px;">
         <h2 style="margin:0 0 8px;">🔍 جستجوی کالا</h2>
         <p style="font-size:11px; color:#666; line-height:1.6; margin-bottom:8px;">
             کالایی پیدا کن که <b>حداقل یک کلمه</b> از <b>لیست ۱ (OR)</b> و <b>همهٔ کلمات</b> <b>لیست ۲ (AND)</b> را داشته باشد و <b>هیچ‌کدام</b> از کلمات <b>لیست ۳ (ممنوع)</b> را نداشته باشد. کلمه را بنویسید و <b>Enter</b> بزنید (یا دکمهٔ ➕) تا به‌صورت چیپ زیر فیلد اضافه شود — مثل تعریف کلیدواژه‌ها در بانک اشخاص. کلمهٔ مرکب با فاصله (مثل «کفش ایمنی» یا «پاتن پیروز») هم پشتیبانی می‌شود. نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند و فقط کالاهای موجود نمایش داده می‌شوند.
@@ -6744,7 +6756,8 @@ body.locked .header-actions button {
             <button class="btn btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="closeProductSearchPanel()">انصراف</button>
         </div>
         <div id="psStatus" style="font-size:11px; color:#666; margin-bottom:6px; min-height:14px;"></div>
-        <div id="psResults" style="flex:1; overflow-y:auto; font-size:12px; line-height:1.6;"></div>
+        <!-- 🔧 v289.14: psResults دیگر flex:1 ندارد — کل مودال اسکرول می‌شود. -->
+        <div id="psResults" style="font-size:12px; line-height:1.6;"></div>
     </div>
 </div>
 
@@ -27888,7 +27901,7 @@ async function doProductSearch() {
     }
     const ep = productSearchEndpoint();
     if (!ep) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
-    status.textContent = '⏳ در حال جستجو در ۳۰ صفحهٔ گوگل... ممکن است ۳۰-۹۰ ثانیه طول بکشد (fetch صفحات محصول).';
+    status.textContent = '⏳ در حال جستجو در وب (تا ۴۰ صفحهٔ گوگل + fallback‌ها)... ممکن است ۳۰-۹۰ ثانیه طول بکشد. تا ۱۰۰ نتیجه نمایش داده می‌شود.';
     res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ در حال جستجو در وب و استخراج قیمت...</div>';
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
     try {
@@ -27900,7 +27913,7 @@ async function doProductSearch() {
         const data = await resp.json();
         if (data && data.ok) {
             renderProductResults(data, { list1, list2, notList });
-            status.textContent = '✅ ' + toPersianNumber(data.count) + ' کالا پیدا شد (از ' + toPersianNumber(data.totalCandidates) + ' نتیجه).' + (data.errors && data.errors.length ? ' ' + toPersianNumber(data.errors.length) + ' صفحه خطا داشت.' : '');
+            status.textContent = '✅ ' + toPersianNumber(data.count) + ' کالای منطبق و موجود پیدا شد (از ' + toPersianNumber(data.totalCandidates) + ' کاندید بررسی‌شده).' + (data.errors && data.errors.length ? ' ' + toPersianNumber(data.errors.length) + ' صفحه خطا داشت.' : '');
         } else {
             res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data && data.error) || 'خطای نامشخص') + '</div>';
             status.textContent = '❌ خطا';
@@ -27945,16 +27958,21 @@ function renderProductResults(data, q) {
         html += '<div style="font-size:10px; color:#999; margin-top:8px;">⚠️ ' + toPersianNumber(data.errors.length) + ' صفحه قابل دسترسی نبود (مثلاً 403/429 از سایت‌های بزرگ).</div>';
     }
     res.innerHTML = html;
-    // 🔧 v289.13 (الزام کاربر): پایین صفحه جستجوی کالا به پایین اسکرول شود تا
-    //   نتایج دیده شوند. قبلاً فقط status بالا آپدیت می‌شد و کاربر باید دستی
-    //   اسکرول می‌کرد. حالا پس از رندر، psResults به پایین می‌رود.
+    // 🔧 v289.14: کل مودال اسکرول می‌شود (نه فقط psResults). پس از رندر، به بالای
+    //   نتایج اسکرول کن تا اولین نتیجه دیده شود. قبلاً psResults به پایین
+    //   اسکرول می‌شد که آخرین نتیجه را نشان می‌داد. حالا اولین نتیجه دیده
+    //   می‌شود و کاربر می‌تواند پایین بیاید تا بقیه را ببیند.
     try {
         setTimeout(function() {
-            const box = document.getElementById('psResults');
-            if (box) box.scrollTop = box.scrollHeight;
-            // همچنین کل مودال را اسکرول کن تا results دیده شوند.
-            const modal = document.querySelector('#productSearchOverlay .modal');
-            if (modal) modal.scrollTop = modal.scrollHeight;
+            const status = document.getElementById('psStatus');
+            const modal = document.getElementById('productSearchModal');
+            if (status && modal) {
+                // اسکرول مودال به بالاِ نتایج (status درست قبل از psResults است).
+                const statusRect = status.getBoundingClientRect();
+                const modalRect = modal.getBoundingClientRect();
+                const offset = statusRect.top - modalRect.top - 8;
+                modal.scrollTop = Math.max(0, offset);
+            }
         }, 60);
     } catch(e) {}
 }
@@ -32835,17 +32853,21 @@ function renderGmCards() {
     for (const sym of s.symbols) {
         const c = gmCatalogEntry(sym);
         html += '<div class="gm-card" id="gmcard-' + sym + '">';
-        // 🔧 v289.13: اطلاعات هر نماد در یک خط — نام | قیمت | درصد | زمان | حذف.
-        //   flex-wrap:nowrap + overflow:hidden تا همه در یک ردیف بمانند.
+        // 🔧 v289.14: خط بالا = نام نماد (با آیکون و سم) + قیمت + دکمهٔ حذف.
+        //   تغییر ۲۴h و آخرین آپدیت به خط جدا در پایین (gm-meta-row) منتقل شدند.
         html += '<div class="gm-card-row">';
         html += '<div class="gm-info"><div class="gm-name">' + c.icon + ' ' + escapeHtml(c.name) + ' <span style="font-size:10px;color:#999;font-weight:400;">(' + sym + ')</span></div></div>';
         html += '<div class="gm-price" id="gmprice-' + sym + '" style="margin-top:0;">—</div>';
-        html += '<div style="flex-shrink:0;"><span class="gm-chg flat" id="gmchg-' + sym + '">—</span></div>';
-        html += '<div class="gm-time" id="gmtime-' + sym + '" style="flex-shrink:0;font-size:10px;color:#999;"></div>';
         html += '<button class="gm-card-del" onclick="removeGmSymbol(\'' + sym + '\')" title="حذف این نماد">×</button>';
+        html += '</div>';
+        // 🔧 v289.14: خط جدا در پایین — تغییر ۲۴h (سمت راست) + آخرین آپدیت (سمت چپ).
+        html += '<div class="gm-meta-row">';
+        html += '<span class="gm-meta-time" id="gmtime-' + sym + '">—</span>';
+        html += '<span class="gm-meta-chg flat" id="gmchg-' + sym + '">—</span>';
         html += '</div>';
         // 🔧 v289.13: canvas با DPR بالا — کندل‌ها واضح (نه تار). اندازه واقعی
         //   کادر در drawGmCandles با getBoundingClientRect خوانده می‌شود.
+        // 🔧 v289.14: پس‌زمینه مشکی (.gm-chart-box).
         html += '<div class="gm-chart-box"><canvas id="gmchart-' + sym + '"></canvas><div class="gm-chart-loading" id="gmload-' + sym + '">در حال بارگذاری…</div></div>';
         html += '</div>';
     }
@@ -32962,7 +32984,7 @@ async function refreshGlobalMarket(manual, silent) {
                 // در حالت دستی، خطا را روی کارت نشان بده
                 const chgEl = document.getElementById('gmchg-' + sym);
                 const loadEl = document.getElementById('gmload-' + sym);
-                if (chgEl) { chgEl.className = 'gm-chg flat'; chgEl.textContent = '⚠️ خطا'; }
+                if (chgEl) { chgEl.className = 'gm-meta-chg flat'; chgEl.textContent = '⚠️ خطا'; }
                 if (loadEl) loadEl.textContent = 'خطا در دریافت';
             }
         }
@@ -32988,7 +33010,7 @@ function renderGmFromCache() {
         if (!entry) {
             // هنوز داده‌ای نیست — نشانگر «در انتظار آپدیت»
             if (priceEl) priceEl.textContent = '—';
-            if (chgEl) { chgEl.className = 'gm-chg flat'; chgEl.textContent = '⏳ در انتظار'; }
+            if (chgEl) { chgEl.className = 'gm-meta-chg flat'; chgEl.textContent = '⏳ در انتظار'; }
             if (timeEl) timeEl.textContent = 'هنوز آپدیت نشده';
             if (loadEl) { loadEl.style.display = 'block'; loadEl.textContent = 'در انتظار آپدیت پس‌زمینه…'; }
             continue;
@@ -32999,17 +33021,18 @@ function renderGmFromCache() {
             priceEl.textContent = c.unit + ' ' + toPersianDigits(price.toLocaleString('en-US', { maximumFractionDigits: price < 1 ? 6 : 2 }));
         }
         if (chgEl) {
+            // 🔧 v289.14: تغییر ۲۴h در خط پایین (gm-meta-chg) — رنگ کلاس متفاوت.
             const cls = pct > 0.01 ? 'up' : (pct < -0.01 ? 'down' : 'flat');
             const sign = pct > 0 ? '▲' : (pct < 0 ? '▼' : '●');
-            chgEl.className = 'gm-chg ' + cls;
-            chgEl.textContent = sign + ' ' + toPersianDigits(Math.abs(pct).toFixed(2)) + '٪ (۲۴ساعت)';
+            chgEl.className = 'gm-meta-chg ' + cls;
+            chgEl.textContent = sign + ' ' + toPersianDigits(Math.abs(pct).toFixed(2)) + '٪ تغییر ۲۴ ساعت';
         }
         if (timeEl) {
             const src = entry.source || '';
             // زمان آپدیت واقعی (ts کش)، نه زمان نمایش
             const ageMin = Math.round((Date.now() - entry.ts) / 60000);
             const ageTxt = ageMin < 1 ? 'هم‌اکنون' : (ageMin + ' دقیقه پیش');
-            timeEl.textContent = 'آپدیت: ' + ageTxt + (src ? ' · منبع: ' + src : '');
+            timeEl.textContent = '🔄 آخرین آپدیت: ' + ageTxt + (src ? ' · ' + src : '');
         }
         if (canvas && Array.isArray(entry.klines) && entry.klines.length) {
             if (loadEl) loadEl.style.display = 'none';
@@ -33094,8 +33117,8 @@ function drawGmCandles(canvas, klines) {
     const cw = innerW / candles.length;
     const bodyW = Math.max(1.5, cw * 0.62);
     ctx.lineWidth = Math.max(1, cw * 0.12);
-    // ── خطوط راهنمای افقی نازک برای max/min (کم‌رنگ) ──
-    ctx.strokeStyle = 'rgba(120,140,160,0.18)';
+    // ── خطوط راهنمای افقی نازک برای max/min (روی مشکی — کم‌رنگ خاکستری روشن) ──
+    ctx.strokeStyle = 'rgba(139,148,158,0.28)';
     ctx.lineWidth = 1;
     ctx.setLineDash([3, 4]);
     ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(W - padR, padT); ctx.stroke();
@@ -33113,8 +33136,9 @@ function drawGmCandles(canvas, klines) {
         const yO = padT + (1 - (cnd.o - minP) / range) * innerH;
         const yC = padT + (1 - (cnd.c - minP) / range) * innerH;
         const up = cnd.c >= cnd.o;
-        const col = up ? '#2e7d32' : '#c62828';
-        const fill = up ? '#43a047' : '#e53935';
+        // 🔧 v289.14: رنگ‌های روشن‌تر برای وضوح روی پس‌زمینه مشکی.
+        const col = up ? '#26a69a' : '#ef5350';
+        const fill = up ? '#26a69a' : '#ef5350';
         ctx.strokeStyle = col;
         ctx.fillStyle = fill;
         // سایه (ویک) — نازک
@@ -33132,8 +33156,8 @@ function drawGmCandles(canvas, klines) {
         ctx.closePath();
         ctx.fill();
     }
-    // ── قیمت در سمت راست: max در بالا، min در پایین ──
-    ctx.fillStyle = '#37474f';
+    // ── قیمت در سمت راست: max در بالا، min در پایین (روشن روی مشکی) ──
+    ctx.fillStyle = '#c9d1d9';
     ctx.font = '600 10px sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
@@ -33150,7 +33174,7 @@ function drawGmCandles(canvas, klines) {
             return (d.getMonth() + 1) + '/' + d.getDate();
         }
     };
-    ctx.fillStyle = '#78909c';
+    ctx.fillStyle = '#8b949e';
     ctx.font = '9px sans-serif';
     ctx.textBaseline = 'bottom';
     // تاریخ شروع (قدیمی‌ترین) در سمت چپِ ردیف پایین
@@ -33161,7 +33185,7 @@ function drawGmCandles(canvas, klines) {
     ctx.fillText(fmtDate(lastT), W - padR - 3, H - 2);
     // برچسب «۶ ماه» در وسط ردیف پایین
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#90a4ae';
+    ctx.fillStyle = '#6e7681';
     ctx.fillText('۶ماه', W / 2, H - 2);
 }
 
