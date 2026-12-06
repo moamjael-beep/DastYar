@@ -1546,16 +1546,17 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 /* ════════════════════════════════════════════════════════════════
    🔧 v287.9-۲: استایل منوی «بازار جهانی»
    ════════════════════════════════════════════════════════════════ */
-.gm-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 10px; padding: 10px; margin: 6px 0; box-shadow: 0 1px 3px rgba(0,0,0,0.06); }
-.gm-card-row { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
-.gm-info { flex: 1; min-width: 120px; }
+.gm-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 12px; padding: 12px; margin: 8px 0; box-shadow: 0 2px 6px rgba(0,0,0,0.07); }
+.gm-card-row { display: flex; align-items: center; gap: 10px; flex-wrap: nowrap; overflow: hidden; }
+.gm-info { flex: 1; min-width: 0; overflow: hidden; }
 .gm-name { font-weight: 700; font-size: 14px; color: #1a237e; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .gm-price { font-size: 18px; font-weight: 700; margin-top: 2px; direction: ltr; text-align: right; }
 .gm-chg { font-size: 12px; font-weight: 700; padding: 2px 7px; border-radius: 10px; display: inline-block; margin-top: 2px; direction: ltr; }
 .gm-chg.up { background: #e8f5e9; color: #2e7d32; }
 .gm-chg.down { background: #ffebee; color: #c62828; }
 .gm-chg.flat { background: #f5f5f5; color: #666; }
-.gm-chart-box { width: 160px; height: 80px; background: #fafafa; border: 1px solid #eee; border-radius: 6px; position: relative; flex-shrink: 0; }
+/* 🔧 v289.13: کندل‌ها بزرگتر، واضح (DPR-aware) و زیباتر. */
+.gm-chart-box { width: 100%; height: 180px; background: linear-gradient(180deg,#fafbfc,#f3f5f8); border: 1px solid #e3e8ef; border-radius: 8px; position: relative; flex-shrink: 0; margin-top: 8px; overflow: hidden; }
 .gm-chart-box canvas { width: 100%; height: 100%; display: block; }
 .gm-chart-loading { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; font-size: 10px; color: #999; }
 .gm-time { font-size: 10px; color: #999; margin-top: 4px; }
@@ -1573,7 +1574,7 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .gm-add-row select, .gm-add-row input { padding: 4px 8px; border: 1px solid #bbb; border-radius: 4px; font-size: 12px; }
 .gm-add-row input { width: 110px; direction: ltr; }
 @media (max-width: 420px) {
-    .gm-chart-box { width: 100%; height: 70px; }
+    .gm-chart-box { width: 100%; height: 150px; }
 }
 .btn {
     flex: 1;
@@ -4011,6 +4012,35 @@ body.locked .header-actions button {
 /* 🔧 وقتی تسک هم پین و هم فوری است */
 .item.pinned-task.urgent-task {
     box-shadow: 0 2px 6px rgba(0,0,0,0.12);
+}
+/* 🔧 v289.13 (الزام کاربر): تیک «ادامه خط» — باکس تسک دو‌رنگ با مرز اریب.
+     سمت چپ = رنگ اصلی، سمت راست = طیف کمرنگ‌تر همان رنگ. با یک ::after که
+     نیمهٔ راست را با gradient مورب سفیدِ نیمه‌شفاف پوشش می‌دهد (روی هر رنگی
+     کار می‌کند: سبز/زرد/نارنجی/قرمز). خط مرز اریب در وسط با یک نوار باریک
+     تیره‌تر نشان داده می‌شود. */
+.item.partial-done::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    /* نیمهٔ راست (در RTL یعنی سمت چپ بصری؟ نه — فیزیکی راست) کمرنگ شود.
+       gradient مورب: از گوشهٔ بالا-راست به پایین-وسط. */
+    background: linear-gradient(to left, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.42) 48%, rgba(255,255,255,0) 52%, rgba(255,255,255,0) 100%);
+    /* خط مرز اریب نازک تیره در وسط */
+    border-right: 2px solid rgba(0,0,0,0.28);
+    clip-path: polygon(50% 0, 100% 0, 100% 100%, 60% 100%);
+    border-radius: inherit;
+}
+/* نشان کوچک «⏳» در گوشهٔ راست برای وضوح بیشتر */
+.item.partial-done::before {
+    content: '⏳';
+    position: absolute;
+    top: 3px;
+    left: 6px;
+    font-size: 11px;
+    z-index: 2;
+    pointer-events: none;
+    text-shadow: 0 1px 2px rgba(0,0,0,0.4);
 }
 
 /* ============ 📝 صفحه یادداشت ============ */
@@ -7087,7 +7117,7 @@ body.locked .header-actions button {
             <div class="inb-text" id="inbText">—</div>
         </div>
         <div class="inb-actions">
-            <button type="button" class="inb-btn primary" id="inbDoneBtn">انجام شد ✓</button>
+            <button type="button" class="inb-btn primary" id="inbDoneBtn">رفتن →</button>
             <button type="button" class="inb-btn" id="inbCloseBtn">بستن</button>
         </div>
     </div>
@@ -10331,6 +10361,9 @@ function migrateItem(item) {
 
     // 🔧 فیلد فوری (Urgent) — بررسی با == برای پذیرش مقادیر قدیمی
     if (item.urgent == true && !out.done) out.urgent = true;
+
+    // 🔧 v289.13: تیک «ادامه خط» (partialDone) — انجام بخشی از کار.
+    if (item.partialDone == true && !out.done) out.partialDone = true;
 
     // 🔧 v133: حالت «لغوشده» (cancelled)
     // فقط در صورتی کپی می‌شود که تسک انجام‌نشده باشد (یک تسک هم done و هم cancelled نباشد)
@@ -15942,7 +15975,7 @@ function renderTasksView(groupId) {
         // 🔧 اگر تسک فوری است، کلاس urgent-task اضافه کن (نوار زرد در سمت چپ)
         // 🔧 بررسی دقیق === true تا تسک‌هایی که urgent ندارند یا false شده‌اند
         // قطعاً نوار زرد نداشته باشند.
-        div.className = `item ${level}` + (expandedId === item.id ? ' expanded' : '') + (item.pinned === true ? ' pinned-task' : '') + (item.urgent === true ? ' urgent-task' : '') + (item.done == true ? ' done' : '') + (item.cancelled == true ? ' cancelled' : '') + (item.suspended == true ? ' suspended' : '');
+        div.className = `item ${level}` + (expandedId === item.id ? ' expanded' : '') + (item.pinned === true ? ' pinned-task' : '') + (item.urgent === true ? ' urgent-task' : '') + (item.partialDone === true ? ' partial-done' : '') + (item.done == true ? ' done' : '') + (item.cancelled == true ? ' cancelled' : '') + (item.suspended == true ? ' suspended' : '');
         div.dataset.id = item.id;
 
         const row = document.createElement('div');
@@ -16041,6 +16074,7 @@ function renderTasksView(groupId) {
             <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select>${taskSubgroupSelectorHtml(item) ? ' <span class="detail-label">زیرگروه:</span>' + taskSubgroupSelectorHtml(item) : ''}</div>
             ${(() => { const _ng = getGroupById(item.groupId || ''); const _code = _ng && _ng.netCode; if (_code && (item.netId || item.netAssigneeId)) { const _members = netAssigneeMembersFor(_code); const _isCreator = item.netOwnerId === netMyUid() || item.netOwner === NET_STATE.myName; const _isAssignee = (item.netAssigneeId || '') === netMyUid(); if (_members.length) { /* 🔧 R (v265): ویرایش مسئول برای «تمام» تسک‌های شبکه‌ای — الزام کاربر */ const _cur = item.netAssigneeId || ''; const _inList = _cur && _members.some(m => m.user_id === _cur); const _opts = (!_cur ? '<option value="" selected>— انتخاب عضو —</option>' : '') + _members.map(m => '<option value="' + escA(m.user_id) + '"' + (m.user_id === _cur ? ' selected' : '') + '>' + escapeHtml(m.display_name) + (m.user_id === netMyUid() ? ' (من)' : '') + '</option>').join('') + ((_cur && !_inList) ? '<option value="' + escA(_cur) + '" selected>' + escapeHtml(item.netAssignee || 'عضو') + '</option>' : ''); return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><select class="group-selector" data-tid="' + escA(item.id) + '" onchange="if(this.value) netChangeAssignee(this.getAttribute(\'data-tid\'), this.value)">' + _opts + '</select></div>'; } if (item.netAssignee) { return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><span class="detail-value">' + escapeHtml(item.netAssignee) + '</span></div>'; } } return ''; })()}
             <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>نمایش در گروه فوری</span></label></div>
+            <div class="detail-row urgent-toggle-row"><span class="detail-label">⏳ ادامه خط:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.partialDone ? 'checked' : ''} onchange="toggleTaskPartialDone('${item.id}')"> <span>انجام بخشی از کار — باکس تسک دو‌رنگ با مرز اریب می‌شود</span></label></div>
             ${(() => { const tc = item.contactId ? getContactById(item.contactId) : null; return `<div class="detail-row detail-contact-row"><span class="detail-label">👤 شخص:</span><span class="detail-value">${tc ? escapeHtml(tc.name) + (tc.company ? ' — ' + escapeHtml(tc.company) : '') + (tc.primaryPhone ? ' • ' + escapeHtml(tc.primaryPhone) : '') : 'بدون شخص'}</span><button class="detail-contact-edit-btn" onclick="event.stopPropagation(); changeTaskContact('${item.id}')" title="${tc ? 'ویرایش/تغییر شخص' : 'افزودن شخص'}">✏️</button></div>`; })()}
             <div class="item-actions">${
                 // 🔧 v133: دکمه‌ها بسته به حالت تسک متفاوت‌اند
@@ -16367,6 +16401,10 @@ function toggleDone(id) {
         // 🔧 فوری بودن هم کاملاً حذف می‌شود (delete + null)
         try { delete item.urgent; } catch(e) {}
         item.urgent = null;
+        // 🔧 v289.13: «ادامه خط» هم هنگام انجام‌شدن پاک می‌شود (تسک انجام‌شده
+        //   دیگر «بخشی از کار» نیست — تمام شده).
+        try { delete item.partialDone; } catch(e) {}
+        item.partialDone = null;
     } else {
         // EXPLICITLY clear all completion-related fields when reverting.
         // Use BOTH delete AND = null to be absolutely sure the field is cleared.
@@ -16568,6 +16606,37 @@ function toggleTaskUrgent(id) {
         window.scrollTo(0, savedScrollY);
     }, 50);
     showToast(item.urgent === true ? '🚨 فوری شد' : 'فوری برداشته شد');
+    if (navigator.vibrate) navigator.vibrate(20);
+}
+
+// 🔧 v289.13 (الزام کاربر): تیک «ادامه خط» — انجام بخشی از کار. وقتی روشن
+//   باشد، باکس بیرونی تسک در نمایش گروهی دو‌رنگ با یک مرز اریب در وسط می‌شود:
+//   سمت چپ = رنگ اصلی تسک (سطح فوریت)، سمت راست = طیف کمرنگ‌تر همان رنگ.
+//   این فقط یک نشان بصری است و وضعیت done را تغییر نمی‌دهد.
+function toggleTaskPartialDone(id) {
+    const items = getDB();
+    const item = items.find(i => i.id === id);
+    if (!item) return;
+    if (isServerEvTask(item)) { evServerEvGuardToast(); return; }
+    if (item.partialDone === true) {
+        try { delete item.partialDone; } catch(e) {}
+        item.partialDone = null;
+    } else {
+        item.partialDone = true;
+    }
+    setDB(items);
+    if (item.netId) netSyncTaskFromMain(item);
+    var savedScrollY = window.scrollY;
+    if (typeof sortableInstance !== 'undefined' && sortableInstance) {
+        try { sortableInstance.destroy(); } catch(e) {}
+        sortableInstance = null;
+    }
+    render();
+    setTimeout(function() {
+        initSortable();
+        window.scrollTo(0, savedScrollY);
+    }, 50);
+    showToast(item.partialDone === true ? '⏳ ادامه خط — بخشی از کار انجام شد' : 'ادامه خط برداشته شد');
     if (navigator.vibrate) navigator.vibrate(20);
 }
 
@@ -17965,13 +18034,16 @@ function showInpageNotifBanner(opts) {
     banner.classList.toggle('overdue', !!opts.isOverdue);
     banner.classList.add('show');
     _inpageNotifBannerCurrentItem = opts;
-    // دکمهٔ «انجام شد» → تسک را done کن و بنر را ببند
+    // 🔧 v289.13 (الزام کاربر): دکمهٔ «رفتن» → به‌جای انجام‌دادن تسک، جزئیات
+    //   همان نوتیف (همان تسک) را باز می‌کند. کاربر گفت: «چرا هنوز در نوتیفیکیشن
+    //   ها انجام شد میآید من گفتم تبدیل به رفتن شود و ما را به جزییات آن نوتیف
+    //   ببرد». بنر بسته می‌شود و کاربر به صفحهٔ تسک با جزئیات باز هدایت می‌شود.
     doneBtn.onclick = function() {
         try {
             if (opts.itemId) {
-                markItemDoneById(opts.itemId);
+                openItemDetailsFromNotif(opts.itemId);
             }
-        } catch(e) { console.warn('[InpageNotif] mark done failed', e); }
+        } catch(e) { console.warn('[InpageNotif] open details failed', e); }
         hideInpageNotifBanner();
     };
     closeBtn.onclick = function() { hideInpageNotifBanner(); };
@@ -18006,6 +18078,39 @@ function markItemDoneById(itemId) {
             }
         }
     } catch(e) { console.warn('[InpageNotif] markItemDoneById failed', e); }
+}
+
+// 🔧 v289.13 (الزام کاربر): باز کردن جزئیات تسکِ یک نوتیف — کاربر روی «رفتن»
+//   زده و باید به جزئیات همان نوتیف برود. این تابع: ۱) تسک را با itemId پیدا
+//   می‌کند، ۲) اگر مودال/منوی فعالی باز است می‌بندد، ۳) به گروه تسک می‌رود،
+//   ۴) جزئیات تسک را باز می‌کند (expanded). اگر تسک پیدا نشد، toast می‌دهد.
+function openItemDetailsFromNotif(itemId) {
+    try {
+        var db = getDB();
+        var item = null;
+        for (var i = 0; i < db.length; i++) {
+            if (db[i].id === itemId) { item = db[i]; break; }
+        }
+        if (!item) { showToast('تسک پیدا نشد — ممکن است حذف شده باشد'); return; }
+        var gid = item.groupId || 'all';
+        // بستن هر مودال/منوی باز (مثل bell settings) تا به صفحهٔ تسک برسیم.
+        try {
+            var bell = document.getElementById('bellSettingsOverlay');
+            if (bell) bell.remove();
+        } catch(e) {}
+        // ناوبری به گروه تسک + باز کردن جزئیات.
+        currentView = 'tasks';
+        currentGroupId = gid;
+        currentSubgroupId = null;
+        expandedId = itemId;
+        navReplace({ view: 'tasks', groupId: gid, expandedId: itemId });
+        render();
+        // اسکرول به تسک بعد از رندر.
+        setTimeout(function() {
+            var el = document.querySelector('.item[data-id="' + itemId + '"]');
+            if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 150);
+    } catch(e) { console.warn('[InpageNotif] openItemDetailsFromNotif failed', e); }
 }
 
 // 🔧 v201: گرم کردن AudioContext در اولین تعامل کاربر.
@@ -27790,7 +27895,7 @@ async function doProductSearch() {
         const resp = await fetch(ep, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
-            body: JSON.stringify({ list1: list1, list2: list2, notList: notList, max: 20 }),
+            body: JSON.stringify({ list1: list1, list2: list2, notList: notList, max: 100 }),
         });
         const data = await resp.json();
         if (data && data.ok) {
@@ -27840,6 +27945,18 @@ function renderProductResults(data, q) {
         html += '<div style="font-size:10px; color:#999; margin-top:8px;">⚠️ ' + toPersianNumber(data.errors.length) + ' صفحه قابل دسترسی نبود (مثلاً 403/429 از سایت‌های بزرگ).</div>';
     }
     res.innerHTML = html;
+    // 🔧 v289.13 (الزام کاربر): پایین صفحه جستجوی کالا به پایین اسکرول شود تا
+    //   نتایج دیده شوند. قبلاً فقط status بالا آپدیت می‌شد و کاربر باید دستی
+    //   اسکرول می‌کرد. حالا پس از رندر، psResults به پایین می‌رود.
+    try {
+        setTimeout(function() {
+            const box = document.getElementById('psResults');
+            if (box) box.scrollTop = box.scrollHeight;
+            // همچنین کل مودال را اسکرول کن تا results دیده شوند.
+            const modal = document.querySelector('#productSearchOverlay .modal');
+            if (modal) modal.scrollTop = modal.scrollHeight;
+        }, 60);
+    } catch(e) {}
 }
 
 
@@ -31580,18 +31697,20 @@ function closeHamburgerMenuSilent() {
 const WEATHER_KEY = 'yadavar_weather_v1';
 // 🔧 v289.4-۲ (الزام کاربر): جدول دما → رنگ. ۵ باند پیش‌فرض:
 //   -100..-3  : آبی یخی (سردی شدید)
-//   -2..7     : آبی (سرد)
-//   8..17     : نارنجی (خنک تا معتدل)
-//   18..27    : صورتی (گرم)
+//   -3..8     : آبی (سرد)
+//   8..18     : نارنجی (خنک تا معتدل)
+//   18..28    : صورتی (گرم)
 //   28..100   : قرمز (داغ)
-//   ملاحظه: بین باندها فاصلهٔ ۱ درجه‌ای (مثلاً -3 تا -2 و 7 تا 8) هست؛ کف هر
-//   باند در مهاجرت getWeatherState با سقف باند قبلی پر می‌شود تا پیوسته شود.
+//   🔧 v289.13 (الزام کاربر — «تمام جدول را همیشه رعایت کن»): باندها پیوسته
+//   شدند (سقف هر باند = کف باند بعدی) تا هیچ دمایی بین باندها جا نماند و به‌
+//   اشتباه قرمز (آخرین باند) نیفتد. قبلاً شکاف‌های ۱ درجه‌ای بود (۱۷، ۲۷، ۷،
+//   -۳) که به fallback می‌رفتند.
 const WEATHER_DEFAULT_TABLE = [
     { min: -100, max: -3, color: '#80DEEA', label: 'آبی یخی (زیر -۳)' },    // سردی شدید
-    { min: -2,   max: 7,  color: '#1976D2', label: 'آبی (-۲ تا ۷)' },         // سرد
-    { min: 8,    max: 17, color: '#FB8C00', label: 'نارنجی (۸ تا ۱۷)' },      // خنک تا معتدل
-    { min: 18,   max: 27, color: '#EC407A', label: 'صورتی (۱۸ تا ۲۷)' },      // گرم
-    { min: 28,   max: 100, color: '#E53935', label: 'قرمز (۲۸ تا ۱۰۰)' }     // داغ
+    { min: -3,   max: 8,  color: '#1976D2', label: 'آبی (-۳ تا ۸)' },         // سرد
+    { min: 8,    max: 18, color: '#FB8C00', label: 'نارنجی (۸ تا ۱۸)' },      // خنک تا معتدل
+    { min: 18,   max: 28, color: '#EC407A', label: 'صورتی (۱۸ تا ۲۸)' },      // گرم
+    { min: 28,   max: 100, color: '#E53935', label: 'قرمز (۲۸ به بالا)' }     // داغ
 ];
 
 function getWeatherState() {
@@ -31643,6 +31762,20 @@ function getWeatherState() {
         s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
         saveWeatherState(s);
     }
+    // 🔧 v289.13 (الزام کاربر — «تمام جدول را همیشه رعایت کن»): مهاجرت جدول
+    //   ۵-باندی قدیمی v289.4-۲ که شکاف داشت (۸..۱۷، ۱۸..۲۷ — دماهای ۱۷ و ۲۷
+    //   جا می‌ماندند) به جدول پیوسته جدید (۸..۱۸، ۱۸..۲۸). اگر جدول کاربر
+    //   دقیقاً پیش‌فرض قدیمیِ شکاف‌دار است، با پیش‌فرض پیوسته جایگزین می‌شود.
+    const isOld5BandGapped = s.table.length === 5 &&
+        s.table[0].min === -100 && s.table[0].max === -3 &&
+        s.table[1].min === -2 && s.table[1].max === 7 &&
+        s.table[2].min === 8 && s.table[2].max === 17 &&
+        s.table[3].min === 18 && s.table[3].max === 27 &&
+        s.table[4].min === 28 && s.table[4].max === 100;
+    if (isOld5BandGapped) {
+        s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
+        saveWeatherState(s);
+    }
     // 🔧 v289.2-۲ (الزام کاربر): اگر جدول کاربر ردیف «آبی یخی» ندارد (یعنی
     //   هیچ باندی با برچسب شامل «یخی» نیست) ولی کم‌دمای جدول از -۳ بالاتر است،
     //   یعنی سردی شدید پوشش داده نمی‌شود → ردیف آبی یخی پیش‌فرض را به ابتدا
@@ -31655,6 +31788,21 @@ function getWeatherState() {
         s.table.unshift({ min: -100, max: -3, color: '#80DEEA', label: 'آبی یخی (زیر -۳)' });
         if (s.table[1]) { s.table[1].min = -3; }
         saveWeatherState(s);
+    }
+    // 🔧 v289.13 (الزام کاربر — «چرا دمای ۸ درجه را صورتی هدر را کردی تمام
+    //   جدول را همیشه رعایت کن»): اگر جدول کاربر باند نارنجی ندارد (یعنی هیچ
+    //   باندی با برچسب شامل «نارنجی» نیست) ولی باند صورتی‌اش دمای ۸ را پوشش
+    //   می‌دهد (min صورتی ≤ ۸)، یعنی جدول قدیمی است و ۸ درجه به‌اشتباه صورتی
+    //   می‌شود. در این حالت جدول به پیش‌فرض ۵-باندی جدید بازنشانی می‌شود تا
+    //   ۸ درجه نارنجی بیاید. جدول‌های سفارشی درست (که باند نارنجی دارند) دست‌نخورده
+    //   می‌مانند.
+    const hasOrangeRow = s.table.some(function(r){ return r.label && r.label.indexOf('نارنجی') >= 0; });
+    if (!hasOrangeRow) {
+        const pinkRow = s.table.find(function(r){ return r.label && r.label.indexOf('صورتی') >= 0; });
+        if (pinkRow && (pinkRow.min != null) && pinkRow.min <= 8) {
+            s.table = JSON.parse(JSON.stringify(WEATHER_DEFAULT_TABLE));
+            saveWeatherState(s);
+        }
     }
     // 🔧 v288.0-۴: حالت نمایش هدر هوا (آیکن کمرنگ / گیف متحرک / هیچ).
     if (!s.headerMode) s.headerMode = 'icon';
@@ -31785,10 +31933,19 @@ async function fetchWeatherTemps(lat, lon) {
 // اعمال رنگ‌بندی هدر: یک‌سوم سمت راست (RTL) = دمای ۶صبح، دو‌سوم چپ = ۳بعدازظهر.
 // در RTL، «راست» = انتهای گرادیان (to left: ۰٪ سمت چپ، ۱۰۰٪ سمت راست).
 // پس: دو‌سوم چپ (۰–۶۶.۶۶٪) = رنگ ۳بعدازظهر؛ یک‌سوم راست (۶۶.۶۶–۱۰۰٪) = رنگ ۶صبح.
+// 🔧 v289.13 (الزام کاربر): اعداد هواشناسی در هدر/منو بدون اعشار و رند
+//   به پایین (floor) شوند. قبلاً Math.round بود (۸.۶ → ۹). حالا Math.floor
+//   (۸.۶ → ۸). این فقط برای نمایش است؛ weatherColorFor همچنان از مقدار واقعی
+//   استفاده می‌کند تا رنگ دقیقاً طبق جدول بیاید.
+function _floorTemp(t) {
+    if (t == null || isNaN(t)) return t;
+    return Math.floor(t);
+}
 function applyWeatherHeader(temp06, temp15) {
     const header = document.querySelector('.header');
     if (!header) return;
     const s = getWeatherState();
+    // 🔧 v289.13: رنگ از دمای واقعی (نه گردشده) — تا جدول کامل رعایت شود.
     const c06 = weatherColorFor(temp06, s.table);
     const c15 = weatherColorFor(temp15, s.table);
     const ct = s.cachedTemps || {};
@@ -31839,13 +31996,13 @@ function applyWeatherHeader(temp06, temp15) {
         if (temp15 != null) {
             const t15 = document.createElement('span');
             t15.className = 'hwg-temp hwg-temp-15';
-            t15.textContent = toPersianDigits(Math.round(temp15)) + '°';
+            t15.textContent = toPersianDigits(_floorTemp(temp15)) + '°';
             layer.appendChild(t15);
         }
         if (temp06 != null) {
             const t06 = document.createElement('span');
             t06.className = 'hwg-temp hwg-temp-06';
-            t06.textContent = toPersianDigits(Math.round(temp06)) + '°';
+            t06.textContent = toPersianDigits(_floorTemp(temp06)) + '°';
             layer.appendChild(t06);
         }
         // 🔧 v289.0-۷: نمایش یکسان هدر با منو — آیکون وضعیت + برچسب کوتاه
@@ -31893,13 +32050,13 @@ function applyWeatherHeader(temp06, temp15) {
     if (temp15 != null) {
         const t15 = document.createElement('span');
         t15.className = 'hwg-temp hwg-temp-15';
-        t15.textContent = toPersianDigits(Math.round(temp15)) + '°';
+        t15.textContent = toPersianDigits(_floorTemp(temp15)) + '°';
         layer.appendChild(t15);
     }
     if (temp06 != null) {
         const t06 = document.createElement('span');
         t06.className = 'hwg-temp hwg-temp-06';
-        t06.textContent = toPersianDigits(Math.round(temp06)) + '°';
+        t06.textContent = toPersianDigits(_floorTemp(temp06)) + '°';
         layer.appendChild(t06);
     }
 }
@@ -31995,13 +32152,13 @@ function renderWeatherPanel() {
         html += '<div class="weather-temp-card" style="background:' + (c06||'#888') + '">' +
             '<div class="t-icon">' + (w06 ? w06.icon : '') + '</div>' +
             '<div class="t-label">' + tmr + 'دمای ۶ صبح</div>' +
-            '<div class="t-val">' + (s.cachedTemps.temp06!=null ? toPersianDigits(s.cachedTemps.temp06.toFixed(1))+'°' : '—') + '</div>' +
+            '<div class="t-val">' + (s.cachedTemps.temp06!=null ? toPersianDigits(_floorTemp(s.cachedTemps.temp06))+'°' : '—') + '</div>' +
             (w06 ? '<div class="t-cond">' + escapeHtml(w06.label) + '</div>' : '') +
             '</div>';
         html += '<div class="weather-temp-card" style="background:' + (c15||'#888') + '">' +
             '<div class="t-icon">' + (w15 ? w15.icon : '') + '</div>' +
             '<div class="t-label">' + tmr + 'دمای ۳ بعدازظهر</div>' +
-            '<div class="t-val">' + (s.cachedTemps.temp15!=null ? toPersianDigits(s.cachedTemps.temp15.toFixed(1))+'°' : '—') + '</div>' +
+            '<div class="t-val">' + (s.cachedTemps.temp15!=null ? toPersianDigits(_floorTemp(s.cachedTemps.temp15))+'°' : '—') + '</div>' +
             (w15 ? '<div class="t-cond">' + escapeHtml(w15.label) + '</div>' : '') +
             '</div>';
         html += '</div>';
@@ -32678,16 +32835,18 @@ function renderGmCards() {
     for (const sym of s.symbols) {
         const c = gmCatalogEntry(sym);
         html += '<div class="gm-card" id="gmcard-' + sym + '">';
+        // 🔧 v289.13: اطلاعات هر نماد در یک خط — نام | قیمت | درصد | زمان | حذف.
+        //   flex-wrap:nowrap + overflow:hidden تا همه در یک ردیف بمانند.
         html += '<div class="gm-card-row">';
-        html += '<div class="gm-info"><div class="gm-name">' + c.icon + ' ' + escapeHtml(c.name) + ' <span style="font-size:10px;color:#999;font-weight:400;">(' + sym + ')</span></div>';
-        // 🔧 v289.0-۱۶: دکمهٔ حذف (×) در هر کارت — قبل از آپدیت/لود هم قابل حذف.
+        html += '<div class="gm-info"><div class="gm-name">' + c.icon + ' ' + escapeHtml(c.name) + ' <span style="font-size:10px;color:#999;font-weight:400;">(' + sym + ')</span></div></div>';
+        html += '<div class="gm-price" id="gmprice-' + sym + '" style="margin-top:0;">—</div>';
+        html += '<div style="flex-shrink:0;"><span class="gm-chg flat" id="gmchg-' + sym + '">—</span></div>';
+        html += '<div class="gm-time" id="gmtime-' + sym + '" style="flex-shrink:0;font-size:10px;color:#999;"></div>';
         html += '<button class="gm-card-del" onclick="removeGmSymbol(\'' + sym + '\')" title="حذف این نماد">×</button>';
-        html += '<div class="gm-price" id="gmprice-' + sym + '">—</div>';
-        html += '<div><span class="gm-chg flat" id="gmchg-' + sym + '">—</span></div>';
-        html += '<div class="gm-time" id="gmtime-' + sym + '"></div>';
         html += '</div>';
-        html += '<div class="gm-chart-box"><canvas id="gmchart-' + sym + '" width="320" height="160"></canvas><div class="gm-chart-loading" id="gmload-' + sym + '">در حال بارگذاری…</div></div>';
-        html += '</div>';
+        // 🔧 v289.13: canvas با DPR بالا — کندل‌ها واضح (نه تار). اندازه واقعی
+        //   کادر در drawGmCandles با getBoundingClientRect خوانده می‌شود.
+        html += '<div class="gm-chart-box"><canvas id="gmchart-' + sym + '"></canvas><div class="gm-chart-loading" id="gmload-' + sym + '">در حال بارگذاری…</div></div>';
         html += '</div>';
     }
     cont.innerHTML = html;
@@ -32897,12 +33056,24 @@ function startGmAutoRefresh() {
 }
 
 // رسم کندل‌های روزانه روی canvas (مینی‌چارت)
-// 🔧 v289.0-۸ (الزام کاربر): قیمت سمت راست، زمان/تاریخ پایین نمودار.
-//   کندل‌ها در ناحیهٔ داخلی با padding چپ/راست/بالا/پایین رسم می‌شوند تا
-//   متن روی نمودار نیفتد.
+// 🔧 v289.13 (الزام کاربر): کندل‌ها بزرگتر، واضح (DPR-aware — نه تار) و زیباتر.
+//   - canvas با نسبت پیکسل دستگاه (DPR) مقیاس می‌شود تا روی صفحه‌های رتینا
+//     تار نباشد.
+//   - کندل‌ها گردگلتر، با سایه نازک‌تر و بدنه پهن‌تر.
+//   - خطوط راهنما کم‌رنگ‌تر، فاصله بیشتر.
+//   - قیمت سمت راست، زمان/تاریخ پایین نمودار.
 function drawGmCandles(canvas, klines) {
+    if (!canvas) return;
+    // ── اندازه واقعی کادر (CSS pixels) + DPR برای وضوح ──
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const cssW = rect.width || canvas.clientWidth || 320;
+    const cssH = rect.height || canvas.clientHeight || 180;
+    canvas.width = Math.round(cssW * dpr);
+    canvas.height = Math.round(cssH * dpr);
     const ctx = canvas.getContext('2d');
-    const W = canvas.width, H = canvas.height;
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // مقیاس به DPR
+    const W = cssW, H = cssH;
     ctx.clearRect(0, 0, W, H);
     // هر کندل: [openTime, open, high, low, close, volume, ...]
     const candles = klines.map(k => ({
@@ -32912,13 +33083,27 @@ function drawGmCandles(canvas, klines) {
     if (!candles.length) return;
     let minP = Infinity, maxP = -Infinity;
     for (const cnd of candles) { if (cnd.l < minP) minP = cnd.l; if (cnd.h > maxP) maxP = cnd.h; }
+    // 🔧 حاشیه ۵٪ بالا/پایین تا کندل‌ها به لبه نچسبند.
+    const pad = (maxP - minP) * 0.05 || maxP * 0.02 || 1;
+    minP -= pad; maxP += pad;
     const range = (maxP - minP) || 1;
     // padding: چپ کم، راست برای قیمت، پایین برای تاریخ، بالا کمی فاصله.
-    const padL = 6, padR = 50, padT = 6, padB = 16;
+    const padL = 8, padR = 54, padT = 10, padB = 18;
     const innerW = W - padL - padR;
     const innerH = H - padT - padB;
     const cw = innerW / candles.length;
-    const bodyW = Math.max(1, cw * 0.6);
+    const bodyW = Math.max(1.5, cw * 0.62);
+    ctx.lineWidth = Math.max(1, cw * 0.12);
+    // ── خطوط راهنمای افقی نازک برای max/min (کم‌رنگ) ──
+    ctx.strokeStyle = 'rgba(120,140,160,0.18)';
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(W - padR, padT); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
+    // خط میانی
+    const midY = padT + innerH / 2;
+    ctx.beginPath(); ctx.moveTo(padL, midY); ctx.lineTo(W - padR, midY); ctx.stroke();
+    ctx.setLineDash([]);
     // ── کندل‌ها ──
     for (let i = 0; i < candles.length; i++) {
         const cnd = candles[i];
@@ -32928,29 +33113,33 @@ function drawGmCandles(canvas, klines) {
         const yO = padT + (1 - (cnd.o - minP) / range) * innerH;
         const yC = padT + (1 - (cnd.c - minP) / range) * innerH;
         const up = cnd.c >= cnd.o;
-        ctx.strokeStyle = up ? '#2e7d32' : '#c62828';
-        ctx.fillStyle = up ? '#66bb6a' : '#ef5350';
-        // سایه (ویک)
+        const col = up ? '#2e7d32' : '#c62828';
+        const fill = up ? '#43a047' : '#e53935';
+        ctx.strokeStyle = col;
+        ctx.fillStyle = fill;
+        // سایه (ویک) — نازک
+        ctx.lineWidth = Math.max(1, cw * 0.1);
         ctx.beginPath(); ctx.moveTo(x, yH); ctx.lineTo(x, yL); ctx.stroke();
-        // بدنه
-        const top = Math.min(yO, yC), bh = Math.max(1, Math.abs(yO - yC));
-        ctx.fillRect(x - bodyW / 2, top, bodyW, bh);
+        // بدنه — پهن‌تر با گوشه گرد
+        const top = Math.min(yO, yC), bh = Math.max(1.5, Math.abs(yO - yC));
+        const r = Math.min(bodyW / 3, 2);
+        ctx.beginPath();
+        ctx.moveTo(x - bodyW / 2 + r, top);
+        ctx.arcTo(x + bodyW / 2, top, x + bodyW / 2, top + r, r);
+        ctx.arcTo(x + bodyW / 2, top + bh, x + bodyW / 2 - r, top + bh, r);
+        ctx.arcTo(x - bodyW / 2, top + bh, x - bodyW / 2, top + bh - r, r);
+        ctx.arcTo(x - bodyW / 2, top, x - bodyW / 2 + r, top, r);
+        ctx.closePath();
+        ctx.fill();
     }
     // ── قیمت در سمت راست: max در بالا، min در پایین ──
-    ctx.fillStyle = '#666';
-    ctx.font = '9px sans-serif';
+    ctx.fillStyle = '#37474f';
+    ctx.font = '600 10px sans-serif';
     ctx.textAlign = 'right';
     ctx.textBaseline = 'top';
-    ctx.fillText(fmtPrice(maxP), W - 2, padT);
+    ctx.fillText(fmtPrice(maxP), W - 3, padT - 2);
     ctx.textBaseline = 'bottom';
-    ctx.fillText(fmtPrice(minP), W - 2, H - padB - 1);
-    // خطوط راهنمای افقی نازک برای max/min
-    ctx.strokeStyle = 'rgba(150,150,150,0.25)';
-    ctx.lineWidth = 1;
-    ctx.setLineDash([2, 3]);
-    ctx.beginPath(); ctx.moveTo(padL, padT); ctx.lineTo(W - padR, padT); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(padL, H - padB); ctx.lineTo(W - padR, H - padB); ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.fillText(fmtPrice(minP), W - 3, H - padB + 1);
     // ── زمان/تاریخ در پایین: اولین و آخرین کندل (بازهٔ ۶ ماه) ──
     const firstT = candles[0].t, lastT = candles[candles.length - 1].t;
     const fmtDate = (ts) => {
@@ -32961,18 +33150,19 @@ function drawGmCandles(canvas, klines) {
             return (d.getMonth() + 1) + '/' + d.getDate();
         }
     };
-    ctx.fillStyle = '#666';
+    ctx.fillStyle = '#78909c';
+    ctx.font = '9px sans-serif';
     ctx.textBaseline = 'bottom';
     // تاریخ شروع (قدیمی‌ترین) در سمت چپِ ردیف پایین
     ctx.textAlign = 'left';
-    ctx.fillText(fmtDate(firstT), padL, H - 1);
+    ctx.fillText(fmtDate(firstT), padL, H - 2);
     // تاریخ پایان (جدیدترین) در سمت راستِ ردیف پایین
     ctx.textAlign = 'right';
-    ctx.fillText(fmtDate(lastT), W - padR - 2, H - 1);
+    ctx.fillText(fmtDate(lastT), W - padR - 3, H - 2);
     // برچسب «۶ ماه» در وسط ردیف پایین
     ctx.textAlign = 'center';
-    ctx.fillStyle = '#888';
-    ctx.fillText('۶ماه', W / 2, H - 1);
+    ctx.fillStyle = '#90a4ae';
+    ctx.fillText('۶ماه', W / 2, H - 2);
 }
 
 // قالب‌بندی قیمت فشرده برای برچسب نمودار (مثلاً 56k, 2.6k, 299k)
