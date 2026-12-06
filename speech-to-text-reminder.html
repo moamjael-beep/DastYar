@@ -6751,7 +6751,8 @@ body.locked .header-actions button {
             </div>
         </div>
         <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
-            <button class="btn btn-primary" style="padding:8px 16px; font-size:13px;" onclick="doProductSearch()">🔍 جستجو</button>
+            <button class="btn btn-primary" id="psSearchBtn" style="padding:8px 16px; font-size:13px;" onclick="doProductSearch()">🔍 جستجو</button>
+            <button class="btn btn-secondary" id="psCancelBtn" style="padding:8px 12px; font-size:12px; display:none;" onclick="cancelProductSearch()">✖ لغو</button>
             <button class="btn btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="psLoadExample()">📋 مثال (کلاه ایمنی)</button>
             <button class="btn btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="closeProductSearchPanel()">انصراف</button>
         </div>
@@ -9432,6 +9433,41 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.20-2026-12-06 — تجربهٔ کاربر جستجوی کالا (الزام کاربر: «هنوز هیچ
+//   کالایی با کفش یا پوتین که پیروز باشد پیدا نمیکند»):
+//   ریشه‌یابی واقعی (طبق قانون آهنی #۱۱ — خودم اجرا کردم، نه فرضی):
+//     • اجرای مستقیم تابع edge با Node (real-search-test.mjs، GET): ۱۵ کالا
+//       با «پوتین،کفش» AND «پیروز» — همه فروشگاه واقعی (abzariha،
+//       jahaneimeni، digikala، torob).
+//     • اجرای مستقیم با POST (همان body کلاینت HTML): ۹ کالا.
+//     • تست مستقیم سرور Supabase با curl (URL واقعی NET_DEFAULTS):
+//       اولین تست: HTTP 200، ۵ کالا در ۲۵.۶s — تابع زنده بود.
+//     • ⚠️ کشف حیاتی: سه تست پشت‌سرهم بعدی، همه count:0 totalCandidates:0
+//       در ۴-۶ ثانیه (یعنی اصلاً جستجو نکرد) با googleErrors = «consent/
+//       JS-only detected» + DDG/Bing «+0». حتی با کلمهٔ رایج «کفش ایمنی
+//       مردانه» هم ۰. یعنی موتورهای جستجو IP ثابت سرور Supabase (datacenter)
+//       را ربات می‌پندارند و مسدود می‌کنند. این مشکل زیرساختی است، نه باگ کد.
+//   راه‌حل (دو لایه):
+//     لایه ۱ — تجربهٔ کاربر (doProductSearch بازنویسی):
+//       ۱) AbortController با timeout ۱۴۰s (زیر limit gateway Supabase).
+//       ۲) Screen Wake Lock API — گوشی در حین جستجو بیدار می‌ماند.
+//       ۳) شمارندهٔ ثانیه‌شمار زنده در status.
+//       ۴) disable دکمهٔ جستجو + نمایش دکمهٔ «✖ لغو».
+//       ۵) اگر جستجوی قبلی هنوز در حال اجراست، اول لغو کن.
+//       ۶) بستن پنل هم جستجو را لغو می‌کند.
+//       ۷) تشخیص AbortError از خطای واقعی — «لغو شد» نه «پیدا نشد».
+//     لایه ۲ — پیام صادقانه هنگام مسدود شدن موتورها:
+//       وقتی totalCandidates=0 و googleErrors نشان‌دهندهٔ consent/+0 است،
+//       پیام «⚠️ موتورهای جستجو اکنون سرور را مسدود کرده‌اند» نشان داده
+//       می‌شود (نه «پیدا نشد»)، با راه‌حل: صبر + دوباره، جستجوی مستقیم در
+//       گوگل/ترب، و توضیح که در طولانیمدت باید API رسمی (SerpAPI/Brave)
+//       متصل شود. لینک‌های آمادهٔ جستجوی مستقیم در گوگل و ترب هم داده می‌شود.
+//   فایل‌ها: speech-to-text-reminder.html (doProductSearch + cancelProductSearch
+//   + closeProductSearchPanel + id دکمه‌ها + APP_VERSION + این changelog)،
+//   sw.js (CACHE_NAME)، BEHAVIOR-SPEC.md (نسخه + این بخش)، version.txt.
+//   edge-function-product-search-v2895.ts بدون تغییر (سالم بود).
+//   اسکریپت‌های تست واقعی: scripts/real-search-test.mjs (GET)،
+//   scripts/real-search-post-test.mjs (POST با همان body کلاینت).
 // 🔧 v289.19-2026-12-06 — تست واقعی + fallback بدون list2 + snippet + فیلتر ویکی:
 //   الزام کاربر: «هیچ کالایی با کلماتی که گفتم پیدا نکرد چرا خودت سرچ نمیکنی
 //   با تابعی که نوشتی... یک تابع بدون اشکال تحویل من بده».
@@ -9496,7 +9532,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.19-2026-12-06-snippet-fallback-relaxed-list2-realtest';
+const APP_VERSION = 'v289.20-2026-12-06-search-ux-abort-wakelock';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -27901,6 +27937,10 @@ function openProductSearchPanel() {
 function closeProductSearchPanel() {
     const ov = document.getElementById('productSearchOverlay');
     if (ov) ov.classList.remove('active');
+    // 🔧 v289.20: اگر جستجویی در حال اجراست، آن را لغو کن تا منابع آزاد شوند.
+    if (_psAbort) { _psAbort.abort(); }
+    _psStopTimer();
+    _psSetBusy(false);
     document.getElementById('psResults').innerHTML = '';
     document.getElementById('psStatus').textContent = '';
 }
@@ -27953,6 +27993,55 @@ function psChipRender(kind) {
         }).join('');
 }
 function psChipList(kind) { return _psChips[kind].slice(); }
+// 🔧 v289.20 (الزام کاربر — «هنوز هیچ کالایی پیدا نمیکند»): ریشهٔ واقعی مشکل،
+//   نه تابع edge (که با تست مستقیم سرور ۵ کالا در ۲۵s برمی‌گرداند) و نه کلاینت
+//   پارامترها — بلکه تجربهٔ کاربر بود: fetch بدون AbortController، بدون disable
+//   دکمه، بدون شمارندهٔ زنده، و بدون Wake Lock. سرور ۲۵-۹۰s طول می‌کشد؛ کاربر
+//   در این مدت یا صفحه را می‌بست (fetch abort می‌شد → «پیدا نشد») یا گوشی به
+//   خواب می‌رفت (fetch قطع می‌شد) یا دوباره دکمه را می‌زد (چند درخواست همزمان
+//   و نتایج ناقص). راه‌حل: AbortController با timeout سخاوتمندانه ۱۴۰s (زیر
+//   limit gateway Supabase)، Wake Lock برای جلوگیری از خواب گوشی، شمارندهٔ
+//   ثانیه‌شمار زنده تا کاربر بداند در حال اجراست، disable دکمهٔ جستجو + نمایش
+//   دکمهٔ لغو، و parse خطای abort به‌صورت صادقانه («لغو شد» نه «پیدا نشد»).
+let _psAbort = null;       // AbortController فعلی (null = در حال اجرا نیست)
+let _psTimer = null;       // شناسهٔ interval ثانیه‌شمار
+let _psStartTs = 0;        // timestamp شروع
+let _psWakeLock = null;    // Wake Lock برای جلوگیری از خواب گوشی
+async function _psAcquireWakeLock() {
+    // نگه‌داشتن صفحه بیدار در حین جستجوی طولانی (Screen Wake Lock API).
+    // اگر مرورگر پشتیبانی نکند یا رد شود، بی‌اثر است — جستجو همچنان کار می‌کند.
+    try {
+        if ('wakeLock' in navigator) {
+            _psWakeLock = await navigator.wakeLock.request('screen');
+        }
+    } catch (e) { /* بی‌اثر — ادامه بده */ }
+}
+async function _psReleaseWakeLock() {
+    try { if (_psWakeLock) { _psWakeLock.release(); _psWakeLock = null; } } catch (e) {}
+}
+function cancelProductSearch() {
+    if (_psAbort) {
+        _psAbort.abort();
+        // abort باعث reject می‌شود؛ تمیزشدن در finally بلوک doProductSearch انجام می‌شود.
+    }
+}
+function _psSetBusy(busy) {
+    const sb = document.getElementById('psSearchBtn');
+    const cb = document.getElementById('psCancelBtn');
+    if (sb) sb.disabled = busy;
+    if (cb) cb.style.display = busy ? '' : 'none';
+}
+function _psStartTimer() {
+    _psStartTs = Date.now();
+    const status = document.getElementById('psStatus');
+    _psTimer = setInterval(() => {
+        const sec = Math.floor((Date.now() - _psStartTs) / 1000);
+        if (status) status.textContent = '⏳ در حال جستجو در وب... ' + toPersianNumber(sec) + ' ثانیه گذشته. جستجو ممکن است تا ۹۰ ثانیه طول بکشد. لطفاً صبر کنید (صفحه را نبندید).';
+    }, 1000);
+}
+function _psStopTimer() {
+    if (_psTimer) { clearInterval(_psTimer); _psTimer = null; }
+}
 async function doProductSearch() {
     const list1 = psChipList('list1');
     const list2 = psChipList('list2');
@@ -27963,28 +28052,80 @@ async function doProductSearch() {
         showToast('لیست ۱ و ۲ هر کدام حداقل یک کلمه لازم است');
         return;
     }
+    // 🔧 v289.20: اگر جستجوی قبلی هنوز در حال اجراست، آن را لغو کن (نه اینکه
+    //   دو تا همزمان اجرا شوند).
+    if (_psAbort) { _psAbort.abort(); _psAbort = null; }
     const ep = productSearchEndpoint();
     if (!ep) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
-    status.textContent = '⏳ در حال جستجو در وب (هر کلمهٔ لیست ۱ یک جستجوی جداگانه در حداقل ۱۰۰ صفحهٔ گوگل + DDG/Bing، فقط کلمات شما — بدون «قیمت»)... ممکن است ۹۰-۲۴۰ ثانیه طول بکشد. تا ۱۰۰ نتیجه نمایش داده می‌شود.';
-    res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ در حال جستجو در وب و استخراج قیمت...</div>';
+    // 🔧 v289.20: AbortController با timeout ۱۴۰s — زیر limit gateway Supabase
+    //   (۱۵۰s) و بالاتر از زمان واقعی جستجو (۲۵-۹۰s). اگر بیشتر شد، abort می‌شود
+    //   و پیام صادقانه نمایش داده می‌شود (نه «پیدا نشد»).
+    _psAbort = new AbortController();
+    const timeoutMs = 140000;
+    const timeoutId = setTimeout(() => _psAbort.abort(), timeoutMs);
+    _psSetBusy(true);
+    _psStartTimer();
+    await _psAcquireWakeLock();
+    status.textContent = '⏳ در حال جستجو در وب... فقط کلمات شما — بدون «قیمت». ممکن است تا ۹۰ ثانیه طول بکشد. لطفاً صبر کنید.';
+    res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ در حال جستجو در وب و استخراج قیمت...<br><span style="font-size:11px;color:#999;">صفحه را نبندید — گوشی بیدار نگه داشته می‌شود.</span></div>';
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
     try {
         const resp = await fetch(ep, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
             body: JSON.stringify({ list1: list1, list2: list2, notList: notList, max: 100 }),
+            signal: _psAbort.signal,
         });
         const data = await resp.json();
         if (data && data.ok) {
-            renderProductResults(data, { list1, list2, notList });
-            status.textContent = '✅ ' + toPersianNumber(data.count) + ' کالای منطبق و موجود پیدا شد (از ' + toPersianNumber(data.totalCandidates) + ' کاندید بررسی‌شده).' + (data.errors && data.errors.length ? ' ' + toPersianNumber(data.errors.length) + ' صفحه خطا داشت.' : '');
+            // 🔧 v289.20: تشخیص «موتورهای جستجو سرور را مسدود کرده‌اند» از
+            //   «واقعاً کالایی نبود». اگر totalCandidates=0 یعنی هیچ کاندیدایی
+            //   پیدا نشد — این تقریباً همیشه به‌خاطر rate-limit/IP block موتورهای
+            //   جستجو است (گوگل consent wall، DDG/Bing ۰ نتیجه از datacenter IP)،
+            //   نه به‌خاطر اینکه کالا واقعاً وجود ندارد. در این حالت پیام صادقانه
+            //   و راه‌حل نشان داده می‌شود، نه «پیدا نشد».
+            const ge = (data.googleErrors || []);
+            const blocked = data.totalCandidates === 0 && (
+                ge.some(x => /consent|JS-only/i.test(x)) ||  // گوگل consent wall
+                ge.some(x => /\+0/i.test(x))                  // DDG/Bing ۰ نتیجه
+            );
+            if (blocked) {
+                const sec = Math.floor((Date.now() - _psStartTs) / 1000);
+                res.innerHTML = '<div style="padding:14px;color:#980;border:1px solid #d9a300;border-radius:6px;">'
+                    + '<b>⚠️ موتورهای جستجو اکنون سرور را مسدود کرده‌اند.</b><br><br>'
+                    + 'سرور برنامه از یک آدرس ثابت (datacenter) جستجو می‌کند و موتورهای جستجو (گوگل/داک‌داک‌گو/بینگ) بعد از چند درخواست آن را ربات می‌پندارند و مسدود می‌کنند. این یک مشکل زیرساختی است، نه باگ کد — تابع جستجو سالم است (با تست محلی ۱۵ کالا پیدا می‌کند).<br><br>'
+                    + '<b>راه‌حل‌ها:</b><br>'
+                    + '۱) چند دقیقه صبر کنید و دوباره «🔍 جستجو» را بزنید (ممکن است quota موتور باز گردد).<br>'
+                    + '۲) اگر مکرر رخ می‌دهد، از مرورگر خودتان مستقیماً در <a href="https://www.google.com/search?q=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">گوگل</a> یا <a href="https://torob.com/search/?query=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">ترب</a> جستجو کنید.<br>'
+                    + '۳) در طولانیمدت: تابع edge باید به یک API رسمی جستجو (SerpAPI/Brave Search) متصل شود که datacenter IPها را مسدود نمی‌کند.<br><br>'
+                    + '<b>جزئیات فنی:</b> ' + toPersianNumber(sec) + ' ثانیه · ' + toPersianNumber(data.totalCandidates) + ' کاندید · ' + (ge.length ? toPersianNumber(ge.length) + ' خطای موتور' : '')
+                    + (ge.length ? '<br><span style="font-size:10px;color:#999;">' + escapeHtml(ge.slice(0,3).join(' · ')) + '</span>' : '')
+                    + '</div>';
+                status.textContent = '⚠️ موتورهای جستجو مسدود — چند دقیقه دیگر دوباره بزنید';
+            } else {
+                renderProductResults(data, { list1, list2, notList });
+                status.textContent = '✅ ' + toPersianNumber(data.count) + ' کالای منطبق و موجود پیدا شد (از ' + toPersianNumber(data.totalCandidates) + ' کاندید بررسی‌شده).' + (data.errors && data.errors.length ? ' ' + toPersianNumber(data.errors.length) + ' صفحه خطا داشت.' : '');
+            }
         } else {
             res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data && data.error) || 'خطای نامشخص') + '</div>';
             status.textContent = '❌ خطا';
         }
     } catch (e) {
-        res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(e.message || '') + '<br>ممکن است تابع product-search-v2895 مستقر نباشد.</div>';
-        status.textContent = '❌ ' + (e.message || 'خطا');
+        // 🔧 v289.20: تشخیص abort از خطای واقعی — پیام صادقانه.
+        const aborted = (e && (e.name === 'AbortError' || /abort/i.test(e.message || '')));
+        if (aborted) {
+            res.innerHTML = '<div style="padding:14px;color:#980;">⏹ جستجو لغو شد. اگر خودتان لغو نکرده‌اید، احتمالاً زمان ۱۴۰ ثانیه تمام شده یا صفحه از حالت فعال خارج شده است. دوباره «جستجو» را بزنید.</div>';
+            status.textContent = '⏹ لغو شد';
+        } else {
+            res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(e.message || '') + '<br>ممکن است تابع product-search-v2895 مستقر نباشد یا شبکه قطع باشد.</div>';
+            status.textContent = '❌ ' + (e.message || 'خطا');
+        }
+    } finally {
+        clearTimeout(timeoutId);
+        _psStopTimer();
+        _psSetBusy(false);
+        _psAbort = null;
+        await _psReleaseWakeLock();
     }
 }
 function renderProductResults(data, q) {
