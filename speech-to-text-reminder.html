@@ -27901,7 +27901,7 @@ async function doProductSearch() {
     }
     const ep = productSearchEndpoint();
     if (!ep) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
-    status.textContent = '⏳ در حال جستجو در وب (حداقل ۱۰۰ صفحهٔ گوگل + fallback‌ها، فقط کلمات شما — بدون «قیمت»)... ممکن است ۶۰-۱۸۰ ثانیه طول بکشد. تا ۱۰۰ نتیجه نمایش داده می‌شود.';
+    status.textContent = '⏳ در حال جستجو در وب (هر کلمهٔ لیست ۱ یک جستجوی جداگانه در حداقل ۱۰۰ صفحهٔ گوگل + DDG/Bing، فقط کلمات شما — بدون «قیمت»)... ممکن است ۹۰-۲۴۰ ثانیه طول بکشد. تا ۱۰۰ نتیجه نمایش داده می‌شود.';
     res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ در حال جستجو در وب و استخراج قیمت...</div>';
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
     try {
@@ -27948,7 +27948,10 @@ function renderProductResults(data, q) {
         html += '</div>';
         // جزئیات تطبیق
         html += '<div style="font-size:10px; color:#999; margin-top:4px;">';
-        html += 'لیست۱: ' + (r.match1 ? '✓' : '✗') + ' · لیست۲: ' + (r.match2 ? '✓' : '✗') + (q.notList.length ? ' · ممنوع: ' + (r.matchNot ? '✗ (دارد)' : '✓ (ندارد)') : '');
+        // 🔧 v289.16: کلمات منطبق list1 را نشان بده (دیباگ OR) تا کاربر ببیند کلمه‌ی
+        //   کدام لیست تطبیق خورده.
+        const ml1 = (r.matchedList1 && r.matchedList1.length) ? r.matchedList1.map(function(w){return '«'+escapeHtml(w)+'»';}).join('، ') : '—';
+        html += 'لیست۱: ' + (r.match1 ? '✓ (' + ml1 + ')' : '✗') + ' · لیست۲: ' + (r.match2 ? '✓' : '✗') + (q.notList.length ? ' · ممنوع: ' + (r.matchNot ? '✗ (دارد)' : '✓ (ندارد)') : '');
         if (r.fetchError) html += ' · ⚠️ صفحه باز نشد (' + escapeHtml(r.fetchError) + ')';
         html += '</div>';
         html += '</div>';
