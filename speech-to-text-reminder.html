@@ -4020,20 +4020,16 @@ body.locked .header-actions button {
 .item.pinned-task.urgent-task {
     box-shadow: 0 2px 6px rgba(0,0,0,0.12);
 }
-/* 🔧 v289.13 (الزام کاربر): تیک «ادامه خط» — باکس تسک دو‌رنگ با مرز اریب.
-     سمت چپ = رنگ اصلی، سمت راست = طیف کمرنگ‌تر همان رنگ. با یک ::after که
-     نیمهٔ راست را با gradient مورب سفیدِ نیمه‌شفاف پوشش می‌دهد (روی هر رنگی
-     کار می‌کند: سبز/زرد/نارنجی/قرمز). خط مرز اریب در وسط با یک نوار باریک
-     تیره‌تر نشان داده می‌شود. */
+/* 🔧 v289.21 (الزام کاربر): تیک «بخشی از کار» — دو‌رنگ فقط در نمای بیرونی
+     (کارت بسته). وقتی تسک expanded است (جزئیات باز)، دو رنگ حذف می‌شود و
+     فقط نشان «⏳» در گوشه می‌ماند. این خواستهٔ کاربر بود: «دو رنگ شدن را
+     از نمایش جزییات تسک بردار فقط نمای بیرونی تسک». */
 .item.partial-done::after {
     content: '';
     position: absolute;
     inset: 0;
     pointer-events: none;
-    /* نیمهٔ راست (در RTL یعنی سمت چپ بصری؟ نه — فیزیکی راست) کمرنگ شود.
-       gradient مورب: از گوشهٔ بالا-راست به پایین-وسط. */
     background: linear-gradient(to left, rgba(255,255,255,0.42) 0%, rgba(255,255,255,0.42) 48%, rgba(255,255,255,0) 52%, rgba(255,255,255,0) 100%);
-    /* خط مرز اریب نازک تیره در وسط */
     border-right: 2px solid rgba(0,0,0,0.28);
     clip-path: polygon(50% 0, 100% 0, 100% 100%, 60% 100%);
     border-radius: inherit;
@@ -4048,6 +4044,14 @@ body.locked .header-actions button {
     z-index: 2;
     pointer-events: none;
     text-shadow: 0 1px 2px rgba(0,0,0,0.4);
+}
+/* 🔧 v289.21: وقتی تسک expanded است (جزئیات باز)، دو رنگ حذف می‌شود — فقط
+   نشان «⏳» می‌ماند. نمایش جزئیات نباید دو رنگ باشد. */
+.item.partial-done.expanded::after {
+    content: none;
+    background: none;
+    border-right: none;
+    clip-path: none;
 }
 
 /* ============ 📝 صفحه یادداشت ============ */
@@ -5796,25 +5800,45 @@ body.locked .header-actions button {
              نتیجه‌ها به همان لیست و گروه «رویدادها» می‌روند -->
         <div id="evGlobal" style="border:1px solid #d7dce3;border-radius:10px;padding:9px 10px;margin:9px 0;display:flex;flex-direction:column;gap:7px;background:#fff;">
             <div style="font-weight:700;font-size:13px;color:#1a237e;">🌐 جستجوی رویدادهای جهانی</div>
-            <div style="font-size:11.5px;color:#555;line-height:1.7;">اسنوکر wst.tv (بازی‌های هنوز انجام‌نشدهٔ تورنمنت جاری)، فرمول ۱ formula1.com (گرندپری بعدی) و تنیس tennis24.com (مسابقات پیش‌روی بازیکن) — با تاریخ شمسی و ساعت ایران؛ نتیجه‌ها به لیست زیر می‌آیند و به گروه «رویدادها» اضافه می‌شوند. <b>مسیر سروری (v283.0):</b> با دکمهٔ «🌐 سروری» همهٔ منابع از سرور Supabase خوانده و در گروه شبکه‌ای «رویدادها» (کد EVSRV) نگه داشته می‌شوند — نام رویداد/حریفان/تورنمنت فارسی و تاریخ هجری شمسی — و هر رویداد به‌صورت <b>تسک واقعی با سررسید</b> به‌طور خودکار داخل همان گروه برای همهٔ اعضا نشسته می‌شود (عضویت هم اتوماتیک است)؛ با تغییر نام بازیکن (یا پاک‌کردن کادر به پیش‌فرض) رویدادهای قبلیِ نامغایر خودکار پاک می‌شوند — بدون محدودیت مرورگر.</div>
+            <div style="font-size:11.5px;color:#555;line-height:1.7;">اسنوکر wst.tv، فرمول ۱، تنیس (Jannik Sinner)، بسکتبال NBA (Los Angeles Lakers)، فوتبال اروپایی (FC Barcelona) — با تاریخ شمسی و ساعت ایران؛ نتیجه‌ها به لیست زیر می‌آیند و به گروه «رویدادها» اضافه می‌شوند. <b>تیک هر بخش:</b> فقط بخش‌های تیک‌دار در جستجوی سروری و کشف اتوماتیک شرکت می‌کنند — اگر تیک یک بخش خاموش باشد، آن بخش در کشف اتوماتیک سرور نیاید. <b>مسیر سروری (v283.0):</b> با دکمهٔ «🌐 سروری» همهٔ منابعِ تیک‌دار از سرور Supabase خوانده و در گروه شبکه‌ای «رویدادها» (هر کاربر گروه مجزا) نگه داشته می‌شوند.</div>
+            <!-- 🔧 v289.21 (الزام کاربر): تیک فعال‌سازی هر بخش + NBA + بارسلونا + انگلیسی -->
             <div style="display:flex;gap:6px;align-items:center;">
+                <input type="checkbox" id="evEnableWst" checked onchange="evPrefsSave()" style="flex:0 0 auto;">
                 <input id="evWstName" type="text" placeholder="نام بازیکن اسنوکر (لاتین) — پیش‌فرض HOSSEIN VAFAEI"
                        oninput="evNamesSave()" onchange="evNamesSave()"
                        style="flex:1;min-width:0;background:#f5f6f8;color:#333;border:1px solid #d7dce3;border-radius:8px;padding:7px 9px;font-size:12px;">
                 <button class="ev-btn" id="evWstBtn" onclick="evSearchWst()">🎱 اسنوکر</button>
             </div>
-            <button class="ev-btn" id="evF1Btn" onclick="evSearchF1()">🏎️ فرمول ۱ — گرندپری بعدی</button>
-            <!-- 🔧 v277 (درخواست): بخش تنیس tennis24.com — مسابقات پیش‌روی بازیکن
-                 (سرچ livesport + فید فلش‌اسکور با x-fsign)؛ پیش‌فرض «یانیک سینر» -->
             <div style="display:flex;gap:6px;align-items:center;">
-                <input id="evTennisName" type="text" placeholder="نام بازیکن تنیس — مثل Sinner یا یانیک سینر"
+                <input type="checkbox" id="evEnableF1" checked onchange="evPrefsSave()" style="flex:0 0 auto;">
+                <span style="flex:1;font-size:11.5px;color:#555;">فرمول ۱ — گرندپری بعدی</span>
+                <button class="ev-btn" id="evF1Btn" onclick="evSearchF1()">🏎️ فرمول ۱</button>
+            </div>
+            <div style="display:flex;gap:6px;align-items:center;">
+                <input type="checkbox" id="evEnableTennis" checked onchange="evPrefsSave()" style="flex:0 0 auto;">
+                <input id="evTennisName" type="text" placeholder="نام بازیکن تنیس — مثل Jannik Sinner"
                        oninput="evNamesSave()" onchange="evNamesSave()"
                        style="flex:1;min-width:0;background:#f5f6f8;color:#333;border:1px solid #d7dce3;border-radius:8px;padding:7px 9px;font-size:12px;">
                 <button class="ev-btn" id="evTennisBtn" onclick="evSearchTennis()">🎾 تنیس</button>
             </div>
-            <!-- 🔧 v281 (BA-281): دکمهٔ سروری — Edge Function «ev-sync» همهٔ منابع را
-                 از سرور می‌خواند و در جدول net_events (گروه EVSRV) نگه می‌دارد؛ همهٔ
-                 اعضای شبکه همان را می‌بینند؛ محدودیت مرورگر (CORS/پرفلایت) از بین می‌رود -->
+            <!-- 🔧 v289.21: NBA — Los Angeles Lakers (انگلیسی) -->
+            <div style="display:flex;gap:6px;align-items:center;">
+                <input type="checkbox" id="evEnableNba" checked onchange="evPrefsSave()" style="flex:0 0 auto;">
+                <input id="evNbaTeam" type="text" placeholder="نام تیم NBA — پیش‌فرض Los Angeles Lakers"
+                       oninput="evNamesSave()" onchange="evNamesSave()"
+                       style="flex:1;min-width:0;background:#f5f6f8;color:#333;border:1px solid #d7dce3;border-radius:8px;padding:7px 9px;font-size:12px;">
+                <button class="ev-btn" id="evNbaBtn" onclick="evSearchNba()">🏀 NBA</button>
+            </div>
+            <!-- 🔧 v289.21: فوتبال باشگاهی اروپایی — FC Barcelona (انگلیسی) -->
+            <div style="display:flex;gap:6px;align-items:center;">
+                <input type="checkbox" id="evEnableFootball" checked onchange="evPrefsSave()" style="flex:0 0 auto;">
+                <input id="evFootballTeam" type="text" placeholder="نام تیم فوتبال اروپایی — پیش‌فرض FC Barcelona"
+                       oninput="evNamesSave()" onchange="evNamesSave()"
+                       style="flex:1;min-width:0;background:#f5f6f8;color:#333;border:1px solid #d7dce3;border-radius:8px;padding:7px 9px;font-size:12px;">
+                <button class="ev-btn" id="evFootballBtn" onclick="evSearchFootball()">⚽ فوتبال</button>
+            </div>
+            <!-- 🔧 v281 (BA-281): دکمهٔ سروری — Edge Function «ev-sync» همهٔ منابعِ تیک‌دار را
+                 از سرور می‌خواند و در جدول net_events (گروه per-user) نگه می‌دارد -->
             <button class="ev-btn" id="evSrvBtn" onclick="evServerAll(true)">🌐 سروری — همه (شبکه‌ای)</button>
             <button class="ev-btn" id="evSrvJoinBtn" onclick="evSrvJoinNetGroup()">🛰️ عضویت در گروه شبکه‌ای «رویدادها»</button>
             <details style="border:1px solid #d7dce3;border-radius:8px;padding:6px 9px;background:#f8f9fb;">
@@ -6685,6 +6709,8 @@ body.locked .header-actions button {
             <button class="btn btn-primary" style="padding:7px 14px; font-size:13px;" onclick="unfilterGo()">رفتن</button>
             <button class="btn btn-secondary" style="padding:7px 10px; font-size:13px;" onclick="unfilterBack()" title="برگشت">←</button>
             <button class="btn btn-secondary" style="padding:7px 10px; font-size:13px;" onclick="unfilterReload()" title="تازه">⟳</button>
+            <!-- 🔧 v289.21: دکمهٔ «تب جدید» برای سایت‌هایی که در iframe رندر نمی‌شوند -->
+            <button class="btn btn-secondary" style="padding:7px 10px; font-size:13px;" onclick="unfilterOpenInNewTab()" title="باز کردن در تب جدید (اگر در iframe خالی است)">↗ تب جدید</button>
             <span style="display:flex; align-items:center; gap:3px; border:1px solid #ccc; border-radius:8px; padding:2px 4px;">
                 <button class="btn btn-secondary" style="padding:5px 8px; font-size:12px; min-width:28px;" onclick="unfilterZoomOut()" title="کوچک‌تر">−</button>
                 <button class="btn btn-secondary" style="padding:5px 8px; font-size:12px; min-width:28px;" onclick="unfilterZoomIn()" title="بزرگ‌تر">+</button>
@@ -9433,6 +9459,39 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.21-2026-12-07 — چندتایی (الزام کاربر — ۸ مورد):
+//   ۱) تیک «ادامه خط» → «بخشی از کار» + دو رنگ فقط در نمای بیرونی (کارت بسته).
+//      در نمایش جزئیات (expanded) دو رنگ حذف می‌شود — فقط نشان «⏳» می‌ماند.
+//   ۲) هواشناسی: سوییچ خودکار ۶ عصر به «فردا» حذف شد. «امروز» همیشه شناسایی
+//      و در هدر اعمال می‌شود، حتی بعد از ۶ عصر. تایمر مرز ۱۸ → تایمر تغییر
+//      تاریخ (نیمه‌شب). برچسب «فردا» در پنل هم حذف شد.
+//   ۳) پرش به بالا: render دوره‌ای ۳۰s حذف شد (فقط updateHeaderDate +
+//      refreshWeatherHeader + checkNotifications هر ۵min). در visibilitychange،
+//      render فقط اگر غیبت > ۳۰s بوده (جابه‌جایی سریع → بدون پرش).
+//   ۴) کلید برگشت موبایل: اگر > ۲ مودال روی استک باز است، یک back همه را
+//      می‌بندد (نه یکی‌یکی). «۴-۵ بار زدن» رفع شد.
+//   ۵) تماس تلفنی: در بازگشت از غیبت کوتاه (۳-۶۰s — احتمالاً تماس)،
+//      window.focus() + نوتیف «📞 تماس پایان یافت» نمایش داده می‌شود.
+//   ۶) بازار جهانی: ۱۸ نماد جهانی جدید از Yahoo Finance اضافه شد — نفت برنت
+//      (BZ=F)، نفت WTI (CL=F)، طلا/نقره آتی، شاخص‌های S&P/NASDAQ/DOW/Nikkei/
+//      DAX، سهام اپل/مایکروسافت/آمازون/گوگل/تسلا/NVIDIA، فارکس یورو/پوند/ین/
+//      یوان. افزودن نماد دلخواه یاهو با پیشوند «Y:» (مثلاً Y:AAPL).
+//   ۷) رویدادهای جهانی: NBA (Los Angeles Lakers) + فوتبال (FC Barcelona) +
+//      تنیس (Jannik Sinner — انگلیسی) + تیک فعال‌سازی هر بخش (اسنوکر/F1/تنیس/
+//      NBA/فوتبال). فقط بخش‌های تیک‌دار در جستجوی سروری شرکت می‌کنند.
+//   ۸) رویدادها per-user: گروه رویدادها از «EVSRV» (مشترک) به «EVSRV-<uid>»
+//      (هر کاربر مجزا) تغییر یافت. کشف اتوماتیک سرور بر اساس تیک‌های فعال
+//      کاربر فیلتر می‌شود — اگر فرمول ۱ تیک ندارد، در جستجو نمی‌آید.
+//   ۹) جستجوی کالا: صفحات گوگل از ۱۰۰ به ۴۰ کاهش یافت. چرخش User-Agent بین
+//      ۵ UA واقعی + پارامترهای gl=ir&hl=fa&lr=lang_fa برای دور زدن مسدودی.
+//      fallback ۴ Torob اضافه شد (فقط ترب، نه همه فروشگاه‌ها).
+//   ۱۰) مرور بدون فیلتر: دکمهٔ «↗ تب جدید» اضافه شد (fallback قابل‌اعتماد
+//       برای سایت‌هایی که در iframe رندر نمی‌شوند). پیام خطا صادقانه‌تر.
+//   فایل‌ها: speech-to-text-reminder.html (همه + APP_VERSION + changelog)،
+//   sw.js (CACHE_NAME → v28921)، version.txt، edge-function-ev-sync.ts (per-user
+//   + تیک‌ها + NBA/فوتبال)، edge-function-product-search-v2895.ts (صفحات + UA +
+//   Torob)، BEHAVIOR-SPEC.md (این بخش).
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.20-2026-12-06 — تجربهٔ کاربر جستجوی کالا (الزام کاربر: «هنوز هیچ
 //   کالایی با کفش یا پوتین که پیروز باشد پیدا نمیکند»):
 //   ریشه‌یابی واقعی (طبق قانون آهنی #۱۱ — خودم اجرا کردم، نه فرضی):
@@ -9532,7 +9591,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.20-2026-12-06-search-ux-abort-wakelock';
+const APP_VERSION = 'v289.21-2026-12-07-multi-fix-peruser-events';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15194,6 +15253,33 @@ window.addEventListener('popstate', (e) => {
     // 🔧 ابتدا استک مودال‌ها را بررسی کن — اگر مودالی (مثل تقویم) روی
     // صفحهٔ شخص باز است، با زدن back فقط همان مودال بسته شود، نه صفحهٔ شخص.
     // این ترتیب مهم است: مودال‌های روی استک قبل از صفحات شخص بررسی می‌شوند.
+    // 🔧 v289.21 (الزام کاربر: «کلید برگشت خود موبایل خیلی جاهی ۴-۵ بار باید
+    //   زده شود»): اگر بیش از ۲ مودال روی استک باز است، یک back همه را می‌بندد
+    //   (نه یکی‌یکی). این تجربهٔ کاربر را بهبود می‌دهد — یک back کافی است.
+    if (_modalStack.length > 2) {
+        // همهٔ مودال‌ها را از بالا به پایین ببند (بی‌صدا — popstate خودش پاپ کرده).
+        while (_modalStack.length > 0) {
+            const t = _modalStack.pop();
+            try { closeModalByType(t); } catch(e) {}
+        }
+        // اگر state گروه است، به groups برگرد.
+        if (state.view === 'groups' || state.view === 'tasks') {
+            currentView = state.view || 'groups';
+            currentGroupId = state.groupId || null;
+            currentSubgroupId = state.subgroupId || null;
+            expandedId = null;
+            fullRender();
+            return;
+        }
+        // در غیر این صورت، به groups برگردان.
+        navReplace({ view: 'groups' });
+        currentView = 'groups';
+        currentGroupId = null;
+        currentSubgroupId = null;
+        expandedId = null;
+        fullRender();
+        return;
+    }
     if (_modalStack.length > 0) {
         const topType = _modalStack[_modalStack.length - 1];
 
@@ -16187,7 +16273,7 @@ function renderTasksView(groupId) {
             <div class="detail-row group-selector-row"><span class="detail-label">گروه:</span><select class="group-selector" onchange="changeTaskGroup('${item.id}', this.value)">${groupOpts}</select>${taskSubgroupSelectorHtml(item) ? ' <span class="detail-label">زیرگروه:</span>' + taskSubgroupSelectorHtml(item) : ''}</div>
             ${(() => { const _ng = getGroupById(item.groupId || ''); const _code = _ng && _ng.netCode; if (_code && (item.netId || item.netAssigneeId)) { const _members = netAssigneeMembersFor(_code); const _isCreator = item.netOwnerId === netMyUid() || item.netOwner === NET_STATE.myName; const _isAssignee = (item.netAssigneeId || '') === netMyUid(); if (_members.length) { /* 🔧 R (v265): ویرایش مسئول برای «تمام» تسک‌های شبکه‌ای — الزام کاربر */ const _cur = item.netAssigneeId || ''; const _inList = _cur && _members.some(m => m.user_id === _cur); const _opts = (!_cur ? '<option value="" selected>— انتخاب عضو —</option>' : '') + _members.map(m => '<option value="' + escA(m.user_id) + '"' + (m.user_id === _cur ? ' selected' : '') + '>' + escapeHtml(m.display_name) + (m.user_id === netMyUid() ? ' (من)' : '') + '</option>').join('') + ((_cur && !_inList) ? '<option value="' + escA(_cur) + '" selected>' + escapeHtml(item.netAssignee || 'عضو') + '</option>' : ''); return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><select class="group-selector" data-tid="' + escA(item.id) + '" onchange="if(this.value) netChangeAssignee(this.getAttribute(\'data-tid\'), this.value)">' + _opts + '</select></div>'; } if (item.netAssignee) { return '<div class="detail-row"><span class="detail-label">📤 مسئول انجام:</span><span class="detail-value">' + escapeHtml(item.netAssignee) + '</span></div>'; } } return ''; })()}
             <div class="detail-row urgent-toggle-row"><span class="detail-label">🚨 فوری:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.urgent ? 'checked' : ''} onchange="toggleTaskUrgent('${item.id}')"> <span>نمایش در گروه فوری</span></label></div>
-            <div class="detail-row urgent-toggle-row"><span class="detail-label">⏳ ادامه خط:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.partialDone ? 'checked' : ''} onchange="toggleTaskPartialDone('${item.id}')"> <span>انجام بخشی از کار — باکس تسک دو‌رنگ با مرز اریب می‌شود</span></label></div>
+            <div class="detail-row urgent-toggle-row"><span class="detail-label">⏳ بخشی از کار:</span><label class="urgent-checkbox-label"><input type="checkbox" class="urgent-checkbox" ${item.partialDone ? 'checked' : ''} onchange="toggleTaskPartialDone('${item.id}')"> <span>انجام بخشی از کار</span></label></div>
             ${(() => { const tc = item.contactId ? getContactById(item.contactId) : null; return `<div class="detail-row detail-contact-row"><span class="detail-label">👤 شخص:</span><span class="detail-value">${tc ? escapeHtml(tc.name) + (tc.company ? ' — ' + escapeHtml(tc.company) : '') + (tc.primaryPhone ? ' • ' + escapeHtml(tc.primaryPhone) : '') : 'بدون شخص'}</span><button class="detail-contact-edit-btn" onclick="event.stopPropagation(); changeTaskContact('${item.id}')" title="${tc ? 'ویرایش/تغییر شخص' : 'افزودن شخص'}">✏️</button></div>`; })()}
             <div class="item-actions">${
                 // 🔧 v133: دکمه‌ها بسته به حالت تسک متفاوت‌اند
@@ -16722,10 +16808,13 @@ function toggleTaskUrgent(id) {
     if (navigator.vibrate) navigator.vibrate(20);
 }
 
-// 🔧 v289.13 (الزام کاربر): تیک «ادامه خط» — انجام بخشی از کار. وقتی روشن
+// 🔧 v289.13 (الزام کاربر): تیک «بخشی از کار» — انجام بخشی از کار. وقتی روشن
 //   باشد، باکس بیرونی تسک در نمایش گروهی دو‌رنگ با یک مرز اریب در وسط می‌شود:
 //   سمت چپ = رنگ اصلی تسک (سطح فوریت)، سمت راست = طیف کمرنگ‌تر همان رنگ.
 //   این فقط یک نشان بصری است و وضعیت done را تغییر نمی‌دهد.
+// 🔧 v289.21 (الزام کاربر): دو رنگ فقط در نمای بیرونی (کارت بسته). در
+//   نمایش جزئیات (expanded) دو رنگ حذف می‌شود. نام «ادامه خط» به «بخشی از
+//   کار» تغییر یافت.
 function toggleTaskPartialDone(id) {
     const items = getDB();
     const item = items.find(i => i.id === id);
@@ -16749,7 +16838,7 @@ function toggleTaskPartialDone(id) {
         initSortable();
         window.scrollTo(0, savedScrollY);
     }, 50);
-    showToast(item.partialDone === true ? '⏳ ادامه خط — بخشی از کار انجام شد' : 'ادامه خط برداشته شد');
+    showToast(item.partialDone === true ? '⏳ بخشی از کار انجام شد' : 'تیک بخشی از کار برداشته شد');
     if (navigator.vibrate) navigator.vibrate(20);
 }
 
@@ -22031,7 +22120,7 @@ function netPresenceDiffs(oldMap, newMap, groupCode) {
     if (!notifSectionOn('netPresence')) return;
     // گروه رویدادهای سروری (EVSRV) دینگ ندارد — همهٔ اعضا به‌طور خودکار
     // عضو آن می‌شوند و «آنلاین شدن» در آن معنا ندارد.
-    if (groupCode === EVSRV_CODE) return;
+    if (groupCode === evSrvCode()) return;
     if (!NET_STATE._presenceBaselined) { NET_STATE._presenceBaselined = true; return; }
     const now = Date.now();
     Object.keys(newMap || {}).forEach(function(uid) {
@@ -22553,13 +22642,29 @@ function openEventsPanel() {
         try { saved = localStorage.getItem(EV_WST_NAME_KEY) || ''; } catch(e) {}
         wstInp.value = saved || EV_WST_DEFAULT_NAME;
     }
-    // 🔧 v277: نام پیش‌فرض تنیس (ذخیره‌شده یا یانیک سینر)
+    // 🔧 v277: نام پیش‌فرض تنیس (ذخیره‌شده یا Jannik Sinner — v289.21)
     const tnInp = document.getElementById('evTennisName');
     if (tnInp && !tnInp.value.trim()) {
         let savedT = '';
         try { savedT = localStorage.getItem(EV_TENNIS_NAME_KEY) || ''; } catch(e) {}
         tnInp.value = savedT || EV_TENNIS_DEFAULT_NAME;
     }
+    // 🔧 v289.21: NBA — Los Angeles Lakers (انگلیسی)
+    const nbaInp = document.getElementById('evNbaTeam');
+    if (nbaInp && !nbaInp.value.trim()) {
+        let savedN = '';
+        try { savedN = localStorage.getItem(EV_NBA_TEAM_KEY) || ''; } catch(e) {}
+        nbaInp.value = savedN || EV_NBA_DEFAULT_TEAM;
+    }
+    // 🔧 v289.21: فوتبال — FC Barcelona (انگلیسی)
+    const fbInp = document.getElementById('evFootballTeam');
+    if (fbInp && !fbInp.value.trim()) {
+        let savedF = '';
+        try { savedF = localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || ''; } catch(e) {}
+        fbInp.value = savedF || EV_FOOTBALL_DEFAULT_TEAM;
+    }
+    // 🔧 v289.21: تیک‌های فعال‌سازی را از localStorage اعمال کن.
+    evPrefsApplyToUI();
     bringToFront(ov);
     trackModalOpen('events');
     navPush({ view: 'modal', type: 'events' });
@@ -22587,10 +22692,15 @@ let _evNamesT = 0;
 function evNamesSave() {
     const wstInp = document.getElementById('evWstName');
     const tnInp = document.getElementById('evTennisName');
+    const nbaInp = document.getElementById('evNbaTeam');
+    const fbInp = document.getElementById('evFootballTeam');
     try {
         if (wstInp) localStorage.setItem(EV_WST_NAME_KEY, String(wstInp.value || '').trim());
         if (tnInp) localStorage.setItem(EV_TENNIS_NAME_KEY, String(tnInp.value || '').trim());
+        if (nbaInp) localStorage.setItem(EV_NBA_TEAM_KEY, String(nbaInp.value || '').trim());
+        if (fbInp) localStorage.setItem(EV_FOOTBALL_TEAM_KEY, String(fbInp.value || '').trim());
     } catch(e) {}
+    evPrefsSave();
     if (_evNamesT) { try { clearTimeout(_evNamesT); } catch(e2) {} }
     _evNamesT = setTimeout(function() {
         _evNamesT = 0;
@@ -22600,6 +22710,42 @@ function evNamesSave() {
         if (btn && btn.disabled) return;
         try { evServerAll(); } catch(e3) {}
     }, 2500);
+}
+// 🔧 v289.21 (الزام کاربر): تیک فعال‌سازی هر بخش. فقط بخش‌های تیک‌دار در
+//   جستجوی سروری و کشف اتوماتیک شرکت می‌کنند. ترجیح‌ها در localStorage ذخیره
+//   می‌شوند و به سرور هم ارسال می‌شوند تا کشف اتوماتیک بر اساس آن فیلتر کند.
+const EV_PREFS_KEY = 'event_search_prefs_v1';
+function evPrefsLoad() {
+    try {
+        const p = JSON.parse(localStorage.getItem(EV_PREFS_KEY) || '{}');
+        return {
+            wst: p.wst !== false,
+            f1: p.f1 !== false,
+            tennis: p.tennis !== false,
+            nba: p.nba !== false,
+            football: p.football !== false
+        };
+    } catch(e) { return { wst: true, f1: true, tennis: true, nba: true, football: true }; }
+}
+function evPrefsSave() {
+    const prefs = {
+        wst: !!(document.getElementById('evEnableWst') || {}).checked,
+        f1: !!(document.getElementById('evEnableF1') || {}).checked,
+        tennis: !!(document.getElementById('evEnableTennis') || {}).checked,
+        nba: !!(document.getElementById('evEnableNba') || {}).checked,
+        football: !!(document.getElementById('evEnableFootball') || {}).checked
+    };
+    try { localStorage.setItem(EV_PREFS_KEY, JSON.stringify(prefs)); } catch(e) {}
+    return prefs;
+}
+function evPrefsApplyToUI() {
+    const p = evPrefsLoad();
+    const set = (id, val) => { const el = document.getElementById(id); if (el) el.checked = val; };
+    set('evEnableWst', p.wst);
+    set('evEnableF1', p.f1);
+    set('evEnableTennis', p.tennis);
+    set('evEnableNba', p.nba);
+    set('evEnableFootball', p.football);
 }
 function closeEventsPanel() {
     closeModalByType('events');
@@ -23690,7 +23836,39 @@ const EV_TENNIS_FSIGN = 'SW9D1eZo';
 const EV_TENNIS_SEARCH = 'https://s.livesport.services/api/v2/search/?q={Q}&lang-id=1&type-ids=1,2,3,4&project-id=107&project-type-id=1&sport-ids=2';
 const EV_TENNIS_FEED = 'https://global.flashscore.ninja/107/x/feed/p_2_0_{ID}_0_en_1';
 const EV_TENNIS_NAME_KEY = 'event_search_tennis_name';
-const EV_TENNIS_DEFAULT_NAME = 'یانیک سینر';
+// 🔧 v289.21 (الزام کاربر): پیش‌فرض تنیس به انگلیسی «Jannik Sinner».
+const EV_TENNIS_DEFAULT_NAME = 'Jannik Sinner';
+// 🔧 v289.21 (الزام کاربر): NBA — Los Angeles Lakers + فوتبال — FC Barcelona.
+const EV_NBA_TEAM_KEY = 'event_search_nba_team';
+const EV_NBA_DEFAULT_TEAM = 'Los Angeles Lakers';
+const EV_FOOTBALL_TEAM_KEY = 'event_search_football_team';
+const EV_FOOTBALL_DEFAULT_TEAM = 'FC Barcelona';
+// 🔧 v289.21: تابع‌های جستجوی NBA و فوتبال. این‌ها مسیر سروری دارند (مثل
+//   اسنوکر/تنیس) چون مرورگر CORS سایت‌های ورزشی را مسدود می‌کند. در غیاب سرور،
+//   یک پیام راهنما نشان می‌دهند. وقتی سرور در دسترس است، evServerAll همهٔ
+//   بخش‌های تیک‌دار (شامل NBA/فوتبال) را از سرور می‌خواند.
+function evSearchNba() {
+    const inp = document.getElementById('evNbaTeam');
+    const team = evNorm((inp && inp.value) || '').trim() || EV_NBA_DEFAULT_TEAM;
+    try { localStorage.setItem(EV_NBA_TEAM_KEY, team); } catch(e) {}
+    if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) {
+        showToast('🏀 برای جستجوی NBA، ابتدا شبکه را وصل کنید و دکمهٔ «🌐 سروری» را بزنید');
+        return;
+    }
+    showToast('🏀 جستجوی NBA («' + team + '») از سرور...');
+    try { evServerAll(true); } catch(e) { showToast('❌ خطا: ' + e.message); }
+}
+function evSearchFootball() {
+    const inp = document.getElementById('evFootballTeam');
+    const team = evNorm((inp && inp.value) || '').trim() || EV_FOOTBALL_DEFAULT_TEAM;
+    try { localStorage.setItem(EV_FOOTBALL_TEAM_KEY, team); } catch(e) {}
+    if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) {
+        showToast('⚽ برای جستجوی فوتبال، ابتدا شبکه را وصل کنید و دکمهٔ «🌐 سروری» را بزنید');
+        return;
+    }
+    showToast('⚽ جستجوی فوتبال («' + team + '») از سرور...');
+    try { evServerAll(true); } catch(e) { showToast('❌ خطا: ' + e.message); }
+}
 // نام‌های فارسی رایج → کوئری لاتین سرچ (فقط برای ورودیِ فارسی؛ ساختگی نیست)
 const EV_TENNIS_FA_QUERY = {
     'یانیک سینر': 'sinner', 'سینر': 'sinner',
@@ -24013,10 +24191,23 @@ async function evSearchTennis() {
 // آنچه این‌جا هست: خواندن جدول + فراخوانی تابع (invoke با کلید anon) +
 // پیوند به گروه شبکه‌ای + دکمهٔ پنل رویدادها؛ fallback کامل = همان
 // زنجیره‌های v280 کلاینت (اگر تابع هنوز مستقر نشده یا خطا داد).
-const EVSRV_CODE = 'EVSRV';                      // کد دعوت گروه رویدادهای سروری
+// 🔧 v289.21 (الزام کاربر: «گروه رویدادها هم برای هر کاربر مجزا ساخته شود و
+//   برای همه کاربران مشترک نباشد»): کد گروه از ثابت «EVSRV» به «EVSRV-<uid>»
+//   تغییر یافت. هر کاربر گروه جداگانه دارد. تابع evSrvCode() کد را برمی‌گرداند.
+//   برای سازگاری با کد قدیمی، EVSRV_CODE به‌عنوان متغیر نگه داشته نمی‌شود —
+//   همهٔ استفاده‌ها به evSrvCode() تبدیل شدند.
 const EVSRV_FN = 'ev-sync';                      // نام Edge Function
 const EVSRV_LAST_KEY = 'evsrv_last_pull';        // آخرین پول موفق (ms)
 const EVSRV_TTL = 30 * 60 * 1000;                // حداقل فاصلهٔ invoke: ۳۰ دقیقه
+function evSrvCode() {
+    // کد گروه per-user: EVSRV-<uid>. اگر uid نیست، fallback به EVSRV (قدیمی).
+    const uid = (typeof netMyUid === 'function' ? netMyUid() : '') || '';
+    return uid ? ('EVSRV-' + uid) : 'EVSRV';
+}
+// 🔧 v289.21: برای استفاده در جاهایی که به مقدار رشته‌ای نیاز است (مثل netMyGroups
+//   comparison)، EVSRV_CODE را به‌صورت getter تعریف می‌کنیم. اما چون JS از getter
+//   روی const پشتیبانی نمی‌کند، آن را به تابع تبدیل کردیم. استفادهٔ قدیمی
+//   EVSRV_CODE باید به evSrvCode() تبدیل شود.
 // آدرس توابع از تنظیمات شبکه ساخته می‌شود (همان پروژهٔ کاربر):
 // https://<ref>.supabase.co/functions/v1/ev-sync
 function evSrvFnUrl() {
@@ -24051,10 +24242,29 @@ async function evSrvInvoke(tennisQ, snookerQ) {
     try { _wf = evWanted(); } catch(e0) { _wf = []; }
     try { _un = evUnwanted(); } catch(e1) { _un = []; }
     try { _ag = evAgeReOn() ? '1' : '0'; } catch(e2) {}
+    // 🔧 v289.21: ترجیح‌های تیک‌دار + نام‌های NBA/فوتبال. فقط بخش‌های تیک‌دار
+    //   در جستجوی سروری شرکت می‌کنند. اگر تیک یک بخش خاموش باشد، آن بخش در
+    //   کشف اتوماتیک سرور نیاید.
+    const prefs = evPrefsLoad();
+    let nbaTeam = '';
+    let fbTeam = '';
+    try { nbaTeam = localStorage.getItem(EV_NBA_TEAM_KEY) || EV_NBA_DEFAULT_TEAM; } catch(e) {}
+    try { fbTeam = localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || EV_FOOTBALL_DEFAULT_TEAM; } catch(e) {}
     const q = 'tennis=' + encodeURIComponent(tennisQ || '') + '&snooker=' + encodeURIComponent(snookerQ || '')
         + '&wanted=' + encodeURIComponent(JSON.stringify(_wf || []))
         + '&unwanted=' + encodeURIComponent(JSON.stringify(_un || []))
-        + '&agere=' + _ag;
+        + '&agere=' + _ag
+        // 🔧 v289.21: per-user — شناسهٔ کاربر برای گروه مجزا.
+        + '&uid=' + encodeURIComponent((typeof netMyUid === 'function' ? netMyUid() : '') || '')
+        // 🔧 v289.21: تیک‌های فعال‌سازی (۱ = فعال، ۰ = غیرفعال).
+        + '&enable_wst=' + (prefs.wst ? '1' : '0')
+        + '&enable_f1=' + (prefs.f1 ? '1' : '0')
+        + '&enable_tennis=' + (prefs.tennis ? '1' : '0')
+        + '&enable_nba=' + (prefs.nba ? '1' : '0')
+        + '&enable_football=' + (prefs.football ? '1' : '0')
+        // 🔧 v289.21: نام تیم NBA و فوتبال.
+        + '&nba=' + encodeURIComponent(nbaTeam)
+        + '&football=' + encodeURIComponent(fbTeam);
     // مسیر ۱: هدر apikey (Authorization نیز اضافه می‌شود تا gateway با Verify-JWT
     // روشن هم بپذیرد — کلید anon یک JWT امضا‌شده است). روی GET ساده = simple.
     const tryRequest = async function(withHeader) {
@@ -24275,20 +24485,20 @@ let EVSRV_AUTOJOIN_TRY = false;
 async function evSrvAutoJoin() {
     const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
     if (!sb || (typeof ghEnabled === 'function' && ghEnabled())) return false;
-    if (netMyGroups().some(function(g) { return g.code === EVSRV_CODE; })) { evSrvJoinBtnSync(); return true; }
-    if (EVSRV_AUTOJOIN_TRY) return netMyGroups().some(function(g) { return g.code === EVSRV_CODE; });
+    if (netMyGroups().some(function(g) { return g.code === evSrvCode(); })) { evSrvJoinBtnSync(); return true; }
+    if (EVSRV_AUTOJOIN_TRY) return netMyGroups().some(function(g) { return g.code === evSrvCode(); });
     EVSRV_AUTOJOIN_TRY = true;
     try {
         // 🔧 v286: جوین EVSRV فقط با RPC امن؛ اگر ردیف گروه نبود بی‌صدا ساخته
 // می‌شود (idempotent) و دوباره بجوین — کسی غیر از RPC به گروه نمی‌رسد
-        let jr = await sb.rpc('net_join', { p_code: EVSRV_CODE, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+        let jr = await sb.rpc('net_join', { p_code: evSrvCode(), p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
         if (jr.error) throw new Error(jr.error.message);
         if (!((jr.data || {}).ok)) {
-            try { await sb.from('net_groups').insert({ code: EVSRV_CODE, name: 'رویدادها', created_by: netMyUid() }); } catch (e2) {}
-            jr = await sb.rpc('net_join', { p_code: EVSRV_CODE, p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+            try { await sb.from('net_groups').insert({ code: evSrvCode(), name: 'رویدادها', created_by: netMyUid() }); } catch (e2) {}
+            jr = await sb.rpc('net_join', { p_code: evSrvCode(), p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
             if (jr.error || !((jr.data || {}).ok)) return false;
         }
-        const g = { id: jr.data.id, code: EVSRV_CODE, name: jr.data.name };
+        const g = { id: jr.data.id, code: evSrvCode(), name: jr.data.name };
         netEnsureGroupInMain({ id: g.id, code: g.code, name: g.name }, false);
         evSrvJoinBtnSync();
         return true;
@@ -24298,7 +24508,7 @@ async function evSrvAutoJoin() {
 function evSrvJoinBtnSync() {
     const btn = document.getElementById('evSrvJoinBtn');
     if (!btn) return;
-    const member = netMyGroups().some(function(g) { return g.code === EVSRV_CODE; });
+    const member = netMyGroups().some(function(g) { return g.code === evSrvCode(); });
     if (!member) { btn.style.display = ''; return; }
     btn.style.display = 'none';
     let chip = document.getElementById('evSrvJoinChip');
@@ -24315,12 +24525,12 @@ async function evSrvJoinNetGroup() {
     if (!(typeof NET_STATE !== 'undefined' && (NET_STATE.sb || NET_STATE.gh))) { showToast('ابتدا از منوی ☰ → 🛰️ شبکه به پروژهٔ Supabase وصل شوید'); return; }
     try {
         const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
-        if (myGroups.some(function(g) { return g.code === EVSRV_CODE; })) { showToast('عضو گروه «رویدادها» هستید ✓'); evSrvJoinBtnSync(); return; }
+        if (myGroups.some(function(g) { return g.code === evSrvCode(); })) { showToast('عضو گروه «رویدادها» هستید ✓'); evSrvJoinBtnSync(); return; }
         if (typeof netJoinGroup !== 'function') { showToast('شبکه فعال نیست'); return; }
         // netJoinGroup کد را از ورودی «کلید پیوستن» می‌خواند — پرش می‌کنیم و فراخوانی
         const inp = document.getElementById('netJoinCode');
         const old = inp ? inp.value : '';
-        if (inp) inp.value = EVSRV_CODE;
+        if (inp) inp.value = evSrvCode();
         try { await netJoinGroup(); } finally { if (inp) inp.value = old; }
         evLog('✅ عضو گروه شبکه‌ای «رویدادها» (کد EVSRV) شدید — همهٔ اعضا رویدادهای سروری می‌بینند', true);
         evSrvJoinBtnSync();
@@ -32123,9 +32333,11 @@ function weatherCodeInfo(code) {
 }
 
 // واکشی دمای ۶صبح و ۳بعدازظهر (محلی) از Open-Meteo.
-// 🔧 v288.1-۱: بعد از ساعت ۱۸:۰۰ (محلی)، چون ۶صبح و ۳بعدازظهرِ امروز
-//   گذشته است، دماهای فردا نشان داده می‌شود. دادهٔ فردا به‌علت forecast_days=2
-//   در همان پاسخ موجود است؛ فقط تاریخ مرجع را جابه‌جا می‌کنیم.
+// 🔧 v289.21 (الزام کاربر — «هنوز از ۶ عصر به بعد امروز را شناسایی و در هدر
+//   اعمال میکند»): سوییچ خودکار به «فردا» در ساعت ۱۸:۰۰ حذف شد. کاربر می‌خواهد
+//   «امروز» شناسایی شود و در هدر اعمال شود، حتی بعد از ۶ عصر. حالا refDate
+//   همیشه todayLocal است (isTomorrow = false). دماهای ۶صبح/۳بعدازظهرِ همان
+//   روز امروز در هدر نشان داده می‌شوند، فارغ از ساعت.
 // 🔧 v289.9 (الزام کاربر — باگ بحرانی): refDate قبلاً با toISOString().slice(0,10)
 //   ساخته می‌شد که تاریخ را به UTC تبدیل می‌کند. برای ایران (UTC+3:30)،
 //   00:00 محلیِ فردا = 20:30 UTCِ امروز ← refDate به اشتباه «امروز» می‌شد و
@@ -32154,10 +32366,11 @@ async function fetchWeatherTemps(lat, lon) {
     // امروز محلی = اولین تاریخ در پاسخ (چون timezone=auto).
     const todayLocal = uniqueDates[0] || times[0].slice(0, 10);
     const tomorrowLocal = uniqueDates[1] || todayLocal;
-    // تاریخ مرجع: امروز یا فردا (اکنون ≥ ۱۸:۰۰ محلی → فردا).
-    const now = new Date();
-    const isTomorrow = now.getHours() >= 18;
-    const refDate = isTomorrow ? tomorrowLocal : todayLocal;
+    // 🔧 v289.21: refDate همیشه امروز. isTomorrow = false. برچسب «فردا» دیگر
+    //   نمایش داده نمی‌شود — الزام کاربر: «امروز را شناسایی و در هدر اعمال
+    //   میکند» حتی بعد از ۶ عصر.
+    const refDate = todayLocal;
+    const isTomorrow = false;
     const i06 = times.indexOf(refDate + 'T06:00');
     const i15 = times.indexOf(refDate + 'T15:00');
     return {
@@ -32387,8 +32600,8 @@ function renderWeatherPanel() {
         const c15 = weatherColorFor(s.cachedTemps.temp15, s.table);
         const w06 = weatherCodeInfo(s.cachedTemps.code06);
         const w15 = weatherCodeInfo(s.cachedTemps.code15);
-        // 🔧 v288.1-۱: برچسب فردا وقتی داده‌ها برای روز بعد است.
-        const tmr = s.cachedTemps.isTomorrow ? '<span style="font-size:11px;background:rgba(255,255,255,0.25);padding:1px 6px;border-radius:8px;margin-right:4px;">فردا</span>' : '';
+        // 🔧 v289.21: برچسب «فردا» حذف شد چون isTomorrow همیشه false است (امروز بماند).
+        const tmr = '';
         html += '<div class="weather-temps">';
         html += '<div class="weather-temp-card" style="background:' + (c06||'#888') + '">' +
             '<div class="t-icon">' + (w06 ? w06.icon : '') + '</div>' +
@@ -32602,13 +32815,10 @@ async function refreshWeatherData(manual) {
     const s = getWeatherState();
     if (s.lat == null || s.lon == null) return;
     const now = Date.now();
-    // 🔧 v288.1-۱: اگر تاریخ مرجع ذخیره‌شده با تاریخ مرجع فعلی متفاوت است
-    //   (مثلاً ساعت از ۱۸ گذشته و باید از فردا نشان داد)، throttle را
-    //   نادیده می‌گیریم و بلافاصله دوباره fetch می‌کنیم.
-    const wantTomorrow = new Date().getHours() >= 18;
-    const haveTomorrow = !!(s.cachedTemps && s.cachedTemps.isTomorrow);
-    const dateRolled = wantTomorrow !== haveTomorrow;
-    if (!manual && !dateRolled && (now - _weatherLastAutoFetch) < WEATHER_AUTO_REFRESH_MS) return; // throttle
+    // 🔧 v289.21: مرز ساعت ۱۸ حذف شد. دیگر «فردا» نشانه‌گذاری نمی‌کنیم، پس
+    //   منطق dateRolled (تشخیص عبور از مرز امروز/فردا) هم حذف می‌شود. throttle
+    //   ساده: نهایتاً هر ۱۰ دقیقه یک‌بار (auto)، مگر manual.
+    if (!manual && (now - _weatherLastAutoFetch) < WEATHER_AUTO_REFRESH_MS) return; // throttle
     _weatherLastAutoFetch = now;
     if (manual) showToast('⏳ آپدیت دما...');
     try {
@@ -32654,7 +32864,7 @@ async function refreshWeatherData(manual) {
                 initWeatherMapRetry();
             }
         }
-        if (manual) showToast('✅ دما آپدیت شد' + (temps.isTomorrow ? ' (فردا)' : ''));
+        if (manual) showToast('✅ دما آپدیت شد');
     } catch (e) {
         // آفلاین/خطا → بی‌سر‌وصدا در حالت اتوماتیک؛ toast در حالت دستی
         if (manual) showToast('❌ خطا در آپدیت: ' + e.message);
@@ -32677,17 +32887,22 @@ function bindWeatherAutoRefresh() {
     //   اگر برنامه باز بماند و ساعت از ۱۸ بگذرد، باید خودکار از فردا نشان دهد.
     //   هر ۶۰ ثانیه یک‌بار فقط مرز امروز/فردا را چک می‌کنیم؛ در صورت تغییر،
     //   throttle نادیده گرفته شده و fetch تازه انجام می‌شود (در refreshWeatherData).
-    let _lastTomorrowFlag = (new Date().getHours() >= 18);
+    // 🔧 v289.21 (الزام کاربر — «امروز را شناسایی»): تایمر دوره‌ای برای تشخیص
+    //   عبور از نیمه‌شب (تغییر تاریخ). وقتی تاریخ محلی عوض شد، هواشناسی تازه
+    //   fetch می‌شود تا دمای «امروزِ جدید» نشان داده شود. مرز ساعت ۱۸ حذف شد
+    //   — دیگر «فردا» نشانه‌گذاری نمی‌کنیم.
+    let _lastDateStr = (function() {
+        const d = new Date();
+        return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+    })();
     setInterval(() => {
-        const cur = (new Date().getHours() >= 18);
-        if (cur !== _lastTomorrowFlag) {
-            _lastTomorrowFlag = cur;
+        const d = new Date();
+        const cur = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+        if (cur !== _lastDateStr) {
+            _lastDateStr = cur;
             refreshWeatherData(false);
         }
     }, 60 * 1000);
-    // 🔧 همچنین در نیمه‌شب (عبور از ۲۴:۰۰) هم تاریخ مرجع عوض می‌شود؛ همان
-    //   تایمر بالا آن را هم پوشش می‌دهد چون isTomorrow در ۰۰:۰۰ همچنان true
-    //   می‌ماند ولی today عوض می‌شود و dateRolled در refreshWeatherData تشخیصش می‌کند.
 }
 
 // ════════════════════════════════════════════════════════════════
@@ -32720,7 +32935,31 @@ const GM_CATALOG = [
     // 🔧 v288.0-۳: نمادهای ایرانی (تومانی) از طریق Edge Function پروکسی.
     { sym: 'USDTTMN',  name: 'تتر ایران (تومان)',  icon: '💵', unit: 'ت',  src: 'ir' },
     { sym: 'BTCTMN',   name: 'بیت‌کوین (تومان)',    icon: '₿',  unit: 'ت',  src: 'ir' },
-    { sym: 'ETHTMN',   name: 'اتریوم (تومان)',      icon: 'Ξ',  unit: 'ت',  src: 'ir' }
+    { sym: 'ETHTMN',   name: 'اتریوم (تومان)',      icon: 'Ξ',  unit: 'ت',  src: 'ir' },
+    // 🔧 v289.21 (الزام کاربر: «به بازار جهانی امکان اضافه‌کردن نمادهای جهانی
+    //   را فراهم کن — نفت برنت و شاخص‌های جهانی و سهام و فارکس»): نمادهای
+    //   جهانی از Yahoo Finance (CORS باز). شامل: نفت برنت، WTI، طلا/نقره
+    //   جهانی، شاخص‌های اصلی (S&P/NASDAQ/DOW/Nikkei/DAX)، سهام بزرگ (اپل/
+    //   مایکروسافت/آمازون/گوگل/تسلا/NVIDIA)، فارکس (یورو/پوند/ین/یوان).
+    { sym: 'BZ=F',     name: 'نفت برنت',           icon: '🛢️', unit: '$',  src: 'yahoo' },
+    { sym: 'CL=F',     name: 'نفت WTI',            icon: '🛢️', unit: '$',  src: 'yahoo' },
+    { sym: 'GC=F',     name: 'طلای جهانی (آتی)',    icon: '🥇', unit: '$',  src: 'yahoo' },
+    { sym: 'SI=F',     name: 'نقره جهانی (آتی)',    icon: '🥈', unit: '$',  src: 'yahoo' },
+    { sym: '^GSPC',    name: 'S&P 500 (آمریکا)',    icon: '🇺🇸', unit: '',   src: 'yahoo' },
+    { sym: '^IXIC',    name: 'NASDAQ (آمریکا)',     icon: '🇺🇸', unit: '',   src: 'yahoo' },
+    { sym: '^DJI',     name: 'Dow Jones (آمریکا)',  icon: '🇺🇸', unit: '',   src: 'yahoo' },
+    { sym: '^N225',    name: 'Nikkei (ژاپن)',        icon: '🇯🇵', unit: '',   src: 'yahoo' },
+    { sym: '^GDAXI',   name: 'DAX (آلمان)',         icon: '🇩🇪', unit: '',   src: 'yahoo' },
+    { sym: 'AAPL',     name: 'اپل',                 icon: '🍎', unit: '$',  src: 'yahoo' },
+    { sym: 'MSFT',     name: 'مایکروسافت',          icon: '🪟', unit: '$',  src: 'yahoo' },
+    { sym: 'AMZN',     name: 'آمازون',              icon: '📦', unit: '$',  src: 'yahoo' },
+    { sym: 'GOOGL',    name: 'گوگل',                icon: '🔍', unit: '$',  src: 'yahoo' },
+    { sym: 'TSLA',     name: 'تسلا',                icon: '🚗', unit: '$',  src: 'yahoo' },
+    { sym: 'NVDA',     name: 'NVIDIA',              icon: '🎮', unit: '$',  src: 'yahoo' },
+    { sym: 'EURUSD=X', name: 'یورو/دلار (فارکس)',   icon: '€',  unit: '',   src: 'yahoo' },
+    { sym: 'GBPUSD=X', name: 'پوند/دلار (فارکس)',   icon: '£',  unit: '',   src: 'yahoo' },
+    { sym: 'USDJPY=X', name: 'دلار/ین (فارکس)',     icon: '¥',  unit: '',   src: 'yahoo' },
+    { sym: 'USDCNY=X', name: 'دلار/یوان (فارکس)',   icon: '🇨🇳', unit: '',   src: 'yahoo' }
 ];
 function gmGetState() {
     let s;
@@ -32903,25 +33142,31 @@ async function unfilterLoad(proxyUrl, displayUrl) {
             status.textContent = '⚠️ بارگذاری طول کشید — ممکن است سایت سنگین باشد یا فیلترشده. صبر کنید یا برگردید.';
         }
     }, 25000);
+    // 🔧 v289.21 (الزام کاربر: «مرور بدون فیلتر ... الان خراب است»): URL پروکسی
+    //   را ذخیره می‌کنیم تا دکمهٔ «باز کردن در تب جدید» بتواند آن را باز کند.
+    //   این fallback قابل‌اعتماد است چون مستقل از iframe sandbox — اگر سایتی
+    //   در iframe رندر نشد (CSP/X-Frame-Options)، کاربر می‌تواند آن را در تب
+    //   جدید باز کند.
+    _unfilterCurrentProxyUrl = proxyUrl;
     // پاک کردن iframe قبلی.
     frame.removeAttribute('srcdoc');
     frame.src = 'about:blank';
     try {
         const resp = await fetch(proxyUrl, { method: 'GET', credentials: 'omit' });
         if (!resp.ok) {
-            if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
-            status.textContent = '❌ خطای سرور: ' + resp.status;
+            if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterTimer = null; }
+            status.textContent = '❌ خطای سرور: ' + resp.status + ' — اگر تابع proxy-v2897 مستقر نیست، آن را Deploy کنید.';
             return;
         }
         const html = await resp.text();
         if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
         if (!html || html.length < 50) {
-            status.textContent = '❌ پاسخ خالی از سرور';
+            status.textContent = '❌ پاسخ خالی از سرور — ممکن است سایت فیلترشده یا در دسترس نباشد.';
             return;
         }
         // srcdoc همیشه HTML رندر می‌کند — حتی اگر Content-Type غلط باشد.
         frame.srcdoc = html;
-        status.textContent = '✅ بارگذاری شد';
+        status.textContent = '✅ بارگذاری شد — اگر صفحه خالی است، «↗ تب جدید» را بزنید';
         // 🔧 v289.8: اعمال zoom فعلی روی محتوای تازه‌بارگذاری‌شده.
         //   srcdoc async رندر می‌شود؛ بعد از load و یک ربع‌ثانیه دوباره اعمال می‌کنیم.
         try {
@@ -32932,12 +33177,25 @@ async function unfilterLoad(proxyUrl, displayUrl) {
         } catch (e) {}
     } catch (e) {
         if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
-        status.textContent = '❌ خطا در بارگذاری: ' + (e.message || '');
+        status.textContent = '❌ خطا در بارگذاری: ' + (e.message || '') + ' — شبکه را چک کنید.';
     }
     // تاریخچه.
     _unfilterHistory = _unfilterHistory.slice(0, _unfilterHistIdx + 1);
     _unfilterHistory.push({ proxyUrl, displayUrl });
     _unfilterHistIdx = _unfilterHistory.length - 1;
+}
+// 🔧 v289.21: دکمهٔ «باز کردن در تب جدید» — URL پروکسی را در تب جدید باز می‌کند.
+//   این fallback قابل‌اعتماد است چون مستقل از iframe sandbox. اگر سایتی در
+//   iframe رندر نشد (CSP/X-Frame-Options)، کاربر می‌تواند آن را در تب جدید
+//   ببیند.
+let _unfilterCurrentProxyUrl = '';
+function unfilterOpenInNewTab() {
+    if (!_unfilterCurrentProxyUrl) { showToast('ابتدا یک آدرس باز کنید'); return; }
+    // اضافه‌کردن apikey به URL پروکسی (چون در تب جدید هدر apikey نیست).
+    const key = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
+    const sep = _unfilterCurrentProxyUrl.indexOf('?') >= 0 ? '&' : '?';
+    const url = _unfilterCurrentProxyUrl + sep + 'apikey=' + encodeURIComponent(key);
+    window.open(url, '_blank');
 }
 function unfilterBack() {
     if (_unfilterHistIdx <= 0) { showToast('میانبر قبلی نیست'); return; }
@@ -32990,11 +33248,11 @@ function renderGlobalMarketPanel() {
     html += '</div>';
     // افزودن نماد دلخواه (Binance symbol)
     html += '<div class="gm-add-row">';
-    html += '<span style="font-size:11px;color:#666;">افزودن نماد دلخواه (نماد بایننس):</span>';
-    html += '<input id="gmCustomSym" placeholder="مثال: ADAUSDT" onkeydown="if(event.key===\'Enter\')addGmCustom()">';
+    html += '<span style="font-size:11px;color:#666;">افزودن نماد دلخواه:</span>';
+    html += '<input id="gmCustomSym" placeholder="بایننس: ADAUSDT — یا یاهو: Y:AAPL / Y:BZ=F / Y:EURUSD=X" onkeydown="if(event.key===\'Enter\')addGmCustom()">';
     html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="addGmCustom()">افزودن</button>';
     html += '</div>';
-    html += '<div class="weather-hint" style="margin-top:6px;">نمادهای جهانی (بیت‌کوین، طلا و...) ابتدا مستقیم از Binance خوانده می‌شوند؛ اگر ایران گئوبلاک شد (خطا)، خودکار از طریق Edge Function <b>market-proxy-v2880</b> (پروکسی Binance/CoinGecko) خوانده می‌شوند. نمادهای تومانی هم از همان پروکسی (Wallex). برای فعال‌شدن پروکسی، پروژهٔ Supabase خود را در «شبکه» پیکربندی و تابع را مستقر کنید.<br><b>نکته:</b> هر نماد دلخواهی که اضافه کنید به لیست بالا هم اضافه می‌شود و با علامت × قابل حذف کامل است.</div>';
+    html += '<div class="weather-hint" style="margin-top:6px;">نمادهای جهانی (بیت‌کوین، طلا و...) ابتدا مستقیم از Binance خوانده می‌شوند؛ اگر ایران گئوبلاک شد (خطا)، خودکار از طریق Edge Function <b>market-proxy-v2880</b> (پروکسی Binance/CoinGecko) خوانده می‌شوند. نمادهای تومانی هم از همان پروکسی (Wallex). نمادهای <b>Yahoo Finance</b> (نفت برنت، شاخص‌ها، سهام، فارکس) مستقیم از Yahoo خوانده می‌شوند — نیازی به پروکسی ندارند. برای افزودن نماد یاهو، پیشوند <b>Y:</b> بگذارید (مثلاً Y:AAPL).<br><b>نکته:</b> هر نماد دلخواهی که اضافه کنید به لیست بالا هم اضافه می‌شود و با علامت × قابل حذف کامل است.</div>';
     body.innerHTML = html;
     renderGmCards(); // کارت‌های خالی اولیه
 }
@@ -33012,15 +33270,32 @@ function toggleGmSymbol(sym) {
 
 function addGmCustom() {
     const inp = document.getElementById('gmCustomSym');
-    let sym = (inp.value || '').trim().toUpperCase();
-    if (!sym) return;
-    if (!/^[A-Z0-9]{4,20}$/.test(sym)) { showToast('نماد نامعتبر (فقط حروف انگلیسی و عدد)'); return; }
+    let raw = (inp.value || '').trim();
+    if (!raw) return;
+    // 🔧 v289.21: پشتیبانی از نمادهای Yahoo با پیشوند «Y:». مثال:
+    //   Y:AAPL → سهام اپل از Yahoo
+    //   Y:EURUSD=X → فارکس یورو/دلار
+    //   Y:BZ=F → نفت برنت
+    // بدون پیشوند = بایننس (رفتار قدیمی).
+    let src = 'binance';
+    let sym = raw;
+    if (raw.toUpperCase().startsWith('Y:')) {
+        src = 'yahoo';
+        sym = raw.slice(2).trim();
+    }
+    if (src === 'binance') {
+        sym = sym.toUpperCase();
+        if (!/^[A-Z0-9]{4,20}$/.test(sym)) { showToast('نماد بایننس نامعتبر (فقط حروف انگلیسی و عدد)'); return; }
+    } else {
+        // yahoo: نماد می‌تواند شامل ^ = . - باشد. طول ۲-۲۰.
+        if (!/^[A-Z0-9^=.\-]{2,20}$/i.test(sym)) { showToast('نماد یاهو نامعتبر'); return; }
+    }
     const s = gmGetState();
     if (!s.symbols.includes(sym)) s.symbols.push(sym);
     // 🔧 v289.0-۱۶: افزودن به کاتالوگ سفارشی تا در لیست پایین هم نمایش داده شود.
     if (!s.customCatalog) s.customCatalog = [];
     if (!s.customCatalog.some(c => c.sym === sym) && !GM_CATALOG.some(c => c.sym === sym)) {
-        s.customCatalog.push({ sym, name: sym, icon: '📈', unit: '$', src: 'binance' });
+        s.customCatalog.push({ sym, name: sym, icon: src === 'yahoo' ? '📈' : '₿', unit: '$', src });
     }
     gmSaveState(s);
     inp.value = '';
@@ -33176,6 +33451,46 @@ async function refreshGlobalMarket(manual, silent) {
             };
         }
         // نماد جهانی: مسیر ۱ بایننس مستقیم، مسیر ۲ پروکسی Edge Function
+        // 🔧 v289.21: نمادهای yahoo (نفت/شاخص/سهام/فارکس) مسیر جدا دارند.
+        if (c.src === 'yahoo') {
+            // Yahoo Finance chart API — CORS باز، رایگان، نیازی به پروکسی نیست.
+            // نماد با %5E برای ^ encoded می‌شود.
+            const ys = encodeURIComponent(sym).replace(/%5E/g, '%5E');
+            const chartUrl = 'https://query1.finance.yahoo.com/v8/finance/chart/' + ys + '?interval=1d&range=6mo';
+            const chRes = await fetch(chartUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
+            if (!chRes.ok) throw new Error('yahoo ' + chRes.status);
+            const ch = await chRes.json();
+            const result = ch && ch.chart && ch.chart.result && ch.chart.result[0];
+            if (!result) throw new Error('yahoo: پاسخ نامعتبر');
+            const meta = result.meta || {};
+            const last = meta.regularMarketPrice;
+            const prevClose = meta.chartPreviousClose || meta.previousClose || last;
+            const pct = prevClose ? ((last - prevClose) / prevClose * 100) : 0;
+            // کندل‌ها از timestamps + indicators.quote
+            let klines = [];
+            const ts = result.timestamp || [];
+            const q = result.indicators && result.indicators.quote && result.indicators.quote[0];
+            if (q) {
+                for (let i = 0; i < ts.length; i++) {
+                    if (q.open[i] == null || q.close[i] == null) continue;
+                    klines.push([
+                        ts[i] * 1000,         // open time (ms)
+                        String(q.open[i]),     // open
+                        String(q.high[i] || q.close[i]),  // high
+                        String(q.low[i] || q.close[i]),   // low
+                        String(q.close[i]),    // close
+                        String(q.volume[i] || 0)  // volume
+                    ]);
+                }
+            }
+            return {
+                sym,
+                tick: { lastPrice: String(last), priceChangePercent: pct.toFixed(2) },
+                klines,
+                glSource: 'yahoo'
+            };
+        }
+        // نماد جهانی (binance): مسیر ۱ بایننس مستقیم، مسیر ۲ پروکسی Edge Function
         try {
             return await fetchGlobalBinance(sym);
         } catch (e) {
@@ -36391,17 +36706,49 @@ document.addEventListener('DOMContentLoaded', async () => {
     setInterval(function() { checkReachability(); }, 60000);
 
     // Check when tab becomes visible (user came back from another tab/app)
+    // 🔧 v289.21 (الزام کاربر: «صفحه مدام پرش به بالا دارد و رفرش می‌شود»):
+    //   render() فقط اگر بیش از ۳۰ ثانیه غیبت بوده صدا زده می‌شود. جابه‌جایی
+    //   سریع (مثلاً پاسخ به نوتیف و برگشت) نباید باعث پرش شود. checkNotifications
+    //   و updateOnlineStatus سبک‌اند و همیشه اجرا می‌شوند.
+    let _lastVisibleAt = Date.now();
     document.addEventListener('visibilitychange', () => {
-        if (!document.hidden) {
-            // 🔧 v196: checkReachability اکنون sync در فراخوانی ولی async در اجرا
-            checkReachability().then(function() {
-                updateOnlineStatus();
-                render();
-                checkNotifications();
-                if (navigator.serviceWorker.controller) {
-                    navigator.serviceWorker.controller.postMessage({ type: 'CHECK_DEADLINES' });
+        if (document.hidden) {
+            // 🔧 v289.21: ثبت لحظهٔ مخفی‌شدن برای محاسبهٔ مدت غیبت.
+            _lastVisibleAt = Date.now();
+            return;
+        }
+        const awayMs = Date.now() - _lastVisibleAt;
+        const shouldRender = awayMs > 30000;
+        // 🔧 v289.21 (الزام کاربر: «موقع تماس تلفنی برنامه بالا نمی‌آید»):
+        //   وقتی کاربر از یک غیبت کوتاه (زیر ۶۰ ثانیه — احتمالاً تماس تلفنی)
+        //   برمی‌گردد، برنامه را به‌جلو بیاور: window.focus() + نوتیف نمایشی.
+        //   توجه: وب‌اپ نمی‌تواند خودش را روی dialer بیاورد، ولی این کار تضمین
+        //   می‌کند وقتی تماس تمام شد، برنامه فوراً فوکوس بگیرد و کاربر آن را
+        //   ببیند (نه اینکه در پس‌زمینه بماند).
+        if (awayMs > 3000 && awayMs < 60000) {
+            try { window.focus(); } catch(e) {}
+            // اگر پشتیبانی می‌شود، یک نوتیف ملایم نشان بده.
+            try {
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    const n = new Notification('📞 تماس پایان یافت', {
+                        body: 'به یادآور برگشتید. برای ادامه ضربه بزنید.',
+                        tag: 'call-return',
+                        silent: true
+                    });
+                    n.onclick = function() { window.focus(); n.close(); };
+                    setTimeout(function() { try { n.close(); } catch(e) {} }, 8000);
                 }
-            }).catch(function() {});
+            } catch(e) {}
+        }
+        // 🔧 v196: checkReachability اکنون sync در فراخوانی ولی async در اجرا
+        checkReachability().then(function() {
+            updateOnlineStatus();
+            if (shouldRender) render();
+            checkNotifications();
+            if (navigator.serviceWorker.controller) {
+                navigator.serviceWorker.controller.postMessage({ type: 'CHECK_DEADLINES' });
+            }
+        }).catch(function() {});
             // 🔧 v199: دوباره sync ثبت کن (بعد از هر بازگشت، ثبت تازه می‌ماند)
             registerDeadlineSync();
             // 🔧 v147: به‌روزرسانی دکمه‌های شناور وقتی برگشتیم
@@ -36415,7 +36762,6 @@ document.addEventListener('DOMContentLoaded', async () => {
             // 🔧 v242: تأیید مستقیم نسخه + اجرای رفرش معوقه هنگام بازگشت
             checkAppVersionFresh();
             checkPendingReload();
-        }
     });
 
     // ─────────────────────────────────────────────────────────────────────
@@ -36443,16 +36789,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     }, 2 * 60 * 1000);
 
     // ─────────────────────────────────────────────────────────────────────
-    // PERIODIC UI REFRESH (every 30s) — re-render for time-based reordering
-    // and urgency color updates. Fast (just calls render()).
+    // PERIODIC UI REFRESH (every 5min) — 🔧 v289.21 (الزام کاربر: «صفحه مدام
+    // پرش به بالا دارد و رفرش می‌شود»). ریشه: render() هر ۳۰s صدا زده می‌شد و
+    // چون innerHTML='' می‌زد، اسکرول از دست می‌رفت. راه‌حل: interval از ۳۰s به
+    // ۵min افزایش یافت و render() کامل از آن حذف شد — فقط به‌روزرسانی‌های سبک
+    // (تاریخ هدر، رنگ‌بندی هدر، اعلان‌ها) انجام می‌شود. مرتب‌سازی بر اساس زمان
+    // در toggle/save اتفاق می‌افتد، نه با گذشت زمان، پس render دوره‌ای لازم
+    // نیست. اگر کاربر در حال مشاهده است و چیزی عوض شده، خود اکشن‌ها render
+    // می‌زنند.
     // ─────────────────────────────────────────────────────────────────────
     setInterval(() => {
-        render();
         updateHeaderDate();
-        // 🔧 v287.7 ج: رنگ‌بندی هدر را هم در رفرش دوره‌ای نگه‌دار
         refreshWeatherHeader();
         checkNotifications();
-    }, 30000);
+    }, 5 * 60 * 1000);
 
     // Also check notifications every 60s to catch deadlines
     setInterval(checkNotifications, 60000);

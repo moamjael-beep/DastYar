@@ -36,7 +36,8 @@
 // 🔧 v208: گارد حذف شخصِ دارای ارجاع در تسک‌ها (یکپارچگی داده) — تغییر فقط در HTML.
 // 🔧 v289.19: bump CACHE_NAME برای هماهنگی با APP_VERSION (قانون آهنی #۳).
 // 🔧 v289.20: bump CACHE_NAME برای هماهنگی با APP_VERSION (قانون آهنی #۳).
-const CACHE_NAME = 'yadavar-cache-v28920';
+// 🔧 v289.21: bump CACHE_NAME برای هماهنگی با APP_VERSION (قانون آهنی #۳).
+const CACHE_NAME = 'yadavar-cache-v28921';
 
 // نام پایگاه دادهٔ IndexedDB. این پایگاه داده بین سرویس ورکر و صفحهٔ
 // HTML مشترک است و یادآورها + تاریخچهٔ اعلان‌ها را در خود نگه می‌دارد.
