@@ -9454,6 +9454,28 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.24-2026-12-07 — ev-sync timeout + لاگ ۴ بخشی (الزام کاربر — قانون ۱۱):
+//   ۱) «تابع سروری جواب نداد: اینترنت به سرور تابع نمی‌رسد ... خراب هست» —
+//   ریشه (تست قانون ۱۱ با curl واقعی): HEAD request روی ev-sync در <۱s جواب
+//   می‌دهد (HTTP 200)، ولی GET/POST در ۸s/۱۰s/۲۵s/۳۰s همه timeout می‌خورند.
+//   proxy-v2897 و product-search در ۰.۲-۰.۹s جواب می‌دهند — پس فقط ev-sync هنگ
+//   کرده. یعنی کد قدیمی ev-sync روی سرور deploy شده و در یک fetch به منبع مسدود
+//   گیر کرده بدون timeout کلی. راه‌حل: timeout کلی ۲۵s با Promise.race در
+//   Deno.serve. اگر زمان بگذرد، پاسخ صادقانه ۵۰۴ برمی‌گردد (به‌جای hang ابدی).
+//   ⚠️ این فقط با deploy کردن کد جدید ev-sync فعال می‌شود — کد قدیمی روی سرور
+//   همچنان هنگ می‌کند.
+//   ۲) «چرا پارامترهای کاربر در بخش سرچ با: تنیس «یانیک سینر» / اسنوکر «HOSSEIN
+//   VAFAEI» برای فوتبال بسکتبال نامده و یانیک سینر را فارسی نوشته» — ریشه:
+//   لاگ evServerAll فقط تنیس/اسنوکر را نشان می‌داد و نام پیش‌فرض اسنوکر
+//   «HOSSEIN VAFAEI» (انگلیسی) بود. راه‌حل: لاگ حالا هر ۴ بخش را نشان می‌دهد
+//   (🎾 تنیس / 🎱 اسنوکر / 🏀 بسکتبال / ⚽ فوتبال) و پیش‌فرض اسنوکر «حسین وفایی»
+//   (فارسی) است.
+//   فایل‌ها: speech-to-text-reminder.html (لاگ ۴ بخشی + APP_VERSION v289.24)，
+//   sw.js (CACHE_NAME → v28924)، version.txt، edge-function-ev-sync.ts (timeout
+//   کلی ۲۵s با Promise.race + handleEvSync).
+//   ⚠️ الزام deploy: کاربر باید ev-sync را با کد جدید deploy کند — وگرنه
+//   timeout کلی فعال نمی‌شود و تابع همچنان هنگ می‌کند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.23-2026-12-07 — ورزش + مرور + منوها (الزام کاربر — ۳ مورد — قانون ۱۱):
 //   ۱) «جستجوی بسکتبال و فوتبال کار نمیکند مگر میشود بارسلونا و لس آنجلس
 //   لیکرز بازی بعدی نداشته باشند» — ریشهٔ بحرانی (تست قانون ۱۱): edge-function-
@@ -9656,7 +9678,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.23-2026-12-07-sports-proxy-menus';
+const APP_VERSION = 'v289.24-2026-12-07-ev-sync-timeout';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -24442,10 +24464,16 @@ async function evServerAll(force) {
         // جستجوها در فضای سرور انجام می‌شود (TTL دور زده می‌شود)؛ مسیرهای
         // خودکار (باز شدن پنل/تغییر نام) همان TTL را دارند
         if (force || Date.now() - lastPull.at > EVSRV_TTL || namesChanged) {
-            if (namesChanged) evLog('🔄 نام بازیکن عوض شده — به‌روزرسانی تازهٔ سرور با نام‌های جدید …', true);
-            // 🔧 v282.5: نام‌های ارسالی شفاف نشان داده می‌شود — سرور دقیقاً همین
-            // دو نام را جست‌وجو می‌کند (خالی = پیش‌فرض: تنیس یانیک سینر / اسنوکر حسین وفایی)
-            evLog('📡 فراخوانی سروری تابع ev-sync — سرچ با: تنیس «' + (tennisQ || 'پیش‌فرض یانیک سینر') + '» / اسنوکر «' + (snookerQ || 'پیش‌فرض حسین وفایی') + '» (همین دو کادر بالای بخش سروری)', true);
+            if (namesChanged) evLog('🔄 نام‌ها عوض شد — به‌روزرسانی تازهٔ سرور با نام‌های جدید …', true);
+            // 🔧 v289.24 (الزام کاربر): لاگ همهٔ ۴ بخش (تنیس/اسنوکر/NBA/فوتبال)
+            //   را نشان می‌دهد، نه فقط تنیس/اسنوکر. نام فارسی پیش‌فرض اسنوکر
+            //   «حسین وفایی» است (نه «HOSSEIN VAFAEI»). کاربر نام‌ها را در
+            //   کادرهای بالای بخش سروری می‌نویسد.
+            let _nbaT = '';
+            let _fbT = '';
+            try { _nbaT = localStorage.getItem(EV_NBA_TEAM_KEY) || EV_NBA_DEFAULT_TEAM; } catch(e) {}
+            try { _fbT = localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || EV_FOOTBALL_DEFAULT_TEAM; } catch(e) {}
+            evLog('📡 فراخوانی سروری تابع ev-sync — جستجو با: 🎾 تنیس «' + (tennisQ || 'یانیک سینر') + '» / 🎱 اسنوکر «' + (snookerQ || 'حسین وفایی') + '» / 🏀 بسکتبال «' + _nbaT + '» / ⚽ فوتبال «' + _fbT + '»', true);
             const inv = await evSrvInvoke(tennisQ, snookerQ);
             if (inv.ok) {
                 try { localStorage.setItem(EVSRV_LAST_KEY, JSON.stringify({ at: Date.now(), tennis: tennisQ, snooker: snookerQ })); } catch(e) {}
