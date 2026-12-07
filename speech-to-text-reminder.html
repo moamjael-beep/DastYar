@@ -5842,19 +5842,14 @@ body.locked .header-actions button {
             <button class="ev-btn" id="evSrvBtn" onclick="evServerAll(true)">🌐 سروری — همه (شبکه‌ای)</button>
             <button class="ev-btn" id="evSrvJoinBtn" onclick="evSrvJoinNetGroup()">🛰️ عضویت در گروه شبکه‌ای «رویدادها»</button>
             <details style="border:1px solid #d7dce3;border-radius:8px;padding:6px 9px;background:#f8f9fb;">
-                <summary style="font-size:12px;font-weight:700;color:#1a237e;cursor:pointer;">📋 راهنمای سروری (یک‌بار راه‌اندازی Edge Function)</summary>
-                <div id="evSrvGuide" style="font-size:11.5px;color:#444;line-height:1.9;padding:6px 2px;">
-                    <b>چرا سروری؟</b> محدودیت‌های مرورگر (CORS و پرفلایت) دیگر مانع نمی‌شوند چون سرور Supabase مستقیم و آزادانه هر ۵ منبع (اسنوکر WST، فرمول‌۱ Ergast، تنیس فلش‌اسکور با هدر، آنتن، و سرچ بازیکن) را می‌خواند، تاریخ شمسی و ساعت ایران و ترجمهٔ فارسی را همان‌جا می‌سازد و در جدول <code>net_events</code> (گروه شبکه‌ای با کد دعوت <b>EVSRV</b>) نگه می‌دارد — همهٔ اعضا می‌بینند و رویدادهای گذشته خودکار پاک می‌شوند.<br>
-                    <b>گام ۱)</b> <b>اسکریپت SQL جامع (v282.5)</b> را در SQL Editor پروژه اجرا کنید: در پنل شبکه دکمهٔ «📋 کپی اسکریپت SQL» (یا فایل <code>supabase-sql-comprehensive.sql</code> مخزن). این اسکریپت <b>همه‌چیز</b> را می‌سازد یا تعمیر می‌کند: ۶ جدول شبکه + همهٔ ستون‌های تاریخ (مثل <code>subgroup_id</code> تسک‌ها و <code>net_events</code>) + <b>خودِ گروه «رویدادها» (کد EVSRV) — از v282.5 ردیف واقعی آن در <code>net_groups</code> ساخته می‌شود و «گروهی با این کد پیدا نشد» دیگر رخ نمی‌دهد</b> + سیاست‌ها + GRANT + باکت چت + به‌روزرسانی فوری کشِ schema (خط آخر <code>notify pgrst</code>). <b>اجراِ چندباره کاملاً بی‌خطاست</b> — اگر دیتابیس قبلاً با اسکریپت قدیمی ساخته شده، همین یک اجرا همه را تعمیر می‌کند.<br>
-                    <b>گام ۲)</b> در داشبورد Supabase → منوی چپ <i>Edge Functions</i> (داخل گروه <i>Build</i>/<i>Products</i>) → دکمهٔ آبی بالا-راست <i>Deploy a new function</i> → از منوی بازشونده <i>Via Editor</i> را انتخاب کنید. در پنجرهٔ بازشده فیلد <b>Name</b> را دقیقاً <code>ev-sync</code> بگذارید، کل متن پیش‌فرض ویرایشگر را پاک کنید و <b>تمامِ محتوای فایل <code>edge-ev-sync-v2833.ts</code></b> (در مخزن برنامه) را جای آن بگذارید → دکمهٔ سبزِ پایین <i>Deploy function</i>. <b>نکتهٔ v283.0 — Deploy مجدد لازم است:</b> تابع جدید ① رویدادهای سروری را فقط‌خواندنی می‌کند (بعد از ۱۲ ساعت از پخش خودکار «انجام‌شده») ② جستجوی آنتن/آپارات را با تنظیمات کلمات شما سمت سرور انجام می‌دهد و به‌صورت «دستی» (بدون گروه) در پایین پنل برمی‌گرداند ③ نام رویداد/حریفان/تورنمنت را فارسی و تاریخ را شمسی می‌سازد ④ هر رویداد را به‌صورت تسک واقعی در گروه «رویدادها» نشسته می‌کند ⑤ ردیف گروه EVSRV را می‌سازد ⑥ با تغییر نام بازیکن، ردیف‌های قبلی مغایر را پاک می‌کند. <b>نکتهٔ v283.3 — Deploy مجدد لازم است:</b> ⑦ <b>هیچ حذفِ ۲۴ساعته‌ای نیست</b>: رویدادها و تسک‌های سروری بعد از پخش حذف نمی‌شوند — فقط ۱۲ ساعت بعد «انجام‌شده» می‌شوند و در گروه می‌مانند (حذف فقط با تغییر نام بازیکن روی مغایرت‌ها رخ می‌دهد). ⑧ پنجرهٔ آینه با خواندِ زمانی امن شد تا جدولِ در حال بزرگ‌شدن دوبله نسازد. اگر تابع قبلی (<code>v281</code>/<code>v2821</code>/<code>v2822</code>/<code>v2825</code>/<code>v2826</code>/<code>v2830</code>) را دارید، همین متن جدید را روی همان تابع دوباره Deploy کنید — قبلی را پاک نکنید، جایگزین می‌شود.<br>
-                    <b>گام ۳) Secrets — دیگر لازم نیست:</b> از <code>v282.1</code> تابع بدون هیچ Secret‌ای کار می‌کند: آدرس پروژه را از خودِ host درخواست می‌گیرد و کلید را از هدر <code>apikey</code> که برنامه هر بار می‌فرستد (جدول <code>net_events</code> سیاست RLS باز دارد؛ کلید anon کامل جواب می‌دهد). گذاشتن Secret <b>اختیاری</b> است — فقط اگر با سرویس زمان‌بند بیرونی (کرون) مستقیم POST می‌زنید و می‌خواهید بدون کلید هم کار کند، دو Secret بگذارید: <code>SUPABASE_URL</code> و <code>SUPABASE_SERVICE_ROLE</code> (از ⚙ <i>Settings</i> → <i>API Keys</i> — <b>هرگز</b> در برنامه وارد نشود).<br>
-                    <b>گام ۳‌ب) امتحان همین‌جا:</b> روی تابع → زبانهٔ <i>Test</i> → روش <b>GET</b> → <i>Send request</i>؛ باید JSON با <code>"ok":true</code> برگردد.<br>
-                    <b>گام ۳‌ج) مهم — Verify JWT خاموش:</b> روی تابع <code>ev-sync</code> کلیک کنید → زبانهٔ <i>Details</i> (یا دکمهٔ <b>⋯</b> کنار نام تابع → <i>Function settings</i>) → کلید <b>Verify JWT</b> را خاموش کنید → <i>Save</i>. بدون این کار، gateway خطای <code>401 UNAUTHORIZED_NO_AUTH_HEADER</code> می‌دهد چون درخواست‌های کلاینت ما هدر جداگانهٔ Authorization ندارند.<br>
-                    <b>گام ۳‌د) اگر پیام «جدول پیدا نشد»:</b> اگر در برنامه نوشت «Could not find the table 'net_events' in the schema cache»، یعنی جدول ساخته شده ولی PostgREST هنوز کش schema را به‌روز نکرده. یا چند دقیقه صبر کنید (خودکار به‌روز می‌شود) یا در SQL Editor یک‌بار <code>NOTIFY pgrst, 'reload schema';</code> اجرا کنید.<br>
-                    <b>گام ۳‌ه) اگر خطای ۴۰۳/۴۲۵۰۱ دیدید (permission denied):</b> یعنی جدول <code>net_events</code> به نقش دیتابیسِ تابع اجازهٔ نوشتن نمی‌دهد (اسکریپت‌های SQL قدیمی فقط به <code>anon, authenticated</code> اجازه می‌دادند و <code>service_role</code> جا مانده بود). در داشبورد → <i>SQL Editor</i> این یک خط را Run کنید — فوری است و به Deploy مجدد نیازی ندارد: <code>GRANT SELECT, INSERT, UPDATE, DELETE ON public.net_events TO anon, authenticated, service_role;</code> سپس دکمهٔ سروری را دوباره بزنید. اسکریپت جامع v282.3 (گام ۱) این اجازه را هم می‌دهد.<br>
-                    <b>گام ۴)</b> دکمهٔ «🌐 سروری — همه (شبکه‌ای)» را بزنید: تابع اجرا، جدول پر می‌شود و <b>در لاگ می‌بینید با کدام نام‌ها جست‌وجو کرد</b> (مثلاً «تنیس «یانیک سینر» / اسنوکر «حسین وفایی»»). عضویت در گروه شبکه‌ای «رویدادها» اتوماتیک است (با وصل‌شدن شبکه بی‌صدا می‌پیوندید؛ حتی اگر گروه هنوز در سرور نباشد، خود برنامه می‌سازدش — پیام «گروهی با این کد پیدا نشد» دیگر رخ نمی‌دهد). بعد از اجرای تابع، <b>رویدادها به‌صورت تسک واقعی با سررسید داخل گروه «رویدادها» می‌نشینند</b> — گروه را از صفحهٔ گروه‌ها (آیکون 🛰️) باز کنید. نام بازیکن اسنوکر/تنیس را در دو کادر بالای همین بخش بنویسید — فوری ذخیره می‌شود؛ از v282.6، ۲.۵ ثانیه بعد از آخرین تایپ، سروری <b>خودکار</b> اجرا می‌شود: رویدادهای بازیکن قبلی از جدول و تسک‌هایشان از گروه پاک و رویدادهای بازیکن جدید با نام فارسی و تاریخ شمسی می‌نشیند (پاک‌کردن کادر = برگشت به پیش‌فرض و پاک‌سازی مغایرت‌ها — کرون بیرونیِ بدون پارامتر هیچ‌چیز را پاک نمی‌کند). از v283.0 هر فشارِ دکمهٔ «🌐 سروری» همهٔ جستجوها (اسنوکر/تنیس/فرمول‌۱/آنتن/آپارات) را در فضای سرور انجام می‌دهد؛ نتایج آنتن/آپارات با فیلتر کلمات شما <b>در بخش پایین پنل</b> با دکمهٔ «افزودن دستی» (حتی تکراری) و «دیدن» ظاهر می‌شوند و «در گروه نیستند» — فقط هر کدام را خودتان اضافه کنید. رویدادهای سروری گروه <b>فقط‌خواندنی</b>‌اند و ۱۲ ساعت بعد از پخش خودکار «انجام‌شده» می‌شوند — و از v283.3 <b>هیچ‌وقت حذف نمی‌شوند</b> (بعد از ۲۴ ساعت هم نه). <b>از v283.3 اگر تابع در دسترس نباشد</b>، همین بخش دستی با زنجیرهٔ مرورگریِ همان دو منبع (anten.ir با واسطه‌ها + aparatsport.ir مستقیم) زنده می‌ماند و نتایج با برچسب «زنجیرهٔ مرورگری» نشان داده می‌شود — افزودن دستی همان است.<br>
-                    <b>نگهداری/به‌روزرسانی همیشگی:</b> تابع هر بار فراخوانی، همهٔ منابع را دوباره می‌خواند و upsert می‌کند (از v283.3 گذشته‌ها پاک نمی‌شوند — تسک‌ها می‌مانند و فقط «انجام‌شده» می‌شوند). فراخوانی خودکار: دکمهٔ سروری هر ۳۰ دقیقه حداکثر یک بار invoke می‌کند (هر عضوی که پنل را باز کند کافی است)؛ برای کاملاً خودکار، هر سرویس زمان‌بندی بیرونی (مثل GitHub Actions cron) می‌تواند هر ۶ ساعت POST بزند — لازم نیست، پول جدول همیشه جواب می‌دهد.<br>
-                    <b>بدون تابع هم کار می‌کند:</b> جدول مستقل از تابع خوانده می‌شود؛ دکمه‌های جدا (اسنوکر/فرمول‌۱/تنیس) زنجیره‌های مرورگری v280 را دارند و نتایج‌شان با افزودن، در همان گروه «رویدادها» می‌نشیند.
+                <summary style="font-size:12px;font-weight:700;color:#1a237e;cursor:pointer;">📋 راهنمای راه‌اندازی سروری</summary>
+                <div id="evSrvGuide" style="font-size:12px;color:#444;line-height:1.8;padding:6px 2px;">
+                    <b>چرا سروری؟</b> سرور بدون محدودیت‌های مرورگر، رویدادهای ورزشی (اسنوکر، فرمول‌۱، تنیس، NBA، فوتبال) را می‌خواند و در گروه «رویدادها» برای همهٔ اعضا نگه می‌دارد.<br>
+                    <b>گام ۱)</b> در پنل شبکه، دکمهٔ «📋 کپی اسکریپت SQL» را بزنید و در <i>SQL Editor</i> پروژه اجرا کنید (یک‌بار، بی‌خطر).<br>
+                    <b>گام ۲)</b> در داشبورد Supabase → <i>Edge Functions</i> → تابع <code>ev-sync</code> را بسازید/به‌روز کنید (متن فایل <code>edge-ev-sync-v2833.ts</code> مخزن).<br>
+                    <b>گام ۳)</b> روی تابع → <i>Details</i> → کلید <b>Verify JWT</b> را خاموش کنید → <i>Save</i>.<br>
+                    <b>گام ۴)</b> دکمهٔ «🌐 سروری» را بزنید. رویدادها به‌صورت تسک در گروه «رویدادها» می‌نشینند. نام بازیکن اسنوکر/تنیس و تیم NBA/فوتبال را در کادرها بنویسید — ۲.۵ ثانیه بعد خودکار جستجو می‌شود.<br>
+                    <b>بدون تابع هم کار می‌کند:</b> دکمه‌های جدا (اسنوکر/فرمول‌۱/تنیس) زنجیرهٔ مرورگری دارند و نتایج در همان گروه می‌نشینند.
                 </div>
             </details>
         </div>
@@ -6746,8 +6741,8 @@ body.locked .header-actions button {
          با هم اسکرول می‌شوند. -->
     <div class="modal" id="productSearchModal" style="max-width:980px; width:98vw; max-height:96vh; display:flex; flex-direction:column; overflow-y:auto; padding:16px;">
         <h2 style="margin:0 0 8px;">🔍 جستجوی کالا</h2>
-        <p style="font-size:11px; color:#666; line-height:1.6; margin-bottom:8px;">
-            کالایی پیدا کن که <b>حداقل یک کلمه</b> از <b>لیست ۱ (OR)</b> و <b>همهٔ کلمات</b> <b>لیست ۲ (AND)</b> را داشته باشد و <b>هیچ‌کدام</b> از کلمات <b>لیست ۳ (ممنوع)</b> را نداشته باشد. کلمه را بنویسید و <b>Enter</b> بزنید (یا دکمهٔ ➕) تا به‌صورت چیپ زیر فیلد اضافه شود — مثل تعریف کلیدواژه‌ها در بانک اشخاص. کلمهٔ مرکب با فاصله (مثل «کفش ایمنی» یا «پاتن پیروز») هم پشتیبانی می‌شود. <b>جستجو فقط کلمات شما را می‌گرد</b> (کلمهٔ «قیمت» اضافه نمی‌شود)؛ سپس قیمت و موجودی فقط داخل صفحات پیدا‌شده چک می‌شود. نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند و فقط کالاهای موجود نمایش داده می‌شوند.
+        <p style="font-size:12px; color:#666; line-height:1.6; margin-bottom:8px;">
+            کالای مورد نظر را پیدا کنید: کلمه را بنویسید و <b>Enter</b> بزنید تا به‌صورت چیپ اضافه شود. <b>لیست ۱ (OR)</b>: حداقل یکی از کلمات. <b>لیست ۲ (AND)</b>: همهٔ کلمات. <b>لیست ۳ (ممنوع)</b>: هیچ‌کدام. نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند — فقط کالاهای موجود نمایش داده می‌شوند. خط اول: 🏭 تولیدکننده/نمایندگی رسمی.
         </p>
         <div style="display:grid; grid-template-columns:1fr; gap:8px; margin-bottom:8px;">
             <!-- 🔧 v289.12: چیپ‌محور مثل بانک اشخاص -->
@@ -9459,6 +9454,43 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.23-2026-12-07 — ورزش + مرور + منوها (الزام کاربر — ۳ مورد — قانون ۱۱):
+//   ۱) «جستجوی بسکتبال و فوتبال کار نمیکند مگر میشود بارسلونا و لس آنجلس
+//   لیکرز بازی بعدی نداشته باشند» — ریشهٔ بحرانی (تست قانون ۱۱): edge-function-
+//   ev-sync.ts برای NBA/فوتبال فقط placeholder لاگ می‌گذاشت و هیچ ردیفی نمی‌ساخت.
+//   راه‌حل: پیاده‌سازی واقعی srcNba و srcFootball با ESPN API (رایگان، بدون توکن،
+//   CORS باز). تست قانون ۱۱ با دادهٔ واقعی:
+//     • لیکرز → ۱۰ بازی آینده (Utah Jazz، Pelicans، Timberwolves، ...)
+//     • بارسلونا → ۳ بازی آینده (Manchester City، Málaga، Real Sociedad)
+//     • رئال مادرید → ۳ بازی، لیورپول → ۴ بازی، بوستون سلتیکس → ۱۰ بازی
+//   NBA: teams/{slug}/schedule. Soccer: scoreboard ۲۱ روز آینده + فیلتر تیم (چون
+//   schedule فقط گذشته را می‌دهد — فصل ۲۰۲۶ تمام شده). Mapping ۳۰ تیم NBA +
+//   ۲۵ تیم فوتبال معروف (فارسی+انگلیسی). resolveNbaTeam/resolveFbTeam fallback
+//   به /teams endpoint اگر نام در mapping نبود.
+//   ۲) «مرور بدون فیلتر کار نمیکند ... از کل گیت‌هاب بگرد و الهام بگیر که
+//   چگونه از یک سرور آماده که دارم بتوانی صفحات را مثل آدم بالا بیاوری» —
+//   ریشه (تست قانون ۱۱): makeProxyBase در edge-function-proxy-v2897.ts از
+//   new URL(reqUrl).origin استفاده می‌کرد. Supabase Gateway درخواست را داخلی با
+//   http:// پاس می‌داد، پس origin = http://uuedqototmxgzoltwdxc... می‌شد. این یعنی
+//   همهٔ منابع (CSS/JS/img) با http:// پروکسی می‌شدند و مرورگر به‌خاطر mixed-
+//   content یا connection-refused آن‌ها را مسدود می‌کرد → صفحه خالی. راه‌حل:
+//   makeProxyBase همیشه https:// + host برمی‌گرداند. تست قانون ۱۱: ۷ چک سبز.
+//   ۳) «توضیحات برنامه نویسی را از تمام منو ها و صفحات حذف کن. منو ها را
+//   جذاب و استاندارد درست کن» — راهنمای سروری از ۱۴ پاراگراف فنی به ۴ گام
+//   ساده فشرده شد. پیام‌های خطای فنی (401/42501/Secret/CORS/Deploy) ساده شدند.
+//   راهنمای بازار جهانی و جستجوی کالا فشرده شد.
+//   ⚠️ محدودیت صادقانه (تست قانون ۱۱): جستجوی کالا «کفش/پوتین پیروز» فقط ۱
+//   نتیجه از ترب می‌آورد. ریشه: همهٔ منابع جستجو از datacenter مسدودند — گوگل
+//   consent، DDG/Bing ۰، Torob captcha (490)، Digikala 403، Divar 503، emalls 403،
+//   Basalam JS-only. این محدودیت ذاتی است (IPهای datacenter شناسایی می‌شوند).
+//   راه‌حل جزئی در v289.22 (DDG site: + findOfficialBrandSite) فعال است ولی بدون
+//   منبع قابل‌دسترس، نتایج محدود می‌مانند.
+//   فایل‌ها: speech-to-text-reminder.html (منوها+پیام‌ها+APP_VERSION)، sw.js
+//   (CACHE_NAME → v28923)، version.txt، edge-function-ev-sync.ts (srcNba/
+//   srcFootball + ESPN)، edge-function-proxy-v2897.ts (makeProxyBase https).
+//   ⚠️ الزام deploy: کاربر باید edge functionهای ev-sync و proxy-v2897 را با
+//   کد جدید deploy کند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.22-2026-12-07 — نماد جهانی + جستجوی کالا v2 (الزام کاربر — ۳ مورد):
 //   ۱) «نمادهای بازار جهانی لود نمیشود در حالت لود میماند» — ریشهٔ بحرانی:
 //      Yahoo Finance هیچ CORS header نمی‌فرستد، پس مرورگر مستقیم مسدودش می‌کند
@@ -9624,7 +9656,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.22-2026-12-07-yahoo-proxy-product-search-v2';
+const APP_VERSION = 'v289.23-2026-12-07-sports-proxy-menus';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -24428,16 +24460,13 @@ async function evServerAll(force) {
                 evLog('↪️ تابع سروری جواب نداد: ' + inv.err, true);
                 const fnVer = inv.version || '';
                 if (/UNAUTHORIZED|401|Missing authorization header/i.test(inv.err || '')) {
-                    evLog('💡 راهنما: خطای 401 یعنی «Verify JWT» روی تابع هنوز روشن است. در داشبورد: Edge Functions → روی «ev-sync» → Details/⋯ → Function settings → «Verify JWT» را خاموش کنید → Save. سپس دوباره امتحان کنید. (تابع فقط جدول عمومی net_events را می‌خواند — امن است.)', true);
+                    evLog('💡 راهنما: خطای ۴۰۱ — در داشبورد Supabase روی تابع ev-sync → Details → «Verify JWT» را خاموش کنید → Save. سپس دوباره امتحان کنید.', true);
                 } else if (/42501|permission denied|Grant the required privileges/i.test(inv.err || '')) {
-                    // v282.2: جدول به نقش دیتابیسِ تابع اجازه نمی‌دهد — یک خط SQL فوری می‌کشد
-                    evLog('💡 راهنما (۴۰۳/۴۲۵۰۱): جدول net_events به نقش دیتابیسِ تابع اجازهٔ نوشتن نمی‌دهد (اسکریپت‌های قدیمی فقط به anon/authenticated اجازه می‌دادند). در داشبورد → SQL Editor این یک خط را Run کنید — فوری است و به Deploy مجدد نیازی ندارد: «GRANT SELECT, INSERT, UPDATE, DELETE ON public.net_events TO anon, authenticated, service_role;» سپس دکمهٔ سروری را دوباره بزنید. (راه دوم: Secret «SUPABASE_SERVICE_ROLE» را از تابع حذف کنید تا تابع از کلید apikey خودِ برنامه استفاده کند — آن هم اجازه دارد. اسکریپت جامع v282.3 داخل برنامه این اجازه را هم می‌دهد.)', true);
+                    evLog('💡 راهنما (۴۰۳/۴۲۵۰۱): در SQL Editor این خط را Run کنید: «GRANT SELECT, INSERT, UPDATE, DELETE ON public.net_events TO anon, authenticated, service_role;» سپس دکمهٔ سروری را دوباره بزنید.', true);
                 } else if (/Secrets|SUPABASE_URL|SUPABASE_SERVICE_ROLE|service_role|کلیدی به تابع نرسید/i.test(inv.err || '') && !/^v28[2-9]/.test(fnVer)) {
-                    // v282.1: متن تابع قدیمی است — نسخهٔ جدید بدون Secret کار می‌کند
-                    // (فقط وقتی تابع نسخهٔ v282+ را گزارش نکرده — v282.2: hint اشتباهِ خطای ۴۲۵۰۱ رفع شد)
-                    evLog('💡 راهنما (v282.1): این یعنی متن تابع شما «قدیمی» است — نسخهٔ جدید دیگر به Secret نیاز ندارد (آدرس را از host درخواست و کلید را از هدر apikey خودش می‌گیرد؛ حتی خواندن env در متن قدیمی هم باگ داشت). در «راهنمای سروری» گام ۲: کل متن فایل edge-ev-sync-v2833.ts را روی همان تابع دوباره Deploy کنید؛ تابع قبلی را پاک نکنید. بعد دکمهٔ سروری را دوباره بزنید.', true);
+                    evLog('💡 راهنما: متن تابع قدیمی است — فایل edge-ev-sync-v2833.ts را دوباره Deploy کنید. بعد دکمهٔ سروری را دوباره بزنید.', true);
                 } else {
-                    evLog('💡 راهنما: تابع هنوز مستقر نشده یا سرویس موقتاً خاموش است — وابسته نیستیم: جدول را می‌خوانیم و دکمه‌های جدا (اسنوکر/فرمول‌۱/تنیس/جستجوی رویدادها) با زنجیره‌های مرورگری همان کار را می‌کنند (v280). راهنمای مستقرسازی در «راهنمای سروری» پایین پنل.', true);
+                    evLog('💡 راهنما: تابع هنوز مستقر نشده — «راهنمای راه‌اندازی سروری» پایین پنل را ببینید. دکمه‌های جدا (اسنوکر/فرمول‌۱/تنیس) هم کار می‌کنند.', true);
                 }
                 // v281.2: لاگ‌های داخل خود تابع (منابع/ذخیره) را هم نشان بده — عیب‌یابی فوری
                 (inv.logs || []).slice(0, 6).forEach(function(l) { evLog('   • تابع: ' + l, false); });
@@ -24450,7 +24479,7 @@ async function evServerAll(force) {
                     _evManualVia = 'browser';
                     evRenderManual();
                     if (_br.length) evLog('🛰️ ' + toPersianNumber(_br.length) + ' نتیجهٔ دستی مرورگری (با فیلتر شما) در پایین پنل — افزودن دستی یا دیدن؛ در گروه نیست', true);
-                    else evLog('⚠️ نتیجهٔ مرورگری هم نبود — آنتن از مرورگر معمولاً به‌خاطر CORS باز نمی‌شود؛ راه واقعی: استقرار تابع («راهنمای سروری» گام ۲)', true);
+                    else evLog('⚠️ نتیجه‌ای پیدا نشد — «راهنمای راه‌اندازی سروری» پایین پنل را ببینید.', true);
                 } catch (eMB) {}
             }
         } else {
@@ -28174,7 +28203,7 @@ function openProductSearchPanel() {
     document.getElementById('psStatus').textContent = '';
     const ep = productSearchEndpoint();
     if (!ep) {
-        document.getElementById('psStatus').textContent = '⚠️ ابتدا شبکه را پیکربندی کنید و تابع product-search-v2895 را مستقر کنید.';
+        document.getElementById('psStatus').textContent = '⚠️ ابتدا شبکه را وصل کنید (دکمهٔ 🌐 سروری).';
     }
 }
 function closeProductSearchPanel() {
@@ -28360,7 +28389,7 @@ async function doProductSearch() {
             res.innerHTML = '<div style="padding:14px;color:#980;">⏹ جستجو لغو شد. اگر خودتان لغو نکرده‌اید، احتمالاً زمان ۱۴۰ ثانیه تمام شده یا صفحه از حالت فعال خارج شده است. دوباره «جستجو» را بزنید.</div>';
             status.textContent = '⏹ لغو شد';
         } else {
-            res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(e.message || '') + '<br>ممکن است تابع product-search-v2895 مستقر نباشد یا شبکه قطع باشد.</div>';
+            res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(e.message || '') + '<br>شبکه را وصل کنید یا دوباره تلاش کنید.</div>';
             status.textContent = '❌ ' + (e.message || 'خطا');
         }
     } finally {
@@ -33114,8 +33143,8 @@ function openUnfilterBrowser() {
     const proxy = unfilterProxyUrl();
     const status = document.getElementById('unfilterStatus');
     if (!proxy) {
-        status.textContent = '⚠️ ابتدا در بخش «شبکه» پروژهٔ Supabase خود را پیکربندی کنید و تابع proxy-v2897 را مستقر کنید.';
-        document.getElementById('unfilterFrame').srcdoc = '<div style="padding:20px;font-family:sans-serif;">برای استفاده از مرور بدون فیلتر، تابع Edge <b>proxy-v2897</b> را روی پروژهٔ Supabase خود مستقر کنید (دستور در DEPLOY.md).</div>';
+        status.textContent = '⚠️ ابتدا شبکه را وصل کنید (دکمهٔ 🌐 سروری).';
+        document.getElementById('unfilterFrame').srcdoc = '<div style="padding:20px;font-family:sans-serif;text-align:center;color:#666;">🌐 برای مرور بدون فیلتر، شبکه را وصل کنید.</div>';
     } else {
         status.textContent = 'آماده. آدرس سایت یا عبارت جستجو را وارد کنید و «رفتن» را بزنید.';
     }
@@ -33202,7 +33231,7 @@ async function unfilterLoad(proxyUrl, displayUrl) {
         const resp = await fetch(proxyUrl, { method: 'GET', credentials: 'omit' });
         if (!resp.ok) {
             if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterTimer = null; }
-            status.textContent = '❌ خطای سرور: ' + resp.status + ' — اگر تابع proxy-v2897 مستقر نیست، آن را Deploy کنید.';
+            status.textContent = '❌ خطای سرور: ' + resp.status + ' — شبکه را چک کنید یا دوباره تلاش کنید.';
             return;
         }
         const html = await resp.text();
@@ -33299,7 +33328,7 @@ function renderGlobalMarketPanel() {
     html += '<input id="gmCustomSym" placeholder="بایننس: ADAUSDT — یا یاهو: Y:AAPL / Y:BZ=F / Y:EURUSD=X" onkeydown="if(event.key===\'Enter\')addGmCustom()">';
     html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="addGmCustom()">افزودن</button>';
     html += '</div>';
-    html += '<div class="weather-hint" style="margin-top:6px;">نمادهای جهانی (بیت‌کوین، طلا و...) ابتدا مستقیم از Binance خوانده می‌شوند؛ اگر ایران گئوبلاک شد (خطا)، خودکار از طریق Edge Function <b>market-proxy-v2880</b> (پروکسی Binance/CoinGecko) خوانده می‌شوند. نمادهای تومانی هم از همان پروکسی (Wallex). نمادهای <b>Yahoo Finance</b> (نفت برنت، شاخص‌ها، سهام، فارکس) هم از همان پروکسی خوانده می‌شوند (Yahoo CORS نمی‌فرستد، پس مستقیم از مرورگر مسدود می‌شود). برای افزودن نماد یاهو، پیشوند <b>Y:</b> بگذارید (مثلاً Y:AAPL).<br><b>نکته:</b> هر نماد دلخواهی که اضافه کنید به لیست بالا هم اضافه می‌شود و با علامت × قابل حذف کامل است.</div>';
+    html += '<div class="weather-hint" style="margin-top:6px;">نمادهای جهانی (بیت‌کوین، طلا، نفت، شاخص‌ها، سهام و فارکس) هر ۲ دقیقه خودکار به‌روز می‌شوند. برای افزودن نماد دلخواه، پیشوند <b>Y:</b> بگذارید (مثلاً Y:AAPL). هر نماد با علامت × قابل حذف است.<br><b>نکته:</b> قیمت‌ها از سرور خوانده می‌شوند — شبکه را وصل کنید.</div>';
     body.innerHTML = html;
     renderGmCards(); // کارت‌های خالی اولیه
 }
