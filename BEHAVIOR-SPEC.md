@@ -5956,6 +5956,21 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.30 (۱۴۰۵ آذر ۱۷) — RPC net_evensure (ریشهٔ قطعی «گروه اد نشد»)
+#   گزارش کاربر: «خراب است گروه در منوی شبکه و گروه‌های صفحهٔ اصلی اد
+#   نمی‌شود. هر نفر برای خودش یک گروه رویداد (شبکه‌ای) جدا دارد — آیا
+#   رعایت کرده‌ای؟».
+#   ریشهٔ قطعی: net_join قدیمی کد را با upper() به uppercase تبدیل می‌کرد،
+#   ولی evSrvCode() = 'EVSRV-' + crypto.randomUUID() است و UUID همیشه
+#   lowercase است → net_join هرگز گروه را پیدا نمی‌کرد → NOT_FOUND → fail.
+#   per-user بودن رعایت شده بود، ولی upper() آن را خراب می‌کرد.
+#   راه‌حل: RPC جدید net_evensure (security definer) — ساخت+عضویت در یک
+#   تراکنش، ON CONFLICT DO NOTHING، بدون upper() (case-sensitive). کلاینت
+#   حالا net_evensure را صدا می‌زند (با fallback به net_join). upper() در
+#   net_join قدیمی هم حذف شد. evSrvDiag تست زندهٔ net_evensure هم انجام
+#   می‌دهد. پاک‌سازی گروه‌های EVSRV-<uid> بی‌عضو (زائد از باگ قبلی).
+#   ⚠️ الزام: migration v289.30 SQL + برنامه v289.30.
+#
 ### v289.29 (۱۴۰۵ آذر ۱۷) — autojoin retry + diagnostics
 #   گزارش کاربر: «گروه رویدادها (شبکه‌ای) اد نشده و من نتایجی نمیبینم».
 #   ریشه: ۳ باگ در v289.28: ① guard EVSRV_AUTOJOIN_TRY دائمی بود و اگر اولین

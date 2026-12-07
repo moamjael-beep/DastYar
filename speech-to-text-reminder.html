@@ -9454,6 +9454,35 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.30-2026-12-07 — RPC net_evensure (ریشهٔ قطعی «گروه اد نشد»):
+//   گزارش کاربر: «خراب است گروه در منوی شبکه و گروه‌های صفحهٔ اصلی اد
+//   نمی‌شود. هر نفر برای خودش یک گروه رویداد (شبکه‌ای) جدا دارد — آیا
+//   رعایت کرده‌ای؟».
+//   ریشهٔ قطعی: RPC قدیمی net_join کد را با upper() به uppercase تبدیل می‌کرد
+//   (select * from net_groups where code = upper(btrim(p_code))). ولی
+//   evSrvCode() = 'EVSRV-' + crypto.randomUUID() است و UUID همیشه lowercase
+//   است. پس:
+//     • کلاینت گروه را با 'EVSRV-abc123' (lowercase) insert می‌کرد.
+//     • net_join با upper('EVSRV-abc123') = 'EVSRV-ABC123' جستجو می‌کرد.
+//     • هرگز پیدا نمی‌کرد → NOT_FOUND → ok:false → کلاینت دوباره insert
+//       می‌کرد → unique constraint violation → باز هم fail.
+//     • نتیجه: هیچ کاربری نمی‌توانست به گروه per-user خودش بپیوندد.
+//   per-user بودن رعایت شده بود (هر دستگاه uid جدا)، ولی upper() آن را
+//   خراب می‌کرد.
+//   راه‌حل:
+//   ① RPC جدید net_evensure (security definer) — ساخت+عضویت در یک تراکنش:
+//      • ON CONFLICT (code) DO NOTHING — گروه idempotent ساخته می‌شود.
+//      • بدون upper() — کد per-user case-sensitive بماند.
+//      • عضویت در همان تراکنش اضافه می‌شود.
+//      • id گروه را برمی‌گرداند تا کلاینت بلافاصله در localStorage ذخیره کند.
+//   ② کلاینت حالا net_evensure را صدا می‌زند (با fallback به net_join قدیمی
+//      برای دیتابیس‌هایی که هنوز migration را اجرا نکرده‌اند).
+//   ③ رفع upper() در net_join قدیمی هم (برای fallback).
+//   ④ evSrvDiag حالا تست زندهٔ net_evensure هم انجام می‌دهد — در کنسول
+//      می‌گوید آیا RPC هست و چه پاسخی می‌دهد.
+//   ⑤ پاک‌سازی گروه‌های EVSRV-<uid> که هیچ عضوی ندارند (زائد از باگ قبلی).
+//   ⚠️ الزام: migration v289.30 SQL را اجرا کنید + برنامه v289.30 روی گوشی.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.29-2026-12-07 — autojoin retry + diagnostics (گزارش کاربر:
 //   «گروه رویدادها (شبکه‌ای) اد نشده و من نتایجی نمیبینم»):
 //   ریشه: ۳ باگ در v289.28:
@@ -9791,7 +9820,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.29-2026-12-07-autojoin-retry';
+const APP_VERSION = 'v289.30-2026-12-07-net-evensure';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -24732,28 +24761,45 @@ async function evSrvAutoJoin() {
     try {
         // 🔧 v289.28: حذف گروه قدیمی «رویدادها (مشترک)» EVSRV (بدون uid) — الزام کاربر.
         try { await sb.rpc('net_leave', { p_code: 'EVSRV', p_local_uid: netMyUid() }); } catch(eL) {}
-        // 🔧 v289.29: اگر قبلاً عضو هستیم، نیازی به join نیست؛ ولی mirror همیشه اجرا شود.
-        const alreadyMember = netMyGroups().some(function(g) { return g.code === evSrvCode(); });
-        if (!alreadyMember) {
-            // 🔧 v286: جوین EVSRV فقط با RPC امن؛ اگر ردیف گروه نبود بی‌صدا ساخته
-// می‌شود (idempotent) و دوباره بجوین — کسی غیر از RPC به گروه نمی‌رسد
-            let jr = await sb.rpc('net_join', { p_code: evSrvCode(), p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
-            if (jr.error) throw new Error(jr.error.message || 'rpc-error');
+        // 🔧 v289.30: ساخت+عضویت یک‌مرحله‌ای با RPC جدید net_evensure.
+        //   ریشهٔ باگ v289.29: net_join قدیمی کد را با upper() به uppercase تبدیل
+        //   می‌کرد، ولی evSrvCode() = 'EVSRV-<uuid-lowercase>' است → net_join هرگز
+        //   گروه را پیدا نمی‌کرد → NOT_FOUND → fail. net_evensure case-sensitive
+        //   است و گروه را idempotent می‌سازد + عضویت در یک تراکنش.
+        const myCode = evSrvCode();
+        const myName = (typeof NET_STATE !== 'undefined' && NET_STATE.myName) ? NET_STATE.myName : 'کاربر';
+        let gInfo = null;
+        // مسیر ۱: net_evensure (مهاجرت v289.30 را اجرا کرده باشید)
+        try {
+            const er = await sb.rpc('net_evensure', {
+                p_code: myCode, p_local_uid: netMyUid(), p_name: myName, p_group_name: 'رویدادها (شبکه‌ای)'
+            });
+            if (er.error) throw new Error('evensure-rpc: ' + (er.error.message || ''));
+            if (er.data && er.data.ok) {
+                gInfo = { id: er.data.id, code: er.data.code || myCode, name: er.data.name || 'رویدادها (شبکه‌ای)' };
+            }
+        } catch(eEns) {
+            // مسیر ۲ (fallback): اگر net_evensure هنوز deploy نشده (migration اجرا نشده)،
+            //   از net_join قدیمی استفاده کن. ولی چون migration v289.30 هنوز اجرا نشده،
+            //   net_join قدیمی همچنان upper() دارد و fail می‌کند — پس fallback فقط برای
+            //   سازگاری با دیتابیس‌های قدیمی است.
+            EVSRV_LAST_ERR = 'evensure-fallback: ' + String((eEns && eEns.message) || eEns);
+        }
+        if (!gInfo) {
+            // fallback قدیمی — دو مرحله‌ای (با ریسک upper())
+            let jr = await sb.rpc('net_join', { p_code: myCode, p_local_uid: netMyUid(), p_name: myName });
+            if (jr.error) throw new Error('join-rpc: ' + (jr.error.message || ''));
             if (!((jr.data || {}).ok)) {
-                // 🔧 v289.28: نام گروه «رویدادها (شبکه‌ای)» — نه «رویدادها» ساده.
-                // 🔧 v289.29: insert ممکن است conflict بخورد (گروه از قبل وجود دارد ولی
-                //   متعلق به دیگری است یا همین کاربر) — بی‌صدا نادیده می‌گیریم و دوباره join.
-                try { await sb.from('net_groups').insert({ code: evSrvCode(), name: 'رویدادها (شبکه‌ای)', created_by: netMyUid() }); } catch (e2) {}
-                jr = await sb.rpc('net_join', { p_code: evSrvCode(), p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
-                if (jr.error) throw new Error(jr.error.message || 'rpc-error-2');
+                try { await sb.from('net_groups').insert({ code: myCode, name: 'رویدادها (شبکه‌ای)', created_by: netMyUid() }); } catch (e2) {}
+                jr = await sb.rpc('net_join', { p_code: myCode, p_local_uid: netMyUid(), p_name: myName });
+                if (jr.error) throw new Error('join-rpc-2: ' + (jr.error.message || ''));
                 if (!((jr.data || {}).ok)) throw new Error('join-not-ok: ' + JSON.stringify(jr.data));
             }
-            const g = { id: jr.data.id, code: evSrvCode(), name: jr.data.name || 'رویدادها (شبکه‌ای)' };
-            netEnsureGroupInMain({ id: g.id, code: g.code, name: g.name }, false);
-            evSrvJoinBtnSync();
-        } else {
-            evSrvJoinBtnSync();
+            gInfo = { id: jr.data.id, code: myCode, name: jr.data.name || 'رویدادها (شبکه‌ای)' };
         }
+        // 🔧 v289.30: حالا قطعاً عضو هستیم — گروه را در localStorage و صفحهٔ اصلی ثبت کن.
+        netEnsureGroupInMain({ id: gInfo.id, code: gInfo.code, name: gInfo.name }, false);
+        evSrvJoinBtnSync();
         EVSRV_AUTOJOIN_DONE = true;
         EVSRV_LAST_ERR = '';
         evSrvStopRetry();   // 🔧 v289.29: موفق شدیم — retry را متوقف کن
@@ -24791,7 +24837,8 @@ function evSrvStopRetry() {
 }
 // 🔧 v289.29: دیاگنوستیک autojoin — در کنسول مرورگر `evSrvDiag()` را صدا بزنید
 //   تا علت «گروه اد نشد / نتایج نیست» را ببینید.
-function evSrvDiag() {
+// 🔧 v289.30: تست زندهٔ net_evensure هم اضافه شد — برای دیدن خطای دقیق RPC.
+async function evSrvDiag() {
     const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
     const myCode = (typeof evSrvCode === 'function') ? evSrvCode() : '?';
     const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
@@ -24799,6 +24846,16 @@ function evSrvDiag() {
     const myUid = (typeof netMyUid === 'function') ? netMyUid() : '?';
     const cfg = (typeof netSettings === 'function') ? netSettings() : null;
     const lastPull = (function(){ try { return JSON.parse(localStorage.getItem(EVSRV_LAST_KEY) || '{}'); } catch(e) { return {}; } })();
+    // 🔧 v289.30: تست زندهٔ net_evensure — آیا RPC هست و کار می‌کند؟
+    let evensureTest = '(not-run)';
+    if (sb) {
+        try {
+            const er = await sb.rpc('net_evensure', {
+                p_code: myCode, p_local_uid: myUid, p_name: NET_STATE.myName || 'کاربر', p_group_name: 'رویدادها (شبکه‌ای)'
+            });
+            evensureTest = er.error ? ('ERROR: ' + er.error.message) : (er.data ? ('OK: ' + JSON.stringify(er.data)) : 'no-data');
+        } catch(eT) { evensureTest = 'EXCEPTION: ' + String((eT && eT.message) || eT); }
+    }
     const diag = {
         version: (typeof APP_VERSION !== 'undefined') ? APP_VERSION : '?',
         myUid: myUid,
@@ -24810,6 +24867,7 @@ function evSrvDiag() {
         autoDiscoverTimerActive: !!EVSRV_AUTODISCOVER_TIMER,
         lastErr: EVSRV_LAST_ERR || '(none)',
         sb_connected: !!sb,
+        net_evensure_test: evensureTest,
         netConfigured: (typeof netIsConfigured === 'function') ? netIsConfigured() : false,
         backend: cfg ? cfg.backend : '?',
         ghEnabled: (typeof ghEnabled === 'function') ? ghEnabled() : false,
@@ -24817,12 +24875,15 @@ function evSrvDiag() {
         myGroups: myGroups,
         myName: (typeof NET_STATE !== 'undefined' && NET_STATE.myName) ? NET_STATE.myName : null
     };
-    console.log('🛰️ evSrvDiag v289.29:', diag);
-    console.log('   → اگر memberOfEvGroup=false و retryTimerActive=false: تایمر retry روشن نیست (شبکه وصل نیست؟)');
+    console.log('🛰️ evSrvDiag v289.30:', diag);
+    console.log('   → مهم‌ترین فیلد: net_evensure_test — اگر "OK" باشد گروه ساخته شد.');
+    console.log('   → اگر net_evensure_test = "ERROR: ... function net_evensure ... does not exist":');
+    console.log('     migration v289.30 SQL را اجرا نکرده‌اید! (Supabase → SQL Editor)');
+    console.log('   → اگر memberOfEvGroup=false و retryTimerActive=false: شبکه وصل نیست');
     console.log('   → اگر lastErr شامل «invoke:» : تابع ev-sync در سرور fail شده (deploy نشده؟)');
-    console.log('   → اگر lastErr شامل «rpc-error» : RPC net_join خطا داده (migration v289.28 اجرا نشده؟)');
-    console.log('   → برای اجرای دستی: evSrvAutoJoin()');
-    console.log('   → برای sync دستی: evSrvBackgroundSync()');
+    console.log('   → اگر lastErr شامل «evensure-fallback:» : net_evensure کار نکرد (migration اجرا نشده؟)');
+    console.log('   → برای اجرای دستی: await evSrvAutoJoin()');
+    console.log('   → برای sync دستی: await evSrvBackgroundSync()');
     return diag;
 }
 window.evSrvDiag = evSrvDiag;   // 🔧 v289.29: قابل صدا زدن از کنسول
