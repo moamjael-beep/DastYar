@@ -40,7 +40,8 @@
 // 🔧 v289.22: bump CACHE_NAME برای هماهنگی با APP_VERSION (قانون آهنی #۳).
 // 🔧 v289.23: bump CACHE_NAME برای هماهنگی با APP_VERSION (قانون آهنی #۳).
 // 🔧 v289.24: bump CACHE_NAME برای هماهنگی با APP_VERSION (قانون آهنی #۳).
-const CACHE_NAME = 'yadavar-cache-v28924';
+// 🔧 v289.25: bump CACHE_NAME برای هماهنگی با APP_VERSION (قانون آهنی #۳).
+const CACHE_NAME = 'yadavar-cache-v28925';
 
 // نام پایگاه دادهٔ IndexedDB. این پایگاه داده بین سرویس ورکر و صفحهٔ
 // HTML مشترک است و یادآورها + تاریخچهٔ اعلان‌ها را در خود نگه می‌دارد.

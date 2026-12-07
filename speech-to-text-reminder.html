@@ -9454,6 +9454,24 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.25-2026-12-07 — پیش‌فرض‌های انگلیسی (الزام کاربر — قانون ۱۱):
+//   «همه اسامی جستجو در تایپ پیش‌فرض کاربر و در توضیحات شروع سرچ و در تابع
+//   سروری که از روی انتخاب کاربر برداشته می‌شوند در حالت پیش‌فرض ابتدایی
+//   انگلیسی باشند» — ریشه: در v289.24 من لاگ را با رشتهٔ فارسی هاردکد
+//   «یانیک سینر»/«حسین وفایی» نوشته بودم. راه‌حل:
+//   ۱) لاگ evServerAll حالا از ثابت‌های انگلیسی می‌آید (EV_TENNIS_DEFAULT_NAME
+//   = 'Jannik Sinner' / EV_WST_DEFAULT_NAME = 'HOSSEIN VAFAEI') — دیگر هیچ رشتهٔ
+//   فارسی هاردکد در fallback نیست.
+//   ۲) تابع سروری ev-sync: پیش‌فرض تنیس در GET/POST/cron از 'sinner' به
+//   'Jannik Sinner' ارتقا یافت تا با کلاینت یکپارچه باشد. اسنوکر/NBA/فوتبال
+//   قبلاً انگلیسی بودند.
+//   ۳) placeholderها و ثابت‌ها قبلاً انگلیسی بودند (تأیید شد).
+//   فایل‌ها: speech-to-text-reminder.html (لاگ + APP_VERSION v289.25)，
+//   sw.js (CACHE_NAME → v28925)، version.txt، edge-function-ev-sync.ts (پیش‌فرض
+//   تنیس 'Jannik Sinner' در GET/POST/cron).
+//   ⚠️ الزام deploy: ev-sync باید با کد جدید deploy شود تا پیش‌فرض‌های سرور
+//   هم اعمال شوند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.24-2026-12-07 — ev-sync timeout + لاگ ۴ بخشی (الزام کاربر — قانون ۱۱):
 //   ۱) «تابع سروری جواب نداد: اینترنت به سرور تابع نمی‌رسد ... خراب هست» —
 //   ریشه (تست قانون ۱۱ با curl واقعی): HEAD request روی ev-sync در <۱s جواب
@@ -9678,7 +9696,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.24-2026-12-07-ev-sync-timeout';
+const APP_VERSION = 'v289.25-2026-12-07-defaults-english';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -24465,15 +24483,16 @@ async function evServerAll(force) {
         // خودکار (باز شدن پنل/تغییر نام) همان TTL را دارند
         if (force || Date.now() - lastPull.at > EVSRV_TTL || namesChanged) {
             if (namesChanged) evLog('🔄 نام‌ها عوض شد — به‌روزرسانی تازهٔ سرور با نام‌های جدید …', true);
-            // 🔧 v289.24 (الزام کاربر): لاگ همهٔ ۴ بخش (تنیس/اسنوکر/NBA/فوتبال)
-            //   را نشان می‌دهد، نه فقط تنیس/اسنوکر. نام فارسی پیش‌فرض اسنوکر
-            //   «حسین وفایی» است (نه «HOSSEIN VAFAEI»). کاربر نام‌ها را در
-            //   کادرهای بالای بخش سروری می‌نویسد.
+            // 🔧 v289.25 (الزام کاربر): لاگ همهٔ ۴ بخش (تنیس/اسنوکر/NBA/فوتبال)
+            //   را نشان می‌دهد، نه فقط تنیس/اسنوکر. همهٔ نام‌های پیش‌فرض در لاگ
+            //   و در تابع سروری از همان ثابت‌های انگلیسی می‌آیند — دیگر هیچ
+            //   رشتهٔ فارسی هاردکد نیست. کاربر نام‌ها را در کادرهای بالای بخش
+            //   سروری می‌نویسد (خالی = پیش‌فرض انگلیسی).
             let _nbaT = '';
             let _fbT = '';
             try { _nbaT = localStorage.getItem(EV_NBA_TEAM_KEY) || EV_NBA_DEFAULT_TEAM; } catch(e) {}
             try { _fbT = localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || EV_FOOTBALL_DEFAULT_TEAM; } catch(e) {}
-            evLog('📡 فراخوانی سروری تابع ev-sync — جستجو با: 🎾 تنیس «' + (tennisQ || 'یانیک سینر') + '» / 🎱 اسنوکر «' + (snookerQ || 'حسین وفایی') + '» / 🏀 بسکتبال «' + _nbaT + '» / ⚽ فوتبال «' + _fbT + '»', true);
+            evLog('📡 فراخوانی سروری تابع ev-sync — جستجو با: 🎾 تنیس «' + (tennisQ || EV_TENNIS_DEFAULT_NAME) + '» / 🎱 اسنوکر «' + (snookerQ || EV_WST_DEFAULT_NAME) + '» / 🏀 بسکتبال «' + _nbaT + '» / ⚽ فوتبال «' + _fbT + '»', true);
             const inv = await evSrvInvoke(tennisQ, snookerQ);
             if (inv.ok) {
                 try { localStorage.setItem(EVSRV_LAST_KEY, JSON.stringify({ at: Date.now(), tennis: tennisQ, snooker: snookerQ })); } catch(e) {}
