@@ -5956,6 +5956,16 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.29 (۱۴۰۵ آذر ۱۷) — autojoin retry + diagnostics
+#   گزارش کاربر: «گروه رویدادها (شبکه‌ای) اد نشده و من نتایجی نمیبینم».
+#   ریشه: ۳ باگ در v289.28: ① guard EVSRV_AUTOJOIN_TRY دائمی بود و اگر اولین
+#   تلاش fail می‌شد دیگر retry نمی‌شد. ② EVSRV_AUTOJOIN_DONE روی true می‌شد و
+#   mirror دیگر اجرا نمی‌شد. ③ evSrvBackgroundSync خطاها را log نمی‌کرد.
+#   راه‌حل: guard در finally reset + تایمر retry هر ۱۵ ثانیه تا موفقیت
+#   (evSrvScheduleRetry/evSrvStopRetry). mirror همیشه اجرا. EVSRV_LAST_ERR
+#   خطاها را ذخیره می‌کند. تابع دیباگ evSrvDiag() در کنسول قابل صدا زدن.
+#   ⚠️ الزام: migration v289.28 SQL + تابع ev-sync deploy شده + برنامه v289.29.
+#
 ### v289.28 (۱۴۰۵ آذر ۱۷) — auto-join + mirror سمت کلاینت (۲ الزام)
 #   «هنوز نتایج را در هیچ گروهی نمی‌بینم» — ریشه: mirrorTasks سرور به
 #   service_role نیاز داشت. راه‌حل: mirror سمت کلاینت (evSrvClientMirror) —

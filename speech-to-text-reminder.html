@@ -9454,6 +9454,26 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.29-2026-12-07 — autojoin retry + diagnostics (گزارش کاربر:
+//   «گروه رویدادها (شبکه‌ای) اد نشده و من نتایجی نمیبینم»):
+//   ریشه: ۳ باگ در v289.28:
+//   ① guard EVSRV_AUTOJOIN_TRY دائمی بود — اگر اولین تلاش fail می‌شد (RPC
+//   خطا، migration هنوز اجرا نشده)، دیگر هرگز retry نمی‌شد → کاربر باید صفحه
+//   را refresh می‌کرد.
+//   ② EVSRV_AUTOJOIN_DONE روی true می‌شد و دیگر mirror اجرا نمی‌شد — اگر
+//   اولین mirror fail شده بود، رویدادها هرگز در گروه ظاهر نمی‌شدند.
+//   ③ evSrvBackgroundSync اگر evSrvInvoke fail شد، EVSRV_LAST_KEY را set
+//   نمی‌کرد و خطا را log نمی‌کرد → دیباگ غیرممکن.
+//   راه‌حل:
+//   ① guard فقط برای جلوگیری از اجرای همزمان است (in-progress) و در finally
+//   reset می‌شود. اگر fail شد، تایمر retry هر ۱۵ ثانیه تا زمانی که موفق شود
+//   (evSrvScheduleRetry / evSrvStopRetry).
+//   ② mirror همیشه اجرا می‌شود (حتی اگر قبلاً عضو بودیم) — ممکن است دفعهٔ قبل
+//   fail شده باشد.
+//   ③ evSrvBackgroundSync حالا EVSRV_LAST_KEY را set می‌کند و خطاها را در
+//   EVSRV_LAST_ERR ذخیره می‌کند (برای دیباگ).
+//   ⚠️ الزام: migration v289.28 SQL اجرا شده باشد + تابع ev-sync deploy شده.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.28-2026-12-07 — auto-join + mirror سمت کلاینت (۲ الزام):
 //   «هنوز نتایج را در هیچ گروهی نمی‌بینم» — ریشه: mirrorTasks سرور به
 //   service_role نیاز داشت و اگر نبود، تسک‌های آینه ساخته نمی‌شدند. راه‌حل:
@@ -9771,7 +9791,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.28-2026-12-07-autojoin-mirror';
+const APP_VERSION = 'v289.29-2026-12-07-autojoin-retry';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -24690,46 +24710,122 @@ function evApplyWantedFilters(rows) {
 // «🛰️ عضویت…» پیشنهاد می‌داد؛ حالا با وصل‌شدن شبکه و باز شدن پنل رویدادها
 // خودش می‌پیوندد (بدون تغییر گروه فعال — netSetActiveGroup صدا زده
 // نمی‌شود — و بدون پیام خطا؛ فقط یک SELECT + در نبود عضویت یک INSERT).
-let EVSRV_AUTOJOIN_TRY = false;
-let EVSRV_AUTOJOIN_DONE = false;     // 🔧 v289.28: یک‌بار موفق → دیگر تلاش نکن
+let EVSRV_AUTOJOIN_TRY = false;       // 🔧 v289.29: فقط برای جلوگیری از اجرای همزمان (in-progress)
+let EVSRV_AUTOJOIN_DONE = false;       // 🔧 v289.29: عضو شده‌است؛ ولی mirror باز هم هر بار اجرا می‌شود
 // 🔧 v289.28: تایمر auto-discover رویدادها — هر ۳۰ دقیقه در پس‌زمینه (اگر شبکه وصل است).
 let EVSRV_AUTODISCOVER_TIMER = null;
 const EVSRV_AUTODISCOVER_MS = 30 * 60 * 1000;
+// 🔧 v289.29: تایمر retry autojoin — اگر join fail شد، هر ۱۵ ثانیه retry.
+let EVSRV_AUTOJOIN_RETRY_TIMER = null;
+// 🔧 v289.29: آخرین خطای autojoin (برای دیباگ).
+let EVSRV_LAST_ERR = '';
 async function evSrvAutoJoin() {
-    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
-    if (!sb || (typeof ghEnabled === 'function' && ghEnabled())) return false;
-    // 🔧 v289.28: حذف گروه قدیمی «رویدادها (مشترک)» EVSRV (بدون uid) — الزام کاربر.
-    try { await sb.rpc('net_leave', { p_code: 'EVSRV', p_local_uid: netMyUid() }); } catch(eL) {}
-    if (netMyGroups().some(function(g) { return g.code === evSrvCode(); })) {
-        evSrvJoinBtnSync();
-        // 🔧 v289.28: عضو هست — حالا رویدادها را sync + mirror کن (اگر قبلاً انجام نشده)
-        if (!EVSRV_AUTOJOIN_DONE) { EVSRV_AUTOJOIN_DONE = true; evSrvBackgroundSync(); }
-        return true;
-    }
+    // 🔧 v289.29: guard فقط برای جلوگیری از اجرای همزمان — بعد از اتمام (success یا fail) reset می‌شود.
     if (EVSRV_AUTOJOIN_TRY) return netMyGroups().some(function(g) { return g.code === evSrvCode(); });
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb || (typeof ghEnabled === 'function' && ghEnabled())) {
+        EVSRV_LAST_ERR = (sb ? 'gh-enabled' : 'no-sb');
+        evSrvScheduleRetry();   // 🔧 v289.29: حالا که sb نیست، بعداً retry کن
+        return false;
+    }
     EVSRV_AUTOJOIN_TRY = true;
     try {
-        // 🔧 v286: جوین EVSRV فقط با RPC امن؛ اگر ردیف گروه نبود بی‌صدا ساخته
+        // 🔧 v289.28: حذف گروه قدیمی «رویدادها (مشترک)» EVSRV (بدون uid) — الزام کاربر.
+        try { await sb.rpc('net_leave', { p_code: 'EVSRV', p_local_uid: netMyUid() }); } catch(eL) {}
+        // 🔧 v289.29: اگر قبلاً عضو هستیم، نیازی به join نیست؛ ولی mirror همیشه اجرا شود.
+        const alreadyMember = netMyGroups().some(function(g) { return g.code === evSrvCode(); });
+        if (!alreadyMember) {
+            // 🔧 v286: جوین EVSRV فقط با RPC امن؛ اگر ردیف گروه نبود بی‌صدا ساخته
 // می‌شود (idempotent) و دوباره بجوین — کسی غیر از RPC به گروه نمی‌رسد
-        let jr = await sb.rpc('net_join', { p_code: evSrvCode(), p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
-        if (jr.error) throw new Error(jr.error.message);
-        if (!((jr.data || {}).ok)) {
-            // 🔧 v289.28: نام گروه «رویدادها (شبکه‌ای)» — نه «رویدادها» ساده.
-            try { await sb.from('net_groups').insert({ code: evSrvCode(), name: 'رویدادها (شبکه‌ای)', created_by: netMyUid() }); } catch (e2) {}
-            jr = await sb.rpc('net_join', { p_code: evSrvCode(), p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
-            if (jr.error || !((jr.data || {}).ok)) return false;
+            let jr = await sb.rpc('net_join', { p_code: evSrvCode(), p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+            if (jr.error) throw new Error(jr.error.message || 'rpc-error');
+            if (!((jr.data || {}).ok)) {
+                // 🔧 v289.28: نام گروه «رویدادها (شبکه‌ای)» — نه «رویدادها» ساده.
+                // 🔧 v289.29: insert ممکن است conflict بخورد (گروه از قبل وجود دارد ولی
+                //   متعلق به دیگری است یا همین کاربر) — بی‌صدا نادیده می‌گیریم و دوباره join.
+                try { await sb.from('net_groups').insert({ code: evSrvCode(), name: 'رویدادها (شبکه‌ای)', created_by: netMyUid() }); } catch (e2) {}
+                jr = await sb.rpc('net_join', { p_code: evSrvCode(), p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
+                if (jr.error) throw new Error(jr.error.message || 'rpc-error-2');
+                if (!((jr.data || {}).ok)) throw new Error('join-not-ok: ' + JSON.stringify(jr.data));
+            }
+            const g = { id: jr.data.id, code: evSrvCode(), name: jr.data.name || 'رویدادها (شبکه‌ای)' };
+            netEnsureGroupInMain({ id: g.id, code: g.code, name: g.name }, false);
+            evSrvJoinBtnSync();
+        } else {
+            evSrvJoinBtnSync();
         }
-        const g = { id: jr.data.id, code: evSrvCode(), name: jr.data.name };
-        netEnsureGroupInMain({ id: g.id, code: g.code, name: g.name }, false);
-        evSrvJoinBtnSync();
-        // 🔧 v289.28: حالا که عضو شد، رویدادها را sync + mirror کن.
         EVSRV_AUTOJOIN_DONE = true;
+        EVSRV_LAST_ERR = '';
+        evSrvStopRetry();   // 🔧 v289.29: موفق شدیم — retry را متوقف کن
+        // 🔧 v289.29: همیشه mirror اجرا شود (حتی اگر قبلاً عضو بودیم) — ممکن است
+        //   دفعهٔ قبل mirror fail شده باشد و رویدادها هنوز در گروه نباشند.
         evSrvBackgroundSync();
         // 🔧 v289.28: تایمر auto-discover را روشن کن (هر ۳۰ دقیقه).
         evSrvStartAutoDiscover();
         return true;
-    } catch(e) { return false; }
+    } catch(e) {
+        EVSRV_LAST_ERR = String((e && e.message) || e);
+        // 🔧 v289.29: schedule retry — هر ۱۵ ثانیه تا زمانی که موفق شود.
+        evSrvScheduleRetry();
+        return false;
+    } finally {
+        EVSRV_AUTOJOIN_TRY = false;
+    }
 }
+// 🔧 v289.29: retry خودکار autojoin — هر ۱۵ ثانیه تا زمانی که موفق شود.
+function evSrvScheduleRetry() {
+    if (EVSRV_AUTOJOIN_RETRY_TIMER) return;
+    EVSRV_AUTOJOIN_RETRY_TIMER = setInterval(function() {
+        const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+        if (!sb) return;   // هنوز شبکه وصل نیست — صبر کن
+        if (EVSRV_AUTOJOIN_DONE && EVSRV_AUTOJOIN_RETRY_TIMER) {
+            // موفق شده‌ایم — تایمر را متوقف کن
+            evSrvStopRetry();
+            return;
+        }
+        try { evSrvAutoJoin(); } catch(e) {}
+    }, 15000);
+}
+function evSrvStopRetry() {
+    if (EVSRV_AUTOJOIN_RETRY_TIMER) { clearInterval(EVSRV_AUTOJOIN_RETRY_TIMER); EVSRV_AUTOJOIN_RETRY_TIMER = null; }
+}
+// 🔧 v289.29: دیاگنوستیک autojoin — در کنسول مرورگر `evSrvDiag()` را صدا بزنید
+//   تا علت «گروه اد نشد / نتایج نیست» را ببینید.
+function evSrvDiag() {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    const myCode = (typeof evSrvCode === 'function') ? evSrvCode() : '?';
+    const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+    const member = myGroups.some(function(g) { return g.code === myCode; });
+    const myUid = (typeof netMyUid === 'function') ? netMyUid() : '?';
+    const cfg = (typeof netSettings === 'function') ? netSettings() : null;
+    const lastPull = (function(){ try { return JSON.parse(localStorage.getItem(EVSRV_LAST_KEY) || '{}'); } catch(e) { return {}; } })();
+    const diag = {
+        version: (typeof APP_VERSION !== 'undefined') ? APP_VERSION : '?',
+        myUid: myUid,
+        evSrvCode: myCode,
+        memberOfEvGroup: member,
+        autojoinDone: EVSRV_AUTOJOIN_DONE,
+        autojoinTry_inprogress: EVSRV_AUTOJOIN_TRY,
+        retryTimerActive: !!EVSRV_AUTOJOIN_RETRY_TIMER,
+        autoDiscoverTimerActive: !!EVSRV_AUTODISCOVER_TIMER,
+        lastErr: EVSRV_LAST_ERR || '(none)',
+        sb_connected: !!sb,
+        netConfigured: (typeof netIsConfigured === 'function') ? netIsConfigured() : false,
+        backend: cfg ? cfg.backend : '?',
+        ghEnabled: (typeof ghEnabled === 'function') ? ghEnabled() : false,
+        lastPull: lastPull,
+        myGroups: myGroups,
+        myName: (typeof NET_STATE !== 'undefined' && NET_STATE.myName) ? NET_STATE.myName : null
+    };
+    console.log('🛰️ evSrvDiag v289.29:', diag);
+    console.log('   → اگر memberOfEvGroup=false و retryTimerActive=false: تایمر retry روشن نیست (شبکه وصل نیست؟)');
+    console.log('   → اگر lastErr شامل «invoke:» : تابع ev-sync در سرور fail شده (deploy نشده؟)');
+    console.log('   → اگر lastErr شامل «rpc-error» : RPC net_join خطا داده (migration v289.28 اجرا نشده؟)');
+    console.log('   → برای اجرای دستی: evSrvAutoJoin()');
+    console.log('   → برای sync دستی: evSrvBackgroundSync()');
+    return diag;
+}
+window.evSrvDiag = evSrvDiag;   // 🔧 v289.29: قابل صدا زدن از کنسول
 // 🔧 v289.28: sync رویدادها در پس‌زمینه — بدون UI، بی‌صدا. اگر رویدادی در سرور
 // هست ولی تسک آینه‌اش نیست (مثلاً service_role نبوده و mirrorTasks سرور کار
 // نکرده)، کلاینت خودش تسک می‌سازد (با کلید authenticated کاربر — مستقل از
@@ -24739,19 +24835,33 @@ async function evSrvBackgroundSync() {
     if (!sb) return;
     try {
         // ① فراخوانی سرور برای fetch/ذخیره رویدادهای تازه (TTL ۳۰ دقیقه).
+        //    🔧 v289.29: همیشه در اولین اتصال اجرا می‌شود (_last=0 → _now-0 > TTL).
         //    اگر تابع deploy نشده یا خطا داد، باز هم ادامه می‌دهیم (mirror از جدول).
+        let _invoked = false, _invErr = '';
         try {
             const _now = Date.now();
-            const _last = (function(){ try { return JSON.parse(localStorage.getItem(EVSRV_LAST_KEY) || '{}').at || 0; } catch(e) { return 0; } })();
+            const _last = (function(){ try { const _o = JSON.parse(localStorage.getItem(EVSRV_LAST_KEY) || '{}'); return (_o && _o.at) || 0; } catch(e) { return 0; } })();
             if (_now - _last > EVSRV_TTL) {
                 const tnQ = (function(){ try { return localStorage.getItem(EV_TENNIS_NAME_KEY) || ''; } catch(e) { return ''; } })();
                 const snQ = (function(){ try { return localStorage.getItem(EV_WST_NAME_KEY) || ''; } catch(e) { return ''; } })();
-                await evSrvInvoke(tnQ, snQ);
+                const inv = await evSrvInvoke(tnQ, snQ);
+                if (inv && inv.ok) {
+                    _invoked = true;
+                    // 🔧 v289.29: EVSRV_LAST_KEY را set کن تا در ۳۰ دقیقهٔ بعدی invoke نشود.
+                    try { localStorage.setItem(EVSRV_LAST_KEY, JSON.stringify({ at: Date.now(), tennis: tnQ, snooker: snQ })); } catch(e) {}
+                } else {
+                    _invErr = (inv && inv.err) || 'unknown';
+                }
+            } else {
+                _invoked = true;   // اخیراً invoke شده — مشکلی نیست
             }
-        } catch(eInv) {}
+        } catch(eInv) { _invErr = String((eInv && eInv.message) || eInv); }
+        EVSRV_LAST_ERR = _invoked ? '' : ('invoke: ' + _invErr);
         // ② mirror سمت کلاینت — تسک‌های آینه را بساز/به‌روز کن.
+        //    🔧 v289.29: همیشه اجرا شود، حتی اگر invoke fail شد (شاید رویدادهای
+        //    قبلی در net_events هست و فقط تسک آینه ساخته نشده).
         await evSrvClientMirror();
-    } catch(e) {}
+    } catch(e) { EVSRV_LAST_ERR = 'bg: ' + String((e && e.message) || e); }
 }
 // 🔧 v289.28: mirror سمت کلاینت — مستقل از service_role سرور.
 //   رویدادهای این کاربر (group_code=evSrvCode) را می‌خواند و برای هر کدام که
