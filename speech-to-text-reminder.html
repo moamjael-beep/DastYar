@@ -9459,6 +9459,39 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.22-2026-12-07 — نماد جهانی + جستجوی کالا v2 (الزام کاربر — ۳ مورد):
+//   ۱) «نمادهای بازار جهانی لود نمیشود در حالت لود میماند» — ریشهٔ بحرانی:
+//      Yahoo Finance هیچ CORS header نمی‌فرستد، پس مرورگر مستقیم مسدودش می‌کند
+//      (تست قانون ۱۱: از سرور کار می‌کرد چون سرور CORS را رعایت نمی‌کند).
+//      راه‌حل: نمادهای yahoo از طریق پروکسی market-proxy-v2880 با پارامتر
+//      ?yticker= و ?yklines= خوانده می‌شوند. تابع‌های yahooTicker و yahooKlines
+//      به edge function اضافه شد.
+//   ۲) «در قسمت سرور هر دو دقیقه همه آپدیت شوند و در دسترس منوی برنامه باشند»:
+//      تایمر auto-refresh از ۵ دقیقه به ۲ دقیقه کاهش یافت. throttle silent هم
+//      به ۲ دقیقه. تایمر فعلا فقط وقتی پنل باز است فعال است (تأیید شد که پنل
+//      باز است تا کاربر ببیند).
+//   ۳) «جستجوی کالا اصلا دلچسب نیست» + «تولیدکننده/نمایندگی رسمی در خط اول»:
+//      تست قانون ۱۱ کشف کرد: گوگل از datacenter همیشه consent wall می‌دهد،
+//      DDG تنها منبع واقعی است (۱۳ کاندید)، Bing ۰ می‌دهد، scraping مستقیم
+//      فروشگاه‌ها از datacenter مسدود است (digikala 403، basalam JS-only).
+//      راه‌حل: الف) srcIranianShops با DDG site: operator برای ۱۲ فروشگاه ایرانی
+//      (digikala، basalam، torob، modiseh، technolife، emalls، divar، tchmarket،
+//      mobile.ir، isati، banimode، megamod). ب) findOfficialBrandSite: جستجوی
+//      DDG برای «برند + نمایندگی رسمی ایران» و قرار دادن اولین نتیجهٔ غیر-
+//      فروشگاهی در خط اول با isOfficial=true. ج) نمایش ویژه در کلاینت: کارت
+//      تولیدکننده با حاشیهٔ آبی پررنگ و نشان «🏭 تولیدکننده رسمی».
+//   فایل‌ها: speech-to-text-reminder.html (yahoo از پروکسی + تایمر ۲دقیقه +
+//   نمایش isOfficial + APP_VERSION + changelog)، sw.js (CACHE_NAME → v28922)،
+//   version.txt، edge-function-market-proxy-v288.0.ts (yahooTicker/yahooKlines +
+//   ?yticker/?yklines)، edge-function-product-search-v2895.ts (srcIranianShops
+//   DDG + findOfficialBrandSite + isOfficial در خط اول).
+//   ⚠️ الزام deploy: کاربر باید edge functionهای market-proxy-v2880 و
+//   product-search-v2895 را با کد جدید روی Supabase مجدداً deploy کند. بدون
+//   deploy، نمادهای yahoo همچنان fallback می‌شوند و جستجوی کالا قدیمی می‌ماند.
+//   ⚠️ محدودیت صادقانه: scraping مستقیم فروشگاه‌ها از datacenter مسدود است.
+//   DDG site: operator بهترین راه‌حل عملی است، ولی اگر DDG هم rate-limit داد،
+//   نتایج کم می‌شوند. این محدودیت ذاتی است.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.21-2026-12-07 — چندتایی (الزام کاربر — ۸ مورد):
 //   ۱) تیک «ادامه خط» → «بخشی از کار» + دو رنگ فقط در نمای بیرونی (کارت بسته).
 //      در نمایش جزئیات (expanded) دو رنگ حذف می‌شود — فقط نشان «⏳» می‌ماند.
@@ -9591,7 +9624,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.21-2026-12-07-multi-fix-peruser-events';
+const APP_VERSION = 'v289.22-2026-12-07-yahoo-proxy-product-search-v2';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -28350,6 +28383,20 @@ function renderProductResults(data, q) {
     html += '<div style="font-size:10px; color:#999; margin-bottom:8px;">💰 قیمت‌ها به <b>ریال</b> نمایش داده می‌شوند (تومان‌ها ×۱۰ تبدیل شده‌اند).</div>';
     html += '<div style="display:flex; flex-direction:column; gap:8px;">';
     results.forEach(function(r, i) {
+        // 🔧 v289.21: نمایش ویژه برای تولیدکننده/نمایندگی رسمی (خط اول).
+        if (r.isOfficial) {
+            html += '<div style="border:2px solid #1a237e; border-radius:10px; padding:10px; background:linear-gradient(135deg,#e8eaf6,#f5f5f5); margin-bottom:4px;">';
+            html += '<div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px;">';
+            html += '<div style="flex:1;"><div style="font-weight:700; font-size:14px; color:#1a237e;">' + (i + 1) + '. ' + escapeHtml(r.title || '') + '</div>';
+            html += '<div style="font-size:10px; color:#555; margin-top:2px;">' + escapeHtml(r.site || '') + ' — <a href="' + escAttr(r.url) + '" target="_blank" style="color:#1a237e; font-weight:600;">🏭 مشاهدهٔ سایت رسمی</a></div></div>';
+            html += '<div style="text-align:left; white-space:nowrap;"><div style="font-weight:700; color:#1a237e; font-size:11px; background:#fff; padding:3px 8px; border-radius:6px;">🏭 تولیدکننده رسمی</div></div>';
+            html += '</div>';
+            if (r.snippet) {
+                html += '<div style="font-size:10px; color:#666; margin-top:4px;">' + escapeHtml(r.snippet.slice(0, 150)) + '</div>';
+            }
+            html += '</div>';
+            return;
+        }
         // 🔧 v289.10: اگر fetch شکست خورده ولی title گوگل تطبیق دارد → «تطبیق ناقص».
         const scoreLabel = (r.match1 && r.match2) ? '✅ تطبیق کامل'
             : (r.match1 ? '🟡 تطبیق ناقص (صفحه باز نشد)' : '⚪');
@@ -33252,7 +33299,7 @@ function renderGlobalMarketPanel() {
     html += '<input id="gmCustomSym" placeholder="بایننس: ADAUSDT — یا یاهو: Y:AAPL / Y:BZ=F / Y:EURUSD=X" onkeydown="if(event.key===\'Enter\')addGmCustom()">';
     html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:12px;" onclick="addGmCustom()">افزودن</button>';
     html += '</div>';
-    html += '<div class="weather-hint" style="margin-top:6px;">نمادهای جهانی (بیت‌کوین، طلا و...) ابتدا مستقیم از Binance خوانده می‌شوند؛ اگر ایران گئوبلاک شد (خطا)، خودکار از طریق Edge Function <b>market-proxy-v2880</b> (پروکسی Binance/CoinGecko) خوانده می‌شوند. نمادهای تومانی هم از همان پروکسی (Wallex). نمادهای <b>Yahoo Finance</b> (نفت برنت، شاخص‌ها، سهام، فارکس) مستقیم از Yahoo خوانده می‌شوند — نیازی به پروکسی ندارند. برای افزودن نماد یاهو، پیشوند <b>Y:</b> بگذارید (مثلاً Y:AAPL).<br><b>نکته:</b> هر نماد دلخواهی که اضافه کنید به لیست بالا هم اضافه می‌شود و با علامت × قابل حذف کامل است.</div>';
+    html += '<div class="weather-hint" style="margin-top:6px;">نمادهای جهانی (بیت‌کوین، طلا و...) ابتدا مستقیم از Binance خوانده می‌شوند؛ اگر ایران گئوبلاک شد (خطا)، خودکار از طریق Edge Function <b>market-proxy-v2880</b> (پروکسی Binance/CoinGecko) خوانده می‌شوند. نمادهای تومانی هم از همان پروکسی (Wallex). نمادهای <b>Yahoo Finance</b> (نفت برنت، شاخص‌ها، سهام، فارکس) هم از همان پروکسی خوانده می‌شوند (Yahoo CORS نمی‌فرستد، پس مستقیم از مرورگر مسدود می‌شود). برای افزودن نماد یاهو، پیشوند <b>Y:</b> بگذارید (مثلاً Y:AAPL).<br><b>نکته:</b> هر نماد دلخواهی که اضافه کنید به لیست بالا هم اضافه می‌شود و با علامت × قابل حذف کامل است.</div>';
     body.innerHTML = html;
     renderGmCards(); // کارت‌های خالی اولیه
 }
@@ -33382,10 +33429,11 @@ async function refreshGlobalMarket(manual, silent) {
     if (!s.symbols.length) return;
     const lastKey = '_gmLastFetch';
     const now = Date.now();
-    // throttle برای حالت اتوماتیک (غیر manual): نهایتاً هر ۵ دقیقه.
+    // throttle برای حالت اتوماتیک (غیر manual): نهایتاً هر ۲ دقیقه.
     // manual همیشه فوراً اجرا می‌شود.
-    const GM_AUTO_MS = 5 * 60 * 1000;
-    if (!manual && !silent && (now - (window[lastKey] || 0)) < 120000) return;
+    // 🔧 v289.21 (الزام کاربر: «هر دو دقیقه همه آپدیت شوند»): از ۵ به ۲ دقیقه.
+    const GM_AUTO_MS = 2 * 60 * 1000;
+    if (!manual && !silent && (now - (window[lastKey] || 0)) < 60000) return;
     if (!manual && silent && (now - (window[lastKey] || 0)) < GM_AUTO_MS) return;
     window[lastKey] = now;
     if (manual) showToast('⏳ آپدیت بازار...');
@@ -33451,41 +33499,31 @@ async function refreshGlobalMarket(manual, silent) {
             };
         }
         // نماد جهانی: مسیر ۱ بایننس مستقیم، مسیر ۲ پروکسی Edge Function
-        // 🔧 v289.21: نمادهای yahoo (نفت/شاخص/سهام/فارکس) مسیر جدا دارند.
+        // 🔧 v289.21 (الزام کاربر: «نمادهای بازار جهانی لود نمیشود در حالت لود
+        //   میماند»): ریشه — Yahoo Finance هیچ CORS header نمی‌فرستد، پس مرورگر
+        //   مستقیم مسدودش می‌کند. راه‌حل: نمادهای yahoo از طریق پروکسی
+        //   market-proxy-v2880 با پارامتر ?yticker= و ?yklines= خوانده می‌شوند.
+        //   سرور CORS را رعایت نمی‌کند، پس Yahoo از سرور fetch می‌شود.
+        //   اگر پروکسی تنظیم نشده (بدون شبکه)، یک پیام راهنما می‌گذاریم.
         if (c.src === 'yahoo') {
-            // Yahoo Finance chart API — CORS باز، رایگان، نیازی به پروکسی نیست.
-            // نماد با %5E برای ^ encoded می‌شود.
-            const ys = encodeURIComponent(sym).replace(/%5E/g, '%5E');
-            const chartUrl = 'https://query1.finance.yahoo.com/v8/finance/chart/' + ys + '?interval=1d&range=6mo';
-            const chRes = await fetch(chartUrl, { headers: { 'User-Agent': 'Mozilla/5.0' } });
-            if (!chRes.ok) throw new Error('yahoo ' + chRes.status);
-            const ch = await chRes.json();
-            const result = ch && ch.chart && ch.chart.result && ch.chart.result[0];
-            if (!result) throw new Error('yahoo: پاسخ نامعتبر');
-            const meta = result.meta || {};
-            const last = meta.regularMarketPrice;
-            const prevClose = meta.chartPreviousClose || meta.previousClose || last;
-            const pct = prevClose ? ((last - prevClose) / prevClose * 100) : 0;
-            // کندل‌ها از timestamps + indicators.quote
+            if (!irProxy) throw new Error('برای نمادهای جهانی Yahoo (نفت/شاخص/سهام/فارکس)، ابتدا شبکه را وصل کنید تا پروکسی market-proxy-v2880 فعال شود');
+            // مسیر ۱: ticker و klines را جدا fetch می‌کنیم (مثل نماد ir).
+            const [tickRes, klRes] = await Promise.all([
+                fetch(irProxy + '?yticker=' + encodeURIComponent(sym)),
+                fetch(irProxy + '?yklines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
+            ]);
+            if (!tickRes.ok) throw new Error('yahoo proxy ticker ' + tickRes.status);
+            const tick = await tickRes.json();
+            if (!tick.ok) throw new Error('yahoo proxy: ' + (tick.error || 'unknown'));
             let klines = [];
-            const ts = result.timestamp || [];
-            const q = result.indicators && result.indicators.quote && result.indicators.quote[0];
-            if (q) {
-                for (let i = 0; i < ts.length; i++) {
-                    if (q.open[i] == null || q.close[i] == null) continue;
-                    klines.push([
-                        ts[i] * 1000,         // open time (ms)
-                        String(q.open[i]),     // open
-                        String(q.high[i] || q.close[i]),  // high
-                        String(q.low[i] || q.close[i]),   // low
-                        String(q.close[i]),    // close
-                        String(q.volume[i] || 0)  // volume
-                    ]);
-                }
+            if (klRes.ok) {
+                const kl = await klRes.json();
+                if (kl.ok && Array.isArray(kl.klines)) klines = kl.klines;
             }
+            // نرمال‌سازی به فرمت داخلی (مثل ir/binance).
             return {
                 sym,
-                tick: { lastPrice: String(last), priceChangePercent: pct.toFixed(2) },
+                tick: { lastPrice: String(tick.last), priceChangePercent: String(tick.ch24) },
                 klines,
                 glSource: 'yahoo'
             };
@@ -33585,11 +33623,14 @@ function renderGmFromCache() {
 //   بعد از موفقیت رندر را به‌روز می‌کند (تا دادهٔ تازه دیده شود). وقتی
 //   پنل بسته است فقط کش را ساکت به‌روز می‌کند تا ورود بعدی سریع باشد.
 let _gmAutoTimer = null;
-const GM_AUTO_REFRESH_MS = 5 * 60 * 1000;
+// 🔧 v289.21 (الزام کاربر: «در قسمت سرور هر دو دقیقه همه آپدیت شوند و در دسترس
+//   منوی برنامه باشند»): تایمر auto-refresh از ۵ دقیقه به ۲ دقیقه کاهش یافت.
+//   throttle silent هم به ۲ دقیقه تا رفرش‌های اتوماتیک همیشه انجام شوند.
+const GM_AUTO_REFRESH_MS = 2 * 60 * 1000;
 function startGmAutoRefresh() {
     // اگر تایمر هست، چیز جدیدی نکن (به‌جز ممکن است همین حالا یک رفرش اولیه بزنیم).
     if (_gmAutoTimer) return;
-    // رفرش اولیهٔ ساکت: اگر کش قدیمی است (بیش از ۵ دقیقه)، همین حالا بزن.
+    // رفرش اولیهٔ ساکت: اگر کش قدیمی است (بیش از ۲ دقیقه)، همین حالا بزن.
     const s = gmGetState();
     const cache = s.cache || {};
     let oldest = Infinity;
