@@ -5956,6 +5956,19 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.28 (۱۴۰۵ آذر ۱۷) — auto-join + mirror سمت کلاینت (۲ الزام)
+#   «هنوز نتایج را در هیچ گروهی نمی‌بینم» — ریشه: mirrorTasks سرور به
+#   service_role نیاز داشت. راه‌حل: mirror سمت کلاینت (evSrvClientMirror) —
+#   مستقل از service_role، رویدادها را از net_events می‌خواند و با کلید
+#   authenticated کاربر تسک‌های آینه را در net_tasks می‌سازد.
+#   «گروه رویدادها (مشترک) حذف شود» — evSrvAutoJoin ابتدا عضویت از EVSRV
+#   (بدون uid) را leave می‌کند. migration SQL هم گروه قدیمی را حذف می‌کند.
+#   «به محض اتصال، گروه شبکه‌ای اتوماتیک اضافه شود و رویدادها پیدا و نمایش
+#   داده شوند» — evSrvAutoJoin بعد از join، evSrvBackgroundSync را صدا می‌زند
+#   (fetch + mirror). تایمر auto-discover هر ۳۰ دقیقه. netAutoConnectStart:
+#   ۵ ثانیه بعد از بوت evSrvAutoJoin را صدا می‌زند (برای کاربران متصل قبلی).
+#   ⚠️ الزام: migration v289.28 SQL + برنامه v289.28.
+#
 ### v289.27 (۱۴۰۵ آذر ۱۷) — per-user کامل + بازار جهانی سروری (۳ الزام)
 #   ۱) «۱۳ رویداد به گروه شبکه‌ای ولی نه به رویدادها» — ریشه: evSrvReadRows
 #   بدون فیلتر group_code. راه‌حل: فیلتر group_code=evSrvCode() (per-user).

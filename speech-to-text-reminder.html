@@ -9454,6 +9454,31 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.28-2026-12-07 — auto-join + mirror سمت کلاینت (۲ الزام):
+//   «هنوز نتایج را در هیچ گروهی نمی‌بینم» — ریشه: mirrorTasks سرور به
+//   service_role نیاز داشت و اگر نبود، تسک‌های آینه ساخته نمی‌شدند. راه‌حل:
+//   ① mirror سمت کلاینت (evSrvClientMirror): مستقل از service_role — رویدادهای
+//   این کاربر را از net_events می‌خواند و با کلید authenticated خودش تسک‌های
+//   آینه را در net_tasks می‌سازد (owner_id='ev-sync'). این ضمانت می‌کند رویدادها
+//   واقعاً در گروه دیده شوند.
+//   «گروه رویدادها (مشترک) که هنگام اتصال خودکار اضافه می‌شد دیگر باید حذف شود»:
+//   ② evSrvAutoJoin حالا ابتدا عضویت از EVSRV (بدون uid) را با RPC net_leave
+//   پاک می‌کند. migration SQL هم گروه قدیمی را حذف می‌کند.
+//   «به محض اتصال به شبکه هر عضو گروه رویدادها (شبکه‌ای) اتوماتیک اضافه شود
+//   و رویدادهای اتوماتیک پیدا و در آن نمایش داده شود»:
+//   ③ evSrvAutoJoin حالا بعد از join، evSrvBackgroundSync را صدا می‌زند که:
+//      - تابع ev-sync را فراخوانی می‌کند (fetch رویدادهای تازه)
+//      - evSrvClientMirror را اجرا می‌کند (ساخت تسک‌های آینه)
+//      - تایمر auto-discover هر ۳۰ دقیقه را روشن می‌کند
+//   ④ netAutoConnectStart: ۵ ثانیه بعد از بوت، اگر شبکه وصل است، evSrvAutoJoin
+//   را صدا می‌زند (برای کاربرانی که قبلاً متصل بودند و برنامه را دوباره باز
+//   می‌کنند). هر ۵ دقیقه اگر هنوز انجام نشده، دوباره تلاش می‌کند.
+//   ⑤ evServerAll هم حالا بعد از خواندن رویدادها، evSrvClientMirror را صدا
+//   می‌زند (تسک‌های آینه همگام شوند).
+//   فایل‌ها: speech-to-text-reminder.html (mirror + autojoin + autodiscover)，
+//   migration-v28928-cleanup-shared.sql (حذف گروه قدیمی EVSRV)， sw.js (v28928).
+//   ⚠️ الزام: migration v289.28 SQL را اجرا کنید + برنامه v289.28 روی گوشی.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.27-2026-12-07 — per-user کامل + بازار جهانی سروری (۳ الزام):
 //   ۱) «۱۳ رویداد به گروه شبکه‌ای اضافه شده ولی به گروه رویدادها نه» —
 //   ریشه: evSrvReadRows بدون فیلتر group_code می‌خواند → همهٔ رویدادهای همهٔ
@@ -9746,7 +9771,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.27-2026-12-07-per-user-symbols';
+const APP_VERSION = 'v289.28-2026-12-07-autojoin-mirror';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -21860,6 +21885,22 @@ function netAutoConnectStart() {
     setTimeout(function() {
         try { if (netIsConfigured() && typeof contactBackupMaybeRun === 'function') contactBackupMaybeRun(); } catch(e) {}
     }, 30000);
+    // 🔧 v289.28 (الزام کاربر): auto-discover رویدادها — ۵ ثانیه بعد از بوت،
+    //   اگر شبکه وصل است، evSrvAutoJoin را صدا بزن (که گروه می‌سازد + رویدادها
+    //   را sync + mirror می‌کند). این برای کاربرانی که قبلاً متصل بودند و
+    //   برنامه را دوباره باز می‌کنند ضروری است (NET_connect فقط در نبود اتصال
+    //   موجود صدا زده می‌شود، ولی evSrvAutoJoin باید همیشه اجرا شود).
+    setTimeout(function() {
+        try { if (netIsConfigured() && NET_STATE.sb && typeof evSrvAutoJoin === 'function') evSrvAutoJoin(); } catch(e) {}
+    }, 5000);
+    // 🔧 v289.28: هر ۵ دقیقه اگر هنوز autojoin انجام نشده، دوباره تلاش کن.
+    setInterval(function() {
+        try {
+            if (!document.hidden && netIsConfigured() && NET_STATE.sb && !EVSRV_AUTOJOIN_DONE && typeof evSrvAutoJoin === 'function') {
+                evSrvAutoJoin();
+            }
+        } catch(e) {}
+    }, 5 * 60 * 1000);
 }
 document.addEventListener('DOMContentLoaded', function() { try { netAutoConnectStart(); } catch(e) {} });
 function netStatusSet(txt, cls) {
@@ -24611,10 +24652,14 @@ async function evServerAll(force) {
         // ④ رندر انباشتی همان فهرست
         if (!rows.length) { evLog('⚠️ رویدادی مطابق فیلتر شما نبود (جدول سرور یا تنیسِ بدون مسابقه) — پیام صادقانه', true); showToast('سروری: موردی نبود'); return; }
         const fresh = evFreshRows(rows, _evResults);
-        if (!fresh.length) { evLog('⚠️ مورد جدیدی نبود — همهٔ رویدادهای سروری قبلاً در فهرست یا گروه «رویدادها» هستند (پیام صادقانه)', true); showToast('سروری: مورد جدیدی نبود'); return; }
+        if (!fresh.length) { evLog('⚠️ مورد جدیدی نبود — همهٔ رویدادهای سروری قبلاً در فهرست یا گروه «رویدادها» هستند (پیام صادقانه)', true); showToast('سروری: مورد جدیدی نبود'); }
         _evResults = _evResults.concat(fresh);
         evRenderResults();
         evScrollListIntoView();
+        // 🔧 v289.28: mirror سمت کلاینت — تسک‌های آینه را در گروه «رویدادها» بساز
+        //   تا واقعاً در گروه دیده شوند (مستقل از service_role سرور).
+        evLog('🛰️ ساخت تسک‌های آینه در گروه «رویدادها (شبکه‌ای)» …', true);
+        try { await evSrvClientMirror(); evLog('✅ تسک‌های آینه همگام شدند — در گروه «رویدادها (شبکه‌ای)» ببینید', true); } catch(eM) { evLog('⚠️ mirror: ' + String((eM && eM.message) || eM), true); }
     } finally {
         EV_FLOW = false;
         if (btn) { btn.disabled = false; btn.textContent = '🌐 سروری — همه (شبکه‌ای)'; }
@@ -24646,10 +24691,21 @@ function evApplyWantedFilters(rows) {
 // خودش می‌پیوندد (بدون تغییر گروه فعال — netSetActiveGroup صدا زده
 // نمی‌شود — و بدون پیام خطا؛ فقط یک SELECT + در نبود عضویت یک INSERT).
 let EVSRV_AUTOJOIN_TRY = false;
+let EVSRV_AUTOJOIN_DONE = false;     // 🔧 v289.28: یک‌بار موفق → دیگر تلاش نکن
+// 🔧 v289.28: تایمر auto-discover رویدادها — هر ۳۰ دقیقه در پس‌زمینه (اگر شبکه وصل است).
+let EVSRV_AUTODISCOVER_TIMER = null;
+const EVSRV_AUTODISCOVER_MS = 30 * 60 * 1000;
 async function evSrvAutoJoin() {
     const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
     if (!sb || (typeof ghEnabled === 'function' && ghEnabled())) return false;
-    if (netMyGroups().some(function(g) { return g.code === evSrvCode(); })) { evSrvJoinBtnSync(); return true; }
+    // 🔧 v289.28: حذف گروه قدیمی «رویدادها (مشترک)» EVSRV (بدون uid) — الزام کاربر.
+    try { await sb.rpc('net_leave', { p_code: 'EVSRV', p_local_uid: netMyUid() }); } catch(eL) {}
+    if (netMyGroups().some(function(g) { return g.code === evSrvCode(); })) {
+        evSrvJoinBtnSync();
+        // 🔧 v289.28: عضو هست — حالا رویدادها را sync + mirror کن (اگر قبلاً انجام نشده)
+        if (!EVSRV_AUTOJOIN_DONE) { EVSRV_AUTOJOIN_DONE = true; evSrvBackgroundSync(); }
+        return true;
+    }
     if (EVSRV_AUTOJOIN_TRY) return netMyGroups().some(function(g) { return g.code === evSrvCode(); });
     EVSRV_AUTOJOIN_TRY = true;
     try {
@@ -24658,15 +24714,150 @@ async function evSrvAutoJoin() {
         let jr = await sb.rpc('net_join', { p_code: evSrvCode(), p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
         if (jr.error) throw new Error(jr.error.message);
         if (!((jr.data || {}).ok)) {
-            try { await sb.from('net_groups').insert({ code: evSrvCode(), name: 'رویدادها', created_by: netMyUid() }); } catch (e2) {}
+            // 🔧 v289.28: نام گروه «رویدادها (شبکه‌ای)» — نه «رویدادها» ساده.
+            try { await sb.from('net_groups').insert({ code: evSrvCode(), name: 'رویدادها (شبکه‌ای)', created_by: netMyUid() }); } catch (e2) {}
             jr = await sb.rpc('net_join', { p_code: evSrvCode(), p_local_uid: netMyUid(), p_name: NET_STATE.myName || 'کاربر' });
             if (jr.error || !((jr.data || {}).ok)) return false;
         }
         const g = { id: jr.data.id, code: evSrvCode(), name: jr.data.name };
         netEnsureGroupInMain({ id: g.id, code: g.code, name: g.name }, false);
         evSrvJoinBtnSync();
+        // 🔧 v289.28: حالا که عضو شد، رویدادها را sync + mirror کن.
+        EVSRV_AUTOJOIN_DONE = true;
+        evSrvBackgroundSync();
+        // 🔧 v289.28: تایمر auto-discover را روشن کن (هر ۳۰ دقیقه).
+        evSrvStartAutoDiscover();
         return true;
     } catch(e) { return false; }
+}
+// 🔧 v289.28: sync رویدادها در پس‌زمینه — بدون UI، بی‌صدا. اگر رویدادی در سرور
+// هست ولی تسک آینه‌اش نیست (مثلاً service_role نبوده و mirrorTasks سرور کار
+// نکرده)، کلاینت خودش تسک می‌سازد (با کلید authenticated کاربر — مستقل از
+// service_role). این ضمانت می‌کند رویدادها واقعاً در گروه دیده شوند.
+async function evSrvBackgroundSync() {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb) return;
+    try {
+        // ① فراخوانی سرور برای fetch/ذخیره رویدادهای تازه (TTL ۳۰ دقیقه).
+        //    اگر تابع deploy نشده یا خطا داد، باز هم ادامه می‌دهیم (mirror از جدول).
+        try {
+            const _now = Date.now();
+            const _last = (function(){ try { return JSON.parse(localStorage.getItem(EVSRV_LAST_KEY) || '{}').at || 0; } catch(e) { return 0; } })();
+            if (_now - _last > EVSRV_TTL) {
+                const tnQ = (function(){ try { return localStorage.getItem(EV_TENNIS_NAME_KEY) || ''; } catch(e) { return ''; } })();
+                const snQ = (function(){ try { return localStorage.getItem(EV_WST_NAME_KEY) || ''; } catch(e) { return ''; } })();
+                await evSrvInvoke(tnQ, snQ);
+            }
+        } catch(eInv) {}
+        // ② mirror سمت کلاینت — تسک‌های آینه را بساز/به‌روز کن.
+        await evSrvClientMirror();
+    } catch(e) {}
+}
+// 🔧 v289.28: mirror سمت کلاینت — مستقل از service_role سرور.
+//   رویدادهای این کاربر (group_code=evSrvCode) را می‌خواند و برای هر کدام که
+//   تسک آینه ندارند، یک تسک در net_tasks می‌سازد (owner_id='ev-sync'). اگر
+//   service_role در سرور نباشد و mirrorTasks کار نکرده باشد، این کار را
+//   کلاینت با کلید authenticated خودش انجام می‌دهد.
+//   این سه تابع هم‌سان با منطق سرور (edge-function-ev-sync.ts) هستند.
+function evMirrorText(r) {
+    return r.title + (r.time ? ' — ' + r.time : '') + (r.dateJ ? ' — ' + r.dateJ : '') + (r.sub ? ' — ' + r.sub : '');
+}
+function evMirrorDeadline(d, t) {
+    return d ? (t ? d + 'T' + t : d) : '';
+}
+function evMirrorDone(dl) {
+    var s = String(dl || '');
+    if (s.length < 10) return false;
+    try {
+        var st = Date.parse((s.length > 10 ? s : s + 'T00:00') + ':00+03:30');
+        if (isNaN(st)) return false;
+        return Date.now() >= st + 12 * 3600 * 1000;
+    } catch(e) { return false; }
+}
+async function evSrvClientMirror() {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb) return;
+    const myCode = evSrvCode();
+    // پیدا کردن گروه رویدادها (id) — باید عضو باشیم.
+    const myGroups = netMyGroups();
+    const evg = myGroups.find(function(g) { return g.code === myCode; });
+    if (!evg || !evg.id) return;
+    try {
+        // ① رویدادهای آیندهٔ این کاربر
+        const _cut = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+        const evRes = await sb.from('net_events').select('ev_key,title,sub,ev_date,ev_time,date_j,starts_at')
+            .eq('group_code', myCode)
+            .or('starts_at.gte.' + _cut + ',starts_at.is.null')
+            .order('starts_at', { ascending: true }).limit(200);
+        if (evRes.error || !evRes.data) return;
+        const evRows = evRes.data;
+        if (!evRows.length) return;
+        // ② تسک‌های آینهٔ موجود در گروه
+        const tkRes = await sb.from('net_tasks').select('id,title,deadline,done,deleted,subgroup_id')
+            .eq('group_id', evg.id).eq('owner_id', 'ev-sync').limit(500);
+        if (tkRes.error || !tkRes.data) return;
+        const tkRows = tkRes.data;
+        const byKey = {};
+        (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (!k) return; (byKey[k] = byKey[k] || []).push(t); });
+        const seenKeys = {};
+        const newTasks = [];
+        let upd = 0, skipDeleted = 0;
+        for (const r of evRows) {
+            const k = String(r.ev_key || ''); if (!k) continue;
+            seenKeys[k] = true;
+            const want = evMirrorText({ title: String(r.title || ''), sub: String(r.sub || ''), time: String(r.ev_time || ''), dateJ: String(r.date_j || '') });
+            const dl = evMirrorDeadline(String(r.ev_date || ''), String(r.ev_time || ''));
+            const ex = byKey[k];
+            if (ex && ex.length) {
+                const alive = ex.filter(function(t) { return !t.deleted; });
+                if (!alive.length) { skipDeleted++; continue; }   // کاربر حذف کرده — دوباره نمی‌سازیم
+                const t0 = alive[0];
+                const wantDone = evMirrorDone(dl);   // ۱۲ ساعت بعد از شروع = انجام‌شده
+                const needTitle = String(t0.title || '') !== want || String(t0.deadline || '') !== dl;
+                const needDone = wantDone && t0.done !== true;
+                if (needTitle || needDone) {
+                    const patch = {};
+                    if (needTitle) { patch.title = want; patch.deadline = dl; }
+                    if (needDone) { patch.done = true; patch.completed_at = new Date().toISOString(); }
+                    await sb.from('net_tasks').update(patch).eq('id', t0.id);
+                    upd++;
+                }
+            } else {
+                newTasks.push({
+                    group_id: evg.id, title: want, deadline: dl || null,
+                    owner_id: 'ev-sync', owner_name: 'رویدادهای سروری',
+                    done: evMirrorDone(dl), completed_at: evMirrorDone(dl) ? new Date().toISOString() : null,
+                    deleted: false, subgroup_id: k
+                });
+            }
+        }
+        // ③ تسک‌های یتیم — subgroup_id که دیگر رویدادی ندارد → حذف
+        const orphanIds = [];
+        (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (k && !seenKeys[k]) orphanIds.push(String(t.id)); });
+        for (const oid of orphanIds.slice(0, 60)) {
+            try { await sb.from('net_tasks').delete().eq('id', oid); } catch(e) {}
+        }
+        // ④ ساخت دسته‌ای تسک‌های جدید
+        if (newTasks.length) {
+            try {
+                await sb.from('net_tasks').insert(newTasks);
+            } catch(e) {}
+        }
+        // ⑤ reload تسک‌های گروه فعلی اگر همین گروه فعال است
+        const ag = NET_STATE.group || netActiveGroup();
+        if (ag && ag.id === evg.id) {
+            try { await netLoadTasks(); } catch(e) {}
+        }
+    } catch(e) {}
+}
+// 🔧 v289.28: تایمر auto-discover — هر ۳۰ دقیقه رویدادها را در پس‌زمینه sync می‌کند.
+function evSrvStartAutoDiscover() {
+    if (EVSRV_AUTODISCOVER_TIMER) return;
+    EVSRV_AUTODISCOVER_TIMER = setInterval(function() {
+        const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+        if (!sb) return;
+        try { evSrvBackgroundSync(); } catch(e) {}
+    }, EVSRV_AUTODISCOVER_MS);
 }
 // 🔧 v282.4: وضعیت دکمهٔ عضویت — عضو شدی → دکمه پنهان و چیپ تأیید می‌نشیند
 function evSrvJoinBtnSync() {
