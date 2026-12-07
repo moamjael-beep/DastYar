@@ -5800,7 +5800,7 @@ body.locked .header-actions button {
              نتیجه‌ها به همان لیست و گروه «رویدادها» می‌روند -->
         <div id="evGlobal" style="border:1px solid #d7dce3;border-radius:10px;padding:9px 10px;margin:9px 0;display:flex;flex-direction:column;gap:7px;background:#fff;">
             <div style="font-weight:700;font-size:13px;color:#1a237e;">🌐 جستجوی رویدادهای جهانی</div>
-            <div style="font-size:11.5px;color:#555;line-height:1.7;">اسنوکر wst.tv، فرمول ۱، تنیس (Jannik Sinner)، بسکتبال NBA (Los Angeles Lakers)، فوتبال اروپایی (FC Barcelona) — با تاریخ شمسی و ساعت ایران؛ نتیجه‌ها به لیست زیر می‌آیند و به گروه «رویدادها» اضافه می‌شوند. <b>تیک هر بخش:</b> فقط بخش‌های تیک‌دار در جستجوی سروری و کشف اتوماتیک شرکت می‌کنند — اگر تیک یک بخش خاموش باشد، آن بخش در کشف اتوماتیک سرور نیاید. <b>مسیر سروری (v283.0):</b> با دکمهٔ «🌐 سروری» همهٔ منابعِ تیک‌دار از سرور Supabase خوانده و در گروه شبکه‌ای «رویدادها» (هر کاربر گروه مجزا) نگه داشته می‌شوند.</div>
+            <div style="font-size:11.5px;color:#555;line-height:1.7;">اسنوکر wst.tv، فرمول ۱، تنیس (Jannik Sinner)، بسکتبال NBA (Los Angeles Lakers)، فوتبال اروپایی (FC Barcelona) — با تاریخ شمسی و ساعت ایران؛ نتیجه‌ها به لیست زیر می‌آیند و به گروه شبکه‌ای «رویدادها» (مخصوص شما) اضافه می‌شوند. <b>تیک هر بخش:</b> فقط بخش‌های تیک‌دار در جستجوی سروری و کشف اتوماتیک شرکت می‌کنند — اگر تیک یک بخش خاموش باشد، آن بخش در کشف اتوماتیک سرور نیاید. <b>مسیر سروری (v289.27):</b> با دکمهٔ «🌐 سروری» همهٔ منابعِ تیک‌دار از سرور Supabase خوانده و در گروه شبکه‌ای «رویدادها» مخصوص شما نگه داشته می‌شوند — هر کاربر فقط رویدادهای خودش را می‌بیند.</div>
             <!-- 🔧 v289.21 (الزام کاربر): تیک فعال‌سازی هر بخش + NBA + بارسلونا + انگلیسی -->
             <div style="display:flex;gap:6px;align-items:center;">
                 <input type="checkbox" id="evEnableWst" checked onchange="evPrefsSave()" style="flex:0 0 auto;">
@@ -5844,7 +5844,7 @@ body.locked .header-actions button {
             <details style="border:1px solid #d7dce3;border-radius:8px;padding:6px 9px;background:#f8f9fb;">
                 <summary style="font-size:12px;font-weight:700;color:#1a237e;cursor:pointer;">📋 راهنمای راه‌اندازی سروری</summary>
                 <div id="evSrvGuide" style="font-size:12px;color:#444;line-height:1.8;padding:6px 2px;">
-                    <b>چرا سروری؟</b> سرور بدون محدودیت‌های مرورگر، رویدادهای ورزشی (اسنوکر، فرمول‌۱، تنیس، NBA، فوتبال) را می‌خواند و در گروه «رویدادها» برای همهٔ اعضا نگه می‌دارد.<br>
+                    <b>چرا سروری؟</b> سرور بدون محدودیت‌های مرورگر، رویدادهای ورزشی (اسنوکر، فرمول‌۱، تنیس، NBA، فوتبال) را می‌خواند و در گروه شبکه‌ای «رویدادها» مخصوص شما نگه می‌دارد.<br>
                     <b>گام ۱)</b> در پنل شبکه، دکمهٔ «📋 کپی اسکریپت SQL» را بزنید و در <i>SQL Editor</i> پروژه اجرا کنید (یک‌بار، بی‌خطر).<br>
                     <b>گام ۲)</b> در داشبورد Supabase → <i>Edge Functions</i> → تابع <code>ev-sync</code> را بسازید/به‌روز کنید (متن فایل <code>edge-ev-sync-v2833.ts</code> مخزن).<br>
                     <b>گام ۳)</b> روی تابع → <i>Details</i> → کلید <b>Verify JWT</b> را خاموش کنید → <i>Save</i>.<br>
@@ -9454,6 +9454,33 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.27-2026-12-07 — per-user کامل + بازار جهانی سروری (۳ الزام):
+//   ۱) «۱۳ رویداد به گروه شبکه‌ای اضافه شده ولی به گروه رویدادها نه» —
+//   ریشه: evSrvReadRows بدون فیلتر group_code می‌خواند → همهٔ رویدادهای همهٔ
+//   کاربران دیده می‌شد. راه‌حل: فیلتر group_code=evSrvCode() (= EVSRV-<uid>).
+//   هر کاربر فقط رویدادهای خودش را می‌بیند.
+//   ۲) «اسم گروه دیگر مشترک نیست شبکه‌ای است» — نام گروه در سرور از
+//   «رویدادها (مشترک)» به «رویدادها (شبکه‌ای <uid>)» تغییر یافت. fallback قدیمی
+//   «EVSRV» (بدون uid) حذف شد. توضیحات پنل + چیپ عضویت هم به‌روز شد.
+//   ۳) «بازار جهانی هر کاربر اطلاعات نمادهای انتخابی‌اش که هر ۲ دقیقه اتوماتیک
+//   بروز می‌شود، اگر لازم است در جدولی در سرور ذخیره از آنجا استفاده شود» —
+//   جدول تازه net_symbols (per-user: user_id, symbol, name, icon, unit, src,
+//   price, change_pct, updated_at) + RLS اعضا-فقط. تابع gmSyncToServer بعد از
+//   هر refreshGlobalMarket (هر ۲ دقیقه) نمادها + قیمت‌ها را در سرور upsert
+//   می‌کند. gmLoadFromServer هنگام ورود به پنل، اگر localStorage خالی است،
+//   از سرور بازسازی می‌کند (دستگاه جدید).
+//   SQL: فایل migration-v28927-per-user-symbols.sql (ستون user_id در net_events
+//   + جدول net_symbols + RLS). فایل را در SQL Editor Supabase اجرا کنید.
+//   سرور: insertBatch حالا user_id را هم ست می‌کند. ensureEvsrvGroup نام
+//   «شبکه‌ای». لاگ group تشخیص service_role می‌دهد (اگر نباشد، تسک‌های آینه
+//   ساخته نمی‌شوند — راهنمای Secrets).
+//   فایل‌ها: speech-to-text-reminder.html (per-user + gm sync + UI)،
+//   edge-function-ev-sync.ts (user_id + نام شبکه‌ای + تشخیص service_role)，
+//   sw.js (v28927)، version.txt، migration-v28927-per-user-symbols.sql (جدید).
+//   ⚠️ الزام: ۱) migration SQL را اجرا کنید ۲) ev-sync را با کد جدید deploy
+//   کنید ۳) SUPABASE_SERVICE_ROLE_KEY را در Secrets تابع set کنید (در غیر این
+//   صورت تسک‌های آینه ساخته نمی‌شوند).
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.26-2026-12-07 — ریشهٔ hang واقعی (قانون ۱۱ — «دیروز کار می‌کرد، امروز نه»):
 //   علت (تست curl ایزوله هر منبع): api.allorigins.win DOWN شده. این یکی از
 //   واسطه‌های CORS در زنجیره بود. در کد قدیمی، getJson واسطه‌ها را پشت‌سرهم
@@ -9719,7 +9746,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.26-2026-12-07-parallel-relays';
+const APP_VERSION = 'v289.27-2026-12-07-per-user-symbols';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -24431,12 +24458,17 @@ function evSrvNetErr(e) {
 // کار می‌کند — جدول RLS-باز است و ACAO:* دارد؛ از مرورگر مستقیم خوانده می‌شود)
 async function evSrvReadRows() {
     const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    // 🔧 v289.27 (الزام کاربر — per-user): فقط رویدادهای همین کاربر خوانده
+    //   می‌شود (group_code = evSrvCode() = EVSRV-<uid>). قبلاً بدون فیلتر بود →
+    //   همهٔ رویدادهای همهٔ کاربران دیده می‌شد.
+    const _myCode = evSrvCode();
     if (sb) {
         // 🔧 v283.3: سرور دیگر گذشته‌ها را پاک نمی‌کند (الزام «حذف نشود») —
         // پنجرهٔ خواندن از همین‌جا: فقط از اکنون−۲۴h به بعد (حذف سنی نیست؛
         // فقط گارد نمایشِ «فهرست آینده‌ها» — تسک‌های گروه دست‌نخورده می‌مانند)
         const _cut = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
         const r = await sb.from('net_events').select('title,sub,src,ev_date,ev_time,date_j,starts_at')
+            .eq('group_code', _myCode)
             .or('starts_at.gte.' + _cut + ',starts_at.is.null')
             .order('starts_at', { ascending: true }).limit(300);
         if (!r.error && r.data) return { ok: true, rows: (r.data || []).map(function(x) {
@@ -24452,7 +24484,7 @@ async function evSrvReadRows() {
     try {
         // 🔧 v283.3: همان پنجرهٔ خواندن در مسیر REST خام — گذشته‌ها واکشی نمی‌شوند
         const _cut2 = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
-        const r = await fetch(url.replace(/\/$/, '') + '/rest/v1/net_events?select=title,sub,src,ev_date,ev_time,date_j,starts_at&or=(starts_at.gte.' + encodeURIComponent(_cut2) + ',starts_at.is.null)&order=starts_at.asc&limit=300', {
+        const r = await fetch(url.replace(/\/$/, '') + '/rest/v1/net_events?select=title,sub,src,ev_date,ev_time,date_j,starts_at&group_code=eq.' + encodeURIComponent(_myCode) + '&or=(starts_at.gte.' + encodeURIComponent(_cut2) + ',starts_at.is.null)&order=starts_at.asc&limit=300', {
             headers: { 'apikey': key, 'Authorization': 'Bearer ' + key }
         });
         if (!r.ok) return { ok: false, err: 'HTTP ' + r.status + ' از جدول net_events (اسکریپت SQL جدید اجرا شده؟)' };
@@ -24519,7 +24551,7 @@ async function evServerAll(force) {
             const inv = await evSrvInvoke(tennisQ, snookerQ);
             if (inv.ok) {
                 try { localStorage.setItem(EVSRV_LAST_KEY, JSON.stringify({ at: Date.now(), tennis: tennisQ, snooker: snookerQ })); } catch(e) {}
-                evLog('✅ سرور ' + toPersianNumber(inv.n_total || 0) + ' رویداد خواند و ' + toPersianNumber(inv.n_saved || 0) + ' ردیف را در گروه شبکه‌ای ذخیره/به‌روز کرد', true);
+                evLog('✅ سرور ' + toPersianNumber(inv.n_total || 0) + ' رویداد خواند و ' + toPersianNumber(inv.n_saved || 0) + ' ردیف را در گروه شبکه‌ای شما ذخیره/به‌روز کرد', true);
                 (inv.logs || []).slice(0, 6).forEach(function(l) { evLog('   • ' + l, false); });
                 // 🔧 v283.0/v283.3: نتایج دستی آنتن/آپارات با تنظیمات شما — در پایین صفحه
                 _evManualResults = Array.isArray(inv.manual) ? inv.manual : [];
@@ -24556,7 +24588,7 @@ async function evServerAll(force) {
             evLog('⏭ فراخوانی سروری لازم نبود (کمتر از ۳۰ دقیقه از آخرین به‌روزرسانی و نام بازیکن‌ها هم تغییری نکرده) — خواندن مستقیم جدول', true);
         }
         // ② پول جدول
-        evLog('📡 خواندن جدول net_events (گروه EVSRV — همهٔ اعضا همین را می‌بینند) …', true);
+        evLog('📡 خواندن جدول net_events (گروه شبکه‌ای «رویدادها» — فقط رویدادهای شما) …', true);
         const rr = await evSrvReadRows();
         if (!rr.ok) {
             const hint = evSrvSchemaCacheHint(rr.err || '');
@@ -24651,7 +24683,7 @@ function evSrvJoinBtnSync() {
         btn.parentNode.insertBefore(chip, btn.nextSibling);
     }
     chip.style.display = 'block';
-    chip.textContent = '🛰️ عضو گروه شبکه‌ای «رویدادها» هستید — رویدادهای سروری برای همهٔ اعضا دیده می‌شود';
+    chip.textContent = '🛰️ عضو گروه شبکه‌ای «رویدادها» هستید — رویدادهای سروری مخصوص شما نمایش داده می‌شود';
 }
 async function evSrvJoinNetGroup() {
     if (!(typeof NET_STATE !== 'undefined' && (NET_STATE.sb || NET_STATE.gh))) { showToast('ابتدا از منوی ☰ → 🛰️ شبکه به پروژهٔ Supabase وصل شوید'); return; }
@@ -33134,6 +33166,12 @@ function openGlobalMarketPanel() {
     //   می‌تواند بلافاصله رفرش کند.
     renderGmFromCache();
     startGmAutoRefresh();
+    // 🔧 v289.27: خواندن نمادها از سرور (اگر localStorage خالی است — دستگاه جدید)
+    //   async و fail-silent. اگر نمادی از سرور آمد، رندر دوباره می‌شود.
+    (async function() {
+        const changed = await gmLoadFromServer();
+        if (changed) { renderGlobalMarketPanel(); renderGmFromCache(); }
+    })();
 }
 function closeGlobalMarketPanel() {
     closeModalByType('globalMarket');
@@ -33665,9 +33703,104 @@ async function refreshGlobalMarket(manual, silent) {
         }
     }
     gmSaveState(s2);
+    // 🔧 v289.27 (الزام کاربر): ذخیرهٔ per-user نمادها + قیمت‌ها در جدول
+    //   net_symbols سرور — هر کاربر اطلاعات نمادهای انتخابی خودش را دارد و
+    //   هر ۲ دقیقه (با refreshGlobalMarket) به‌روز می‌شود. این کار async است و
+    //   رندر را مسدود نمی‌کند (fail-silent — اگر سرور نبود، localStorage کافی است).
+    try { gmSyncToServer(s2); } catch(e) {}
     // اگر پنل باز است، رندر را از کش به‌روز کن (حتی در حالت silent).
     if (panelOpen) renderGmFromCache();
     if (manual) showToast(okCount > 0 ? '✅ بازار آپدیت شد' : '❌ خطا در آپدیت');
+}
+
+// 🔧 v289.27: sync نمادهای انتخابی + آخرین قیمت به سرور (net_symbols, per-user).
+//   - نمادهای انتخابی → upsert در net_symbols (user_id, symbol, name, icon, unit, src)
+//   - آخرین قیمت/درصد/زمان → PATCH همان ردیف
+//   - fail-silent: اگر supabase نبود یا خطا داد، localStorage همچنان کار می‌کند.
+async function gmSyncToServer(state) {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb) return;                       // شبکه فعال نیست — localStorage کافی است
+    const uid = (typeof netMyUid === 'function') ? netMyUid() : '';
+    if (!uid) return;                      // uid نیست — نمی‌توان per-user ذخیره کرد
+    const symbols = Array.isArray(state.symbols) ? state.symbols : [];
+    const cache = state.cache || {};
+    try {
+        // ① upsert نمادهای انتخابی (حذف قدیمی‌ها با replace در سطح کلاینت)
+        const rows = symbols.map(sym => {
+            const c = gmCatalogEntry(sym);
+            const e = cache[sym];
+            return {
+                user_id: uid,
+                symbol: sym,
+                name: c ? c.name : sym,
+                icon: c ? c.icon : '',
+                unit: c ? c.unit : '',
+                src: c ? c.src : 'yahoo',
+                price: e && e.last ? parseFloat(e.last) : null,
+                change_pct: e && e.pct ? parseFloat(e.pct) : null,
+                updated_at: e && e.ts ? new Date(e.ts).toISOString() : new Date().toISOString()
+            };
+        });
+        if (rows.length) {
+            // 先 delete all of this user's rows, then insert — ساده و idempotent.
+            await sb.from('net_symbols').delete().eq('user_id', uid);
+            const r = await sb.from('net_symbols').insert(rows);
+            if (r.error) console.warn('[gmSync] insert err:', r.error.message);
+        } else {
+            // کاربر همه را حذف کرده — در سرور هم پاک کن
+            await sb.from('net_symbols').delete().eq('user_id', uid);
+        }
+    } catch(e) { /* fail-silent */ }
+}
+
+// 🔧 v289.27: خواندن نمادها از سرور هنگام ورود (اگر localStorage خالی است).
+//   اگر کاربر روی دستگاه دیگری نمادها را تنظیم کرده، اینجا بازیابی می‌شود.
+async function gmLoadFromServer() {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb) return false;
+    const uid = (typeof netMyUid === 'function') ? netMyUid() : '';
+    if (!uid) return false;
+    try {
+        const r = await sb.from('net_symbols').select('symbol,price,change_pct,updated_at').eq('user_id', uid);
+        if (r.error || !r.data || !r.data.length) return false;
+        const s = gmGetState();
+        // فقط اگر localStorage خالی است، از سرور بازسازی کن (دستگاه اول مقدم است)
+        if (Array.isArray(s.symbols) && s.symbols.length > 0) {
+            // قیمت‌های تازه را در کش بریز (اگر جدیدتر از کش محلی است)
+            const cache = s.cache || {};
+            for (const row of r.data) {
+                const e = cache[row.symbol];
+                const serverTs = row.updated_at ? Date.parse(row.updated_at) : 0;
+                if (!e || serverTs > (e.ts || 0)) {
+                    cache[row.symbol] = {
+                        last: row.price != null ? String(row.price) : '',
+                        pct: row.change_pct != null ? String(row.change_pct) : '',
+                        klines: (e && e.klines) || [],
+                        source: (e && e.source) || '',
+                        ts: serverTs || Date.now()
+                    };
+                }
+            }
+            s.cache = cache;
+            gmSaveState(s);
+            return true;
+        }
+        // localStorage خالی — از سرور بازسازی کن
+        s.symbols = r.data.map(x => x.symbol);
+        const cache = {};
+        for (const row of r.data) {
+            cache[row.symbol] = {
+                last: row.price != null ? String(row.price) : '',
+                pct: row.change_pct != null ? String(row.change_pct) : '',
+                klines: [],
+                source: '',
+                ts: row.updated_at ? Date.parse(row.updated_at) : Date.now()
+            };
+        }
+        s.cache = cache;
+        gmSaveState(s);
+        return true;
+    } catch(e) { return false; }
 }
 
 // 🔧 v288.2-۱: نمایش داده‌ها فقط از کش (بدون شبکه). ورود به منو این را صدا می‌زند.

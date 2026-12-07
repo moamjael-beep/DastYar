@@ -5956,6 +5956,17 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.27 (۱۴۰۵ آذر ۱۷) — per-user کامل + بازار جهانی سروری (۳ الزام)
+#   ۱) «۱۳ رویداد به گروه شبکه‌ای ولی نه به رویدادها» — ریشه: evSrvReadRows
+#   بدون فیلتر group_code. راه‌حل: فیلتر group_code=evSrvCode() (per-user).
+#   ۲) «اسم گروه دیگر مشترک نیست شبکه‌ای است» — نام گروه «رویدادها (شبکه‌ای)».
+#   ۳) «بازار جهانی per-user با ذخیره سروری + بروز ۲ دقیقه» — جدول net_symbols
+#   + gmSyncToServer (upsert هر ۲ دقیقه) + gmLoadFromServer (load از سرور).
+#   SQL: migration-v28927-per-user-symbols.sql (net_events.user_id + net_symbols
+#   + RLS). سرور: insertBatch user_id ست می‌کند + تشخیص service_role در لاگ.
+#   ⚠️ الزام: ۱) migration SQL ۲) deploy ev-sync ۳) SUPABASE_SERVICE_ROLE_KEY
+#   در Secrets (در غیر این صورت تسک‌های آینه ساخته نمی‌شوند).
+#
 ### v289.26 (۱۴۰۵ آذر ۱۷) — ریشهٔ hang واقعی (قانون ۱۱ — «دیروز کار می‌کرد، امروز نه»)
 #   علت (تست curl ایزوله هر منبع): api.allorigins.win DOWN شده. این یکی از
 #   واسطه‌های CORS بود. در کد قدیمی، getJson واسطه‌ها را پشت‌سرهم امتحان می‌کرد
