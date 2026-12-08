@@ -9456,6 +9456,23 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.38-2026-12-08 — جستجوی کالا: کاتالوگ کامل سایت تولیدکننده + پک‌های ۴۰ صفحه‌ای:
+//   ۱) (الزام کاربر: «چرا همه کفش‌های آن سایت [تولیدکننده] را نمی‌آورد») — تولیدکننده
+//      رسمی حالا زودتر (بخش ۱.۵، قبل از ساخت queries) پیدا می‌شود و ۳ کوئری
+//      site:<دامنه رسمی> به queries اضافه می‌شود تا کاتالوگ کامل سایت تولیدکننده
+//      از گوگل استخراج شود (نه فقط ۱ URL در خط اول). قبلاً findOfficialBrandSite
+//      بعد از حلقه جستجو فراخوانی می‌شد → دامنه رسمی هنگام ساخت queries نبود.
+//   ۲) (الزام کاربر: «اگر محدودیت گوگل داری خب پک‌های ۴۰ صفحه‌ای با فاصله و جدا
+//      جدا سرچ کن و کامل کار را انجام بده») — کلاینت فاز discover را در حلقه می‌زند:
+//      هر پک ۴۰ صفحه از گوگل + کاتالوگ site: تولیدکننده. حداکثر ۴ پک (۱۶۰ صفحه)
+//      با فاصلهٔ ۳ ثانیه بین پک‌ها. searchOffset صفحات را جابه‌جا می‌کند، seenUrls
+//      تکراری را حذف می‌کند، officialDomain بین پک‌ها حفظ می‌شود (DDG دوباره نمی‌زند).
+//      هدف: ۱۰۰ نتیجه. اگر زودتر رسید، حلقه می‌شکند.
+//   ۳) پارامترهای جدید: searchOffset، seenUrls، officialDomain (در body و پاسخ).
+//      nextSearchOffset و seenUrls در پاسخ برای پک بعدی.
+//   ⚠️ deploy: product-search-v2896 (edge function جدید — کلاینت PRODUCT_SEARCH_FN را
+//      به‌روزرسانی کرد). بدون deploy، کلاینت به تابع قدیمی v2895 می‌زند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.37-2026-12-08 — رویدادهای همه ورزش‌ها فارسی + جستجوی تیم ملی مردان (برزیل):
 //   ۱) گسترش فرهنگ فارسی همه ورزش‌ها (الزام کاربر: «همین کاری که برای اسنوکر کردی
 //      برای سایر ورزش‌ها بکن تا همه چیز فارسی شود — نام تیم‌ها، رقابت‌ها، شهرها،
@@ -9970,7 +9987,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.37-2026-12-08-national-fa-all-sports';
+const APP_VERSION = 'v289.38-2026-12-08-product-search-site-catalog-packs';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -29217,7 +29234,7 @@ async function backupNowFromSettings() {
 //   (list1 AND list2 NOT notList) + سورت قیمت + فقط موجود.
 //   Edge Function: product-search-v2895 (DuckDuckGo + استخراج قیمت/موجودی).
 // ══════════════════════════════════════════════════════════════════
-const PRODUCT_SEARCH_FN = 'product-search-v2895';
+const PRODUCT_SEARCH_FN = 'product-search-v2896';
 function productSearchEndpoint() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
@@ -29415,48 +29432,93 @@ async function doProductSearch() {
     let totalCandidates = 0;
     let remainingCandidates = [];
     let discoverData = null;
+    // 🔧 v289.37 (الزام کاربر: «اگر محدودیت گوگل داری خب پک‌های ۴۰ صفحه‌ای با
+    //   فاصله و جدا جدا سرچ کن و کامل کار را انجام بده»): فاز discover در حلقه
+    //   می‌زند — هر پک ۴۰ صفحه از گوگل + کاتالوگ site: تولیدکننده. اگر پک فعلی
+    //   کاندید جدید آورد و هنوز به ۱۰۰ نتیجه نرسیده‌ایم، پک بعدی را (با فاصله)
+    //   می‌زنیم. seenUrls و officialDomain بین پک‌ها حفظ می‌شود تا تکراری نباشد و
+    //   DDG دوباره نزند. حداکثر ۴ پک (۱۶۰ صفحه) تا به ۱۰۰+ نتیجه برسیم.
+    let seenUrls = [];
+    let officialDomain = '';
+    let searchOffset = 0;
+    const PS_MAX_PACKS = 4;   // حداکثر ۴ پک ۴۰ صفحه‌ای = ۱۶۰ صفحه
+    const PS_TARGET_RESULTS = 100;   // هدف: ۱۰۰ نتیجه
     try {
-        // ═══ فاز ۱: discover ═══
-        const resp1 = await fetchWithPsTimeout(ep, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
-            body: JSON.stringify({ list1: list1, list2: list2, notList: notList, max: 100, phase: 'discover' }),
-        });
-        const data1 = await resp1.json();
-        if (!data1 || !data1.ok) {
-            res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data1 && data1.error) || 'خطای نامشخص') + '</div>';
-            status.textContent = '❌ خطا';
-            return;
+        for (let pack = 0; pack < PS_MAX_PACKS; pack++) {
+            if (_psAbort && _psAbort.signal.aborted) break;
+            if (Date.now() - _psStartTs > PS_MAX_TOTAL_MS) break;
+            status.textContent = '⏳ فاز ۱ — پک ' + toPersianNumber(pack + 1) + ' از ' + toPersianNumber(PS_MAX_PACKS) + ': کشف کاندید‌ها (صفحه ' + toPersianNumber(searchOffset + 1) + '-' + toPersianNumber(searchOffset + 40) + ')...';
+            // ═══ فاز ۱: discover (پک شماره pack) ═══
+            const resp1 = await fetchWithPsTimeout(ep, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
+                body: JSON.stringify({
+                    list1: list1, list2: list2, notList: notList, max: 100, phase: 'discover',
+                    searchOffset: searchOffset,
+                    seenUrls: seenUrls,
+                    officialDomain: officialDomain,
+                }),
+            });
+            const data1 = await resp1.json();
+            if (!data1 || !data1.ok) {
+                if (pack === 0) {
+                    res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data1 && data1.error) || 'خطای نامشخص') + '</div>';
+                    status.textContent = '❌ خطا';
+                    return;
+                }
+                break;   // پک‌های بعدی: اگر خطا داد، حلقه را رها کن.
+            }
+            // 🔧 v289.20: تشخیص «موتورهای جستجو مسدود» (فقط پک اول).
+            const ge = (data1.googleErrors || []);
+            const blocked = data1.totalCandidates === 0 && (
+                ge.some(x => /consent|JS-only/i.test(x)) || ge.some(x => /\+0/i.test(x))
+            );
+            if (blocked && pack === 0) {
+                const sec = Math.floor((Date.now() - _psStartTs) / 1000);
+                res.innerHTML = '<div style="padding:14px;color:#980;border:1px solid #d9a300;border-radius:6px;">'
+                    + '<b>⚠️ موتورهای جستجو اکنون سرور را مسدود کرده‌اند.</b><br><br>'
+                    + 'سرور برنامه از یک آدرس ثابت (datacenter) جستجو می‌کند و موتورهای جستجو (گوگل/داک‌داک‌گو/بینگ) بعد از چند درخواست آن را ربات می‌پندارند و مسدود می‌کنند. این یک مشکل زیرساختی است، نه باگ کد — تابع جستجو سالم است (با تست محلی ۱۵ کالا پیدا می‌کند).<br><br>'
+                    + '<b>راه‌حل‌ها:</b><br>'
+                    + '۱) چند دقیقه صبر کنید و دوباره «🔍 جستجو» را بزنید (ممکن است quota موتور باز گردد).<br>'
+                    + '۲) اگر مکرر رخ می‌دهد، از مرورگر خودتان مستقیماً در <a href="https://www.google.com/search?q=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">گوگل</a> یا <a href="https://torob.com/search/?query=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">ترب</a> جستجو کنید.<br>'
+                    + '۳) در طولانیمدت: تابع edge باید به یک API رسمی جستجو (SerpAPI/Brave Search) متصل شود که datacenter IPها را مسدود نمی‌کند.<br><br>'
+                    + '<b>جزئیات فنی:</b> ' + toPersianNumber(sec) + ' ثانیه · ' + toPersianNumber(data1.totalCandidates) + ' کاندید · ' + (ge.length ? toPersianNumber(ge.length) + ' خطای موتور' : '')
+                    + (ge.length ? '<br><span style="font-size:10px;color:#999;">' + escapeHtml(ge.slice(0,3).join(' · ')) + '</span>' : '')
+                    + '</div>';
+                status.textContent = '⚠️ موتورهای جستجو مسدود — چند دقیقه دیگر دوباره بزنید';
+                return;
+            }
+            // فاز ۱ نتایج دارد — نمایش فوری.
+            const newResults = (data1.results || []);
+            // 🔧 v289.37: dedup نتایج جدید با نتایج قبلی (بر اساس URL).
+            const existingUrls = new Set(allResults.map(r => r.url));
+            newResults.forEach(r => { if (!existingUrls.has(r.url)) { allResults.push(r); existingUrls.add(r.url); } });
+            totalCandidates += (data1.totalCandidates || 0);
+            remainingCandidates = (remainingCandidates || []).concat(data1.remainingCandidates || []);
+            discoverData = data1;
+            // به‌روزرسانی seenUrls و officialDomain برای پک بعدی.
+            if (Array.isArray(data1.seenUrls)) seenUrls = data1.seenUrls;
+            if (data1.officialDomain) officialDomain = data1.officialDomain;
+            searchOffset = data1.nextSearchOffset || (searchOffset + 40);
+            // نمایش نتایج فاز ۱ بلافاصله.
+            const phase1Data = Object.assign({}, data1, { results: allResults });
+            renderProductResults(phase1Data, { list1, list2, notList });
+            status.textContent = '✅ فاز ۱ — پک ' + toPersianNumber(pack + 1) + ': ' + toPersianNumber(allResults.length) + ' کالا. در حال پردازش ' + toPersianNumber(remainingCandidates.length) + ' کاندید...';
+            // 🔧 v289.37: اگر به هدف رسیدیم یا پک جدیدی کاندید جدید نیاورد، حلقه را بشکن.
+            if (allResults.length >= PS_TARGET_RESULTS) {
+                status.textContent = '✅ فاز ۱: به ' + toPersianNumber(allResults.length) + ' نتیجه رسیدیم — ادامه به فاز ۲.';
+                break;
+            }
+            if (data1.totalCandidates === 0 && pack > 0) {
+                status.textContent = '✅ فاز ۱ — پک ' + toPersianNumber(pack + 1) + ' کاندید جدید نیاورد — ادامه به فاز ۲.';
+                break;
+            }
+            // فاصله بین پک‌ها (۳ ثانیه) تا گوگل rate-limit نکند.
+            if (pack < PS_MAX_PACKS - 1) {
+                status.textContent = '⏳ مکث ۳ ثانیه قبل از پک بعدی... (تا ۱۲۰ دقیقه ادامه دارد)';
+                await new Promise(r => setTimeout(r, 3000));
+            }
         }
-        // 🔧 v289.20: تشخیص «موتورهای جستجو مسدود».
-        const ge = (data1.googleErrors || []);
-        const blocked = data1.totalCandidates === 0 && (
-            ge.some(x => /consent|JS-only/i.test(x)) || ge.some(x => /\+0/i.test(x))
-        );
-        if (blocked) {
-            const sec = Math.floor((Date.now() - _psStartTs) / 1000);
-            res.innerHTML = '<div style="padding:14px;color:#980;border:1px solid #d9a300;border-radius:6px;">'
-                + '<b>⚠️ موتورهای جستجو اکنون سرور را مسدود کرده‌اند.</b><br><br>'
-                + 'سرور برنامه از یک آدرس ثابت (datacenter) جستجو می‌کند و موتورهای جستجو (گوگل/داک‌داک‌گو/بینگ) بعد از چند درخواست آن را ربات می‌پندارند و مسدود می‌کنند. این یک مشکل زیرساختی است، نه باگ کد — تابع جستجو سالم است (با تست محلی ۱۵ کالا پیدا می‌کند).<br><br>'
-                + '<b>راه‌حل‌ها:</b><br>'
-                + '۱) چند دقیقه صبر کنید و دوباره «🔍 جستجو» را بزنید (ممکن است quota موتور باز گردد).<br>'
-                + '۲) اگر مکرر رخ می‌دهد، از مرورگر خودتان مستقیماً در <a href="https://www.google.com/search?q=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">گوگل</a> یا <a href="https://torob.com/search/?query=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">ترب</a> جستجو کنید.<br>'
-                + '۳) در طولانیمدت: تابع edge باید به یک API رسمی جستجو (SerpAPI/Brave Search) متصل شود که datacenter IPها را مسدود نمی‌کند.<br><br>'
-                + '<b>جزئیات فنی:</b> ' + toPersianNumber(sec) + ' ثانیه · ' + toPersianNumber(data1.totalCandidates) + ' کاندید · ' + (ge.length ? toPersianNumber(ge.length) + ' خطای موتور' : '')
-                + (ge.length ? '<br><span style="font-size:10px;color:#999;">' + escapeHtml(ge.slice(0,3).join(' · ')) + '</span>' : '')
-                + '</div>';
-            status.textContent = '⚠️ موتورهای جستجو مسدود — چند دقیقه دیگر دوباره بزنید';
-            return;
-        }
-        // فاز ۱ نتایج دارد — نمایش فوری.
-        allResults.push(...(data1.results || []));
-        totalCandidates = data1.totalCandidates || 0;
-        remainingCandidates = data1.remainingCandidates || [];
-        discoverData = data1;
-        // نمایش نتایج فاز ۱ بلافاصله.
-        const phase1Data = Object.assign({}, data1, { results: allResults });
-        renderProductResults(phase1Data, { list1, list2, notList });
-        status.textContent = '✅ فاز ۱: ' + toPersianNumber(allResults.length) + ' کالا (از ' + toPersianNumber(data1.processedInDiscover || allResults.length) + ' کاندید). در حال پردازش ' + toPersianNumber(remainingCandidates.length) + ' کاندید دیگر...';
         // ═══ فاز ۲: process حلقه‌ای ═══
         let offset = 0;
         while (remainingCandidates.length > 0 && offset < remainingCandidates.length) {
