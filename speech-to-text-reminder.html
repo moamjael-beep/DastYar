@@ -9446,6 +9446,28 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.36-2026-12-08 — رویدادهای اسنوکر فارسی کامل + جستجوی کالا ۱۲۰ دقیقه:
+//   ۱) رویدادهای اسنوکر فارسی (الزام کاربر: «هنوز رویدادها انگلیسی است»):
+//      - edge function ev-sync: افزودن ۸۰+ بازیکن غایب (Stan Moody, Mitchell Mann,
+//        Ishpreet Singh Chadha, David Grace, ...). افزودن FA.cities و FA.countries
+//        برای ترجمهٔ شهر/کشور میزبان. subtitle کامل: تورنمنت|دور|مکان|وضعیت.
+//      - کلاینت EV_SNOOKER_FA: گسترش به ۸۰+ بازیکن + تطبیق زیررشته‌ای (longest-
+//        first) به‌جای کلید دقیق. evSnookerTournFa: افزودن Johnstone Paint Masters،
+//        TAOM Shoot Out، BetVictor Championship League و ...
+//      - evSnookerCityFa جدید + EV_SNOOKER_CITY_FA. تست واقعی: همهٔ ۶ رویداد حسین
+//        وفایی کامل فارسی (بازیکن/تورنمنت/دور/شهر/کشور/وضعیت).
+//   ۲) جستجوی کالا ۱۲۰ دقیقه (الزام کاربر: «بعد ۱۲۰ ثانیه می‌نویسه جستجو لغو شد —
+//      زمان را ۱۲۰ دقیقه کن من نتیجه می‌خواهم»):
+//      - ریشهٔ باگ v289.34: fetchWithPsTimeout در هر فراخوانی، _psAbort (لغو کلی
+//        کاربر) را abort می‌کرد → فاز ۲ لغوی کاربر را trigger می‌کرد → «لغو شد».
+//      - راه‌حل v289.36: دو کنترلر جدا — _psAbort (لغو کاربر، فقط دکمه ✖/بستن پنل)
+//        و _psPhaseAbort (timeout هر فاز ۱۲۰s زیر gateway ۱۵۰s). ترکیب سیگنال.
+//      - retry هر فاز تا ۳ بار در صورت timeout (نه لغو کل جستجو). کل جستجو تا
+//        PS_MAX_TOTAL_MS = ۱۲۰ دقیقه. ثانیه‌شمار به دقیقه:ثانیه + پیام «۱۲۰ دقیقه».
+//      - تمایز لغوی کاربر (⏹ لغو شد) از timeout فاز (⚠️ timeout — دوباره بزنید).
+//   ⚠️ deploy: ev-sync (رویدادهای فارسی) + product-search-v2895 (بدون تغییر، ولی
+//      منطق retry در کلاینت است).
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.35-2026-12-08 — ریشهٔ واقعی اسنوکر (season=YYYY) + سایت سازنده مستقیم:
 //   ۱) اسنوکر (الزام کاربر: «صفحه wst.tv/tournaments/ را بگرد — ۲ تورنمنت فعال
 //      وجود دارد روی view matches and draw کلیک کن حسین وفایی را میبینی»):
@@ -9914,7 +9936,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.35-2026-12-08-season-safetypatan';
+const APP_VERSION = 'v289.36-2026-12-08-fa-players-120min';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -23754,67 +23776,125 @@ const EV_WST_NAME_KEY = 'event_search_wst_name';
 const EV_WST_DEFAULT_NAME = 'HOSSEIN VAFAEI';
 // فرهنگ ترجمهٔ نام بازیکنان اسنوکر (بخشی؛ نام‌های بیرون از فرهنگ با نام لاتین می‌آیند — هیچ ساختگی ساخته نمی‌شود)
 const EV_SNOOKER_FA = {
-    'hossein vafaei': 'حسین وفایی',
-    'ishpreet singh chadha': 'ایشپریت سینگ چادا',
-    'ben mertens': 'بن مرتنس',
-    'ronnie o\'sullivan': 'راننی اوسالیوان',
-    'judd trump': 'جاد ترامپ',
-    'mark selby': 'مارک سلبی',
-    'mark williams': 'مارک ویلیامز',
-    'mark allen': 'مارک آلن',
-    'john higgins': 'جان هیگینز',
-    'neil robertson': 'نیل رابرتسون',
-    'kyren wilson': 'کایرن ویلسون',
-    'luca brecel': 'لوکا برسل',
-    'shaun murphy': 'شان مورفی',
-    'jack lisowski': 'جک لیسوفسکی',
-    'ali carter': 'علی کارتر',
-    'barry hawkins': 'بری هاوکینز',
-    'stuart bingham': 'استوارت بینگام',
-    'ding junhui': 'دینگ جونهوی',
-    'si jiahui': 'سی جیاهویی',
+    'hossein vafaei': 'حسین وفایی', 'vafaei': 'حسین وفایی',
+    'ishpreet singh chadha': 'ایشپریت سینگ چادا', 'chadha': 'ایشپریت سینگ چادا',
+    'ben mertens': 'بن مرتنس', 'mertens': 'بن مرتنس',
+    'ronnie o\'sullivan': 'راننی اوسالیوان', 'o\'sullivan': 'راننی اوسالیوان', 'osullivan': 'راننی اوسالیوان',
+    'judd trump': 'جاد ترامپ', 'trump': 'جاد ترامپ',
+    'mark selby': 'مارک سلبی', 'selby': 'مارک سلبی',
+    'mark williams': 'مارک ویلیامز', 'williams': 'مارک ویلیامز',
+    'mark allen': 'مارک آلن', 'allen': 'مارک آلن',
+    'john higgins': 'جان هیگینز', 'higgins': 'جان هیگینز',
+    'neil robertson': 'نیل رابرتسون', 'robertson': 'نیل رابرتسون',
+    'kyren wilson': 'کرن ویلسون', 'wilson': 'کرن ویلسون',
+    'gary wilson': 'گری ویلسون',
+    'luca brecel': 'لوکا برسل', 'brecel': 'لوکا برسل',
+    'shaun murphy': 'شان مورفی', 'murphy': 'شان مورفی',
+    'jack lisowski': 'جک لیسوفسکی', 'lisowski': 'جک لیسوفسکی',
+    'ali carter': 'علی کارتر', 'carter': 'علی کارتر',
+    'barry hawkins': 'بری هاکینز', 'hawkins': 'بری هاکینز',
+    'stuart bingham': 'استوارت بینگام', 'bingham': 'استوارت بینگام',
+    'ding junhui': 'دینگ جونهوی', 'ding': 'دینگ جونهوی',
+    'si jiahui': 'سی جاهوئی',
     'zhang anda': 'ژانگ آندا',
     'xiao guodong': 'شیائو گودونگ',
-    'wu yize': 'وو ییزه',
+    'wu yize': 'وو یی‌زه',
     'lei peifan': 'لی پیفان',
-    'fan zhengyi': 'فن ژنگ‌ای',
-    'lyu haotian': 'لو هائوتیان',
-    'long zehuang': 'لونگ ژوهوانگ',
-    'yuan sijun': 'یوان سیجون',
-    'zhou yuelong': 'ژو یولونگ',
-    'matthew selt': 'متیو سلت',
+    'fan zhengyi': 'فان ژنگ‌یی',
+    'lyu haotian': 'لیو هاوتیان',
+    'long zehuang': 'لونگ ژه‌هوانگ',
+    'yuan sijun': 'یوان سی‌جون',
+    'zhou yuelong': 'ژو یوئه‌لونگ',
+    'matthew selt': 'متیو سلت', 'selt': 'متیو سلت',
     'jak jones': 'جک جونز',
-    'tom ford': 'تام فورد',
+    'tom ford': 'تام فورد', 'ford': 'تام فورد',
     'riley powell': 'رایلی پاول',
-    'michael holt': 'مایکل هولت',
-    'joe o\'connor': 'جو اوکانور',
+    'michael holt': 'مایکل هالت', 'holt': 'مایکل هالت',
+    'joe o\'connor': 'جو اوکانر', 'o\'connor': 'جو اوکانر', 'oconnor': 'جو اوکانر',
     'jamie jones': 'جیمی جونز',
-    'liam highfield': 'لیام هایفیلد',
-    'stan moody': 'استن مودی',
+    'liam highfield': 'لیام های‌فیلد', 'highfield': 'لیام های‌فیلد',
+    'stan moody': 'استن مودی', 'moody': 'استن مودی',
+    'mitchell mann': 'میچل من', 'mann': 'میچل من',
+    'david grace': 'دیوید گریس', 'grace': 'دیوید گریس',
+    'david gilbert': 'دیوید گیلبرت', 'gilbert': 'دیوید گیلبرت',
     'robbie williams': 'رابی ویلیامز',
-    'gary wilson': 'گری ویلسون',
-    'chris wakelin': 'کریس واکلین',
+    'chris wakelin': 'کریس واکلین', 'wakelin': 'کریس واکلین',
     'zhao xintong': 'ژائو شین‌تونگ',
-    'john higgins.': 'جان هیگینز'
+    'stephen maguire': 'استفن مگوایر', 'maguire': 'استفن مگوایر',
+    'jimmy white': 'جیمی وایت',
+    'marco fu': 'مارکو فو', 'fu': 'مارکو فو',
+    'ricky walden': 'ریکی والدن', 'walden': 'ریکی والدن',
+    'anthony mcgill': 'آنتونی مک‌گیل', 'mcgill': 'آنتونی مک‌گیل',
+    'sam craigie': 'سم کریگی', 'craigie': 'سم کریگی',
+    'daniel wells': 'دنیل ولز', 'wells': 'دنیل ولز',
+    'scott donaldson': 'اسکات دونالدسون', 'donaldson': 'اسکات دونالدسون',
+    'liam davies': 'لیام دیویس',
+    'thepchaiya un-nooh': 'تپچایا آن‌نو', 'un-nooh': 'تپچایا آن‌نو',
+    'julien leclercq': 'ژولین لکلرک', 'leclercq': 'ژولین لکلرق',
+    'martin o\'donnell': 'مارتین اودانل', 'o\'donnell': 'مارتین اودانل',
+    'liu hongyu': 'لیو هونگ‌یو',
+    'jamie clarke': 'جیمی کلارک',
+    'dylan emery': 'دیلن امری', 'emery': 'دیلن امری',
+    'yao pengcheng': 'یائو پنگ‌چنگ',
+    'aaron hill': 'آرون هیل',
+    'elliot slessor': 'الیوت سلزور', 'slessor': 'الیوت سلزور',
+    'xu si': 'شو سی',
+    'liam pullen': 'لیام پولن', 'pullen': 'لیام پولن',
+    'jiang jun': 'جیانگ جون',
+    'chatchapong nasa': 'چاچاپونگ ناسا',
+    'oliver lines': 'الیور لاینز', 'lines': 'الیور لاینز',
+    'ian burns': 'یان برنز', 'burns': 'یان برنز',
+    'jordan brown': 'جردن براون', 'brown': 'جردن براون',
+    'jimmy robertson': 'جیمی رابرتسون',
+    'ryan day': 'رایان دی',
+    'alfie burden': 'آلفی بردن', 'burden': 'آلفی بردن',
+    'steven hallworth': 'استیون هال‌ورت', 'hallworth': 'استیون هال‌ورت',
+    'artemijs zizins': 'آرتمیجی زیزینس', 'zizins': 'آرتمیجی زیزینس',
+    'luo zetao': 'لوو زه‌تائو',
+    'pang junxu': 'پانگ جون‌شو',
+    'wang xinbo': 'وانگ شین‌بو',
+    'ka wai cheung': 'کا وای چئونگ',
+    'mateusz baranowski': 'ماتئوش بارانوفسکی', 'baranowski': 'ماتئوش بارانوفسکی',
+    'gao yang': 'گائو یانگ',
+    'chang bingyu': 'چانگ بینگ‌یو'
 };
 function evSnookerNameFa(n) {
-    const k = evNorm(n || '').toLowerCase();
-    return EV_SNOOKER_FA[k] || (n || '').trim();
+    // 🔧 v289.36: تطبیق زیررشته‌ای با کلیدِ طولانی‌ترین اول (مثل faLookup در
+    //   edge function) — تا «stan moody» روی نام کامل «Stan Moody» هم بی‌گیرد،
+    //   نه فقط تطبیق کلید دقیق. fallback: نام اصلی.
+    const t = evNorm(n || '').toLowerCase().trim();
+    if (!t) return (n || '').trim();
+    const keys = Object.keys(EV_SNOOKER_FA).sort((a, b) => b.length - a.length);
+    for (const k of keys) {
+        if (t.indexOf(k) >= 0) return EV_SNOOKER_FA[k];
+    }
+    return (n || '').trim();
 }
 // کشور/دور اسنوکر به فارسی (برچسب زیرعنوان)
 const EV_SNOOKER_COUNTRY_FA = {
     'England': 'انگلستان', 'Wales': 'ولز', 'Scotland': 'اسکاتلند', 'China': 'چین',
     'Germany': 'آلمان', 'Austria': 'اتریش', 'Belgium': 'بلژیک', 'Netherlands': 'هلند',
-    'Saudi Arabia': 'عربستان', 'UK': 'بریتانیا', 'Monaco': 'موناکو', 'France': 'فرانسه',
+    'Saudi Arabia': 'عربستان', 'UK': 'بریتانیا', 'United Kingdom': 'بریتانیا', 'Great Britain': 'بریتانیا', 'Monaco': 'موناکو', 'France': 'فرانسه',
     'Turkey': 'ترکیه', 'Ireland': 'ایرلند', 'Northern Ireland': 'ایرلند شمالی',
     'Malta': 'مالت', 'Gibraltar': 'جبل‌الطارق', 'Latvia': 'لتونی', 'Thailand': 'تایلند',
     'Hong Kong': 'هنگ‌کنگ', 'Japan': 'ژاپن', 'Australia': 'استرالیا', 'USA': 'آمریکا',
-    'Canada': 'کانادا', 'Qatar': 'قطر', 'India': 'هند', 'UAE': 'امارات',
-    'Cyprus': 'قبرس', 'Poland': 'لهستان', 'Finland': 'فنلاند', 'Norway': 'نروژ',
+    'United States': 'آمریکا', 'Canada': 'کانادا', 'Qatar': 'قطر', 'India': 'هند', 'UAE': 'امارات',
+    'United Arab Emirates': 'امارات', 'Cyprus': 'قبرس', 'Poland': 'لهستان', 'Finland': 'فنلاند', 'Norway': 'نروژ',
     'Sweden': 'سوئد', 'Switzerland': 'سوئیس', 'Spain': 'اسپانیا', 'Egypt': 'مصر',
-    'Jordan': 'اردن', 'Iran': 'ایران'
+    'Jordan': 'اردن', 'Iran': 'ایران', 'Russia': 'روسیه'
+};
+// 🔧 v289.36: شهرهای میزبان تورنمنت‌های اسنوکر.
+const EV_SNOOKER_CITY_FA = {
+    'Edinburgh': 'ادینبرو', 'Blackpool': 'بلک‌پول', 'York': 'یورک', 'Leicester': 'لستر',
+    'Wigan': 'ویگان', 'London': 'لندن', 'Birmingham': 'بیرمنگام', 'Manchester': 'منچستر',
+    'Glasgow': 'گلاسکو', 'Cardiff': 'کاردیف', 'Belfast': 'بلفاست', 'Sheffield': 'شفیلد',
+    'Berlin': 'برلین', 'Beijing': 'پکن', 'Shanghai': 'شانگهای', 'Wuhan': 'ووهان',
+    'Shenzhen': 'شنژن', 'Xian': 'شی‌آن', 'Dubai': 'دوبی', 'Riyadh': 'ریاض',
+    'Jeddah': 'جده', 'Hong Kong': 'هنگ‌کنگ', 'Bangkok': 'بانکوک', 'Melbourne': 'ملبورن',
+    'Toronto': 'تورنتو', 'Montreal': 'مونترال', 'New York': 'نیویورک', 'Warsaw': 'ورشو'
 };
 function evSnookerCountryFa(c) { return EV_SNOOKER_COUNTRY_FA[c] || (c || ''); }
+function evSnookerCityFa(c) { return EV_SNOOKER_CITY_FA[c] || (c || ''); }
 function evSnookerRoundFa(r) {
     const s = evNorm(r || '');
     const m = s.match(/^Round\s*(\d+)$/i);
@@ -23824,6 +23904,16 @@ function evSnookerRoundFa(r) {
 function evSnookerTournFa(name) {
     let s = evNorm(name || '');
     const pairs = [
+        // 🔧 v289.36: تورنمنت‌های فعال فصل ۲۰۲۶/۲۰۲۷ (اولویت با عبارات بلندتر).
+        [/BetVictor Championship League/i, 'لیگ قهرمانی (بت‌ویکتور)'],
+        [/Championship League/i, 'لیگ قهرمانی'],
+        [/Johnstone'?s Paint Masters/i, 'مسترز جانستون'],
+        [/TAOM Shoot Out/i, 'شوت‌اوت تائوم'],
+        [/Shoot Out/i, 'شوت‌اوت'],
+        [/Leasing Options UK Championship/i, 'قهرمانی بریتانیا (لیزینگ آپشنز)'],
+        [/MachineSeeker German Masters/i, 'مسترز آلمان (ماشین‌سیکر)'],
+        [/Sportsbet\.io Champion of Champions/i, 'قهرمان‌قهرمانان (اسپورتسبت)'],
+        [/Unibet British Open/i, 'اوپن بریتانیا (یونایتد)'],
         [/Champion of Champions/i, 'قهرمان‌قهرمانان'],
         [/UK Championship/i, 'قهرمانی بریتانیا'],
         [/World Championship/i, 'قهرمانی جهان'],
@@ -23831,9 +23921,14 @@ function evSnookerTournFa(name) {
         [/Qualifiers/i, 'مقدماتی'],
         [/Championship/i, 'قهرمانی'],
         [/Masters/i, 'مسترز'],
-        [/Shoot Out/i, 'شوت‌آوت'],
         [/Grand Prix/i, 'گرندپری'],
-        [/Open/i, 'اپن'],
+        [/Scottish Open/i, 'اوپن اسکاتلند'],
+        [/Welsh Open/i, 'اوپن ولز'],
+        [/English Open/i, 'اوپن انگلستان'],
+        [/British Open/i, 'اوپن بریتانیا'],
+        [/Northern Ireland Open/i, 'اوپن ایرلند شمالی'],
+        [/German Open/i, 'اوپن آلمان'],
+        [/Open/i, 'اوپن'],
         [/World/i, 'جهان'],
         [/European/i, 'اروپا'],
         [/Northern Ireland/i, 'ایرلند شمالی'],
@@ -23982,7 +24077,7 @@ async function evSearchWst() {
         const hp = m.homePlayer || {}, ap = m.awayPlayer || {};
         const fa1 = evSnookerNameFa((hp.firstName || '') + ' ' + (hp.surname || ''));
         const fa2 = evSnookerNameFa((ap.firstName || '') + ' ' + (ap.surname || ''));
-        const sub = evSnookerTournFa(ta.name || '') + ' | ' + evSnookerRoundFa(m.round || '') + ' | بازی ' + toPersianNumber(m.fixtureNumber || '') + ' | ' + (ta.city || '') + '، ' + evSnookerCountryFa(ta.country || '') + (m.numberOfFrames ? ' | ' + toPersianNumber(m.numberOfFrames) + ' فریم' : '');
+        const sub = evSnookerTournFa(ta.name || '') + ' | ' + evSnookerRoundFa(m.round || '') + ' | بازی ' + toPersianNumber(m.fixtureNumber || '') + ' | ' + evSnookerCityFa(ta.city || '') + '، ' + evSnookerCountryFa(ta.country || '') + (m.numberOfFrames ? ' | ' + toPersianNumber(m.numberOfFrames) + ' فریم' : '');
         rows.push(evRowFromUtc(new Date(st).toISOString(), '🎱 اسنوکر: ' + fa1 + ' — ' + fa2, sub, 'wst.tv'));
     });
     rows.sort(function(a, b) { return String(a.date + a.time).localeCompare(String(b.date + b.time)); });
@@ -29167,7 +29262,8 @@ function psChipList(kind) { return _psChips[kind].slice(); }
 //   limit gateway Supabase)، Wake Lock برای جلوگیری از خواب گوشی، شمارندهٔ
 //   ثانیه‌شمار زنده تا کاربر بداند در حال اجراست، disable دکمهٔ جستجو + نمایش
 //   دکمهٔ لغو، و parse خطای abort به‌صورت صادقانه («لغو شد» نه «پیدا نشد»).
-let _psAbort = null;       // AbortController فعلی (null = در حال اجرا نیست)
+let _psAbort = null;       // AbortController فعلی (null = در حال اجرا نیست) — لغو کلی کاربر
+let _psPhaseAbort = null;  // 🔧 v289.36: AbortController هر فاز (timeout ۱۲۰s) — جدا از لغو کلی
 let _psTimer = null;       // شناسهٔ interval ثانیه‌شمار
 let _psStartTs = 0;        // timestamp شروع
 let _psWakeLock = null;    // Wake Lock برای جلوگیری از خواب گوشی
@@ -29184,10 +29280,15 @@ async function _psReleaseWakeLock() {
     try { if (_psWakeLock) { _psWakeLock.release(); _psWakeLock = null; } } catch (e) {}
 }
 function cancelProductSearch() {
+    // 🔧 v289.36: لغوی کلی کاربر — هم _psAbort (کنترلر کلی) و هم _psPhaseAbort
+    //   (فاز در حال اجرا) را abort کن تا fetch فعلی بلافاصله قطع شود.
     if (_psAbort) {
         _psAbort.abort();
-        // abort باعث reject می‌شود؛ تمیزشدن در finally بلوک doProductSearch انجام می‌شود.
     }
+    if (_psPhaseAbort) {
+        try { _psPhaseAbort.abort(); } catch (e) {}
+    }
+    // abort باعث reject می‌شود؛ تمیزشدن در finally بلوک doProductSearch انجام می‌شود.
 }
 function _psSetBusy(busy) {
     const sb = document.getElementById('psSearchBtn');
@@ -29200,7 +29301,11 @@ function _psStartTimer() {
     const status = document.getElementById('psStatus');
     _psTimer = setInterval(() => {
         const sec = Math.floor((Date.now() - _psStartTs) / 1000);
-        if (status) status.textContent = '⏳ در حال جستجو در وب... ' + toPersianNumber(sec) + ' ثانیه گذشته. جستجو ممکن است تا ۹۰ ثانیه طول بکشد. لطفاً صبر کنید (صفحه را نبندید).';
+        // 🔧 v289.36: نمایش زمان به دقیقه:ثانیه — جستجو تا ۱۲۰ دقیقه ادامه می‌یابد.
+        const mm = Math.floor(sec / 60);
+        const ss = sec % 60;
+        const timeStr = toPersianNumber(mm) + ':' + (ss < 10 ? '۰' : '') + toPersianNumber(ss);
+        if (status) status.textContent = '⏳ در حال جستجو در وب... ' + timeStr + ' دقیقه گذشته. جستجو تا ۱۲۰ دقیقه ادامه می‌یابد — لطفاً صبر کنید (صفحه را نبندید).';
     }, 1000);
 }
 function _psStopTimer() {
@@ -29221,18 +29326,20 @@ async function doProductSearch() {
     if (_psAbort) { _psAbort.abort(); _psAbort = null; }
     const ep = productSearchEndpoint();
     if (!ep) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
-    // 🔧 v289.34 (الزام کاربر: «با ۱۴۰ ثانیه جستجوی کالا متوقف شد. محدودیت
-    //   زمانی را خیلی بیشتر کن من نتیجه درست میخواهم»): جستجو به دو فاز تقسیم
-    //   شد تا از timeout ۱۵۰s gateway فرار کنیم:
-    //   فاز ۱ (discover): کشف کاندید‌ها + پردازش ۲۵ کاندید اول. ~۳۰-۶۰s.
-    //   فاز ۲ (process): حلقه‌ای با offset صعودی، هر بار ۲۵ کاندید. هر فاز ~۳۰s.
-    //   کلاینت تا اتمام کاندید‌ها ادامه می‌دهد — بدون timeout ۱۴۰s.
-    //   AbortController هر فاز ۱۲۰s timeout دارد (زیر gateway ۱۵۰s).
+    // 🔧 v289.36 (الزام کاربر: «جستجوی کالا بعد ۱۲۰ ثانیه می‌نویسه جستجو لغو شد —
+    //   زمان را ۱۲۰ دقیقه کن من نتیجه می‌خواهم»):
+    //   ریشهٔ باگ v289.34: fetchWithPsTimeout در هر فراخوانی، _psAbort (لغو کلی
+    //   کاربر) را abort می‌کرد → فاز ۲ لغوی کاربر را trigger می‌کرد → «لغو شد».
+    //   راه‌حل v289.36: دو کنترلر جدا (_psAbort=لغو کاربر، _psPhaseAbort=timeout فاز).
+    //   اگر فاز timeout شد، retry تا ۳ بار — نه لغو کل جستجو. کل جستجو تا ۱۲۰ دقیقه.
+    //   فاز ۱ (discover): کشف کاندید‌ها + پردازش ۲۵ کاندید اول.
+    //   فاز ۲ (process): حلقه‌ای با offset صعودی، هر بار ۲۵ کاندید.
+    //   کلاینت تا اتمام کاندید‌ها یا ۱۲۰ دقیقه ادامه می‌دهد.
     _psAbort = new AbortController();
     _psSetBusy(true);
     _psStartTimer();
     await _psAcquireWakeLock();
-    status.textContent = '⏳ فاز ۱: کشف کاندید‌ها... ممکن است تا ۶۰ ثانیه طول بکشد. لطفاً صبر کنید.';
+    status.textContent = '⏳ فاز ۱: کشف کاندید‌ها... (جستجو تا ۱۲۰ دقیقه ادامه می‌یابد — لطفاً صبر کنید)';
     res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ فاز ۱: در حال جستجو در وب و استخراج قیمت...<br><span style="font-size:11px;color:#999;">صفحه را نبندید — گوشی بیدار نگه داشته می‌شود.</span></div>';
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
     const allResults = [];
@@ -29245,7 +29352,7 @@ async function doProductSearch() {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
             body: JSON.stringify({ list1: list1, list2: list2, notList: notList, max: 100, phase: 'discover' }),
-        }, 120000);
+        });
         const data1 = await resp1.json();
         if (!data1 || !data1.ok) {
             res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data1 && data1.error) || 'خطای نامشخص') + '</div>';
@@ -29284,15 +29391,20 @@ async function doProductSearch() {
         // ═══ فاز ۲: process حلقه‌ای ═══
         let offset = 0;
         while (remainingCandidates.length > 0 && offset < remainingCandidates.length) {
+            // 🔧 v289.36: لغو کلی کاربر یا عبور از ۱۲۰ دقیقه → توقف.
             if (_psAbort && _psAbort.signal.aborted) break;
+            if (Date.now() - _psStartTs > PS_MAX_TOTAL_MS) {
+                status.textContent = '⏹ جستجو پس از ۱۲۰ دقیقه متوقف شد — نتایج تا اینجا نمایش داده می‌شوند.';
+                break;
+            }
             const batch = remainingCandidates.slice(offset, offset + 25);
-            status.textContent = '⏳ فاز ۲: پردازش ' + toPersianNumber(offset + batch.length) + ' از ' + toPersianNumber(remainingCandidates.length) + ' کاندید باقی‌مانده...';
+            status.textContent = '⏳ فاز ۲: پردازش ' + toPersianNumber(offset + batch.length) + ' از ' + toPersianNumber(remainingCandidates.length) + ' کاندید باقی‌مانده... (تا ۱۲۰ دقیقه ادامه دارد)';
             try {
                 const resp2 = await fetchWithPsTimeout(ep, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
                     body: JSON.stringify({ list1: list1, list2: list2, notList: notList, phase: 'process', candidates: batch, offset: 0 }),
-                }, 120000);
+                });
                 const data2 = await resp2.json();
                 if (data2 && data2.ok) {
                     allResults.push(...(data2.results || []));
@@ -29302,8 +29414,14 @@ async function doProductSearch() {
                     status.textContent = '✅ تاکنون ' + toPersianNumber(allResults.length) + ' کالا (پردازش ' + toPersianNumber(offset + batch.length) + '/' + toPersianNumber(remainingCandidates.length) + ' کاندید)...';
                 }
             } catch (e) {
-                // خطای یک دسته نباید کل جستجو را متوقف کند.
-                console.warn('batch process error:', e);
+                // 🔧 v289.36: اگر لغوی کلی کاربر نبود، خطای یک دسته کل جستجو را متوقف
+                //   نکند — به دستهٔ بعدی برو.
+                const aborted = (e && (e.name === 'AbortError' || /abort/i.test(e.message || '')));
+                if (aborted && _psAbort && _psAbort.signal.aborted) {
+                    // لغوی کلی کاربر — خروج از حلقه.
+                    break;
+                }
+                console.warn('batch process error (ادامه به دسته بعد):', e);
             }
             offset += 25;
         }
@@ -29313,9 +29431,23 @@ async function doProductSearch() {
         status.textContent = '✅ ' + toPersianNumber(allResults.length) + ' کالای منطبق و موجود پیدا شد (از ' + toPersianNumber(totalCandidates) + ' کاندید بررسی‌شده).' + (discoverData.errors && discoverData.errors.length ? ' ' + toPersianNumber(discoverData.errors.length) + ' صفحه خطا داشت.' : '');
     } catch (e) {
         const aborted = (e && (e.name === 'AbortError' || /abort/i.test(e.message || '')));
-        if (aborted) {
-            res.innerHTML = '<div style="padding:14px;color:#980;">⏹ جستجو لغو شد. اگر خودتان لغو نکرده‌اید، احتمالاً صفحه از حالت فعال خارج شده است. دوباره «جستجو» را بزنید.</div>';
+        // 🔧 v289.36: تمایز بین لغوی کلی کاربر و خطای شبکه/فاز.
+        const userCancelled = (_psAbort && _psAbort.signal.aborted);
+        if (aborted && userCancelled) {
+            res.innerHTML = '<div style="padding:14px;color:#980;">⏹ جستجو توسط شما لغو شد.</div>';
             status.textContent = '⏹ لغو شد';
+        } else if (aborted && !userCancelled) {
+            // timeout فاز بعد از retry — نباید اینجا برسیم چون fetchWithPsTimeout retry
+            // می‌کند. اگر رسید، یعنی همهٔ retryها fail شد.
+            const cnt = allResults.length;
+            if (cnt > 0) {
+                const finalData = Object.assign({}, discoverData, { results: allResults, count: cnt });
+                renderProductResults(finalData, { list1, list2, notList });
+                status.textContent = '⚠️ برخی فازها timeout شدند — ' + toPersianNumber(cnt) + ' کالا پیدا شد. دوباره «جستجو» را بزنید برای کامل‌تر.';
+            } else {
+                res.innerHTML = '<div style="padding:14px;color:#980;">⏹ جستجو timeout شد (پس از چند تلاش). چند ثانیه دیگر دوباره «جستجو» را بزنید.</div>';
+                status.textContent = '⏹ timeout — دوباره بزنید';
+            }
         } else {
             res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(e.message || '') + '<br>شبکه را وصل کنید یا دوباره تلاش کنید.</div>';
             status.textContent = '❌ ' + (e.message || 'خطا');
@@ -29324,18 +29456,71 @@ async function doProductSearch() {
         _psStopTimer();
         _psSetBusy(false);
         _psAbort = null;
+        _psPhaseAbort = null;
         await _psReleaseWakeLock();
     }
 }
-// 🔧 v289.34: fetch با AbortController و timeout برای هر فاز (۱۲۰s زیر gateway ۱۵۰s).
+// 🔧 v289.36 (الزام کاربر: «جستجوی کالا بعد ۱۲۰ ثانیه می‌نویسه جستجو لغو شد —
+//   زمان را ۱۲۰ دقیقه کن من نتیجه می‌خواهم»): بازنویسی کامل.
+//   ریشهٔ باگ: fetchWithPsTimeout قبلی در هر فراخوانی، _psAbort (کنترلر لغو کلی
+//   کاربر) را abort می‌کرد و با کنترلر فاز جایگزین می‌کرد. یعنی وقتی فاز ۲ شروع
+//   می‌شد، لغوی کلی کاربر را trigger می‌کرد → پیام «جستجو لغو شد». راه‌حل:
+//   ۱) دو کنترلر جدا: _psAbort (لغو کلی کاربر — فقط با دکمه ✖ یا بستن پنل) و
+//      _psPhaseAbort (timeout هر فاز — ۱۲۰s زیر gateway ۱۵۰s).
+//   ۲) اگر یک فاز timeout شد (AbortError از phase)، retry تا ۳ بار — نه لغو کل
+//      جستجو. فقط AbortError از _psAbort (لغو کاربر) کل جستجو را متوقف می‌کند.
+//   ۳) کل جستجو تا ۱۲۰ دقیقه (۷۲۰۰s) ادامه می‌یابد — کاربر نتیجه می‌خواهد.
+const PS_PHASE_TIMEOUT_MS = 120000;     // هر فاز ۱۲۰s (زیر gateway ۱۵۰s)
+const PS_MAX_RETRIES = 3;               // retry هر فاز در صورت timeout
+const PS_MAX_TOTAL_MS = 120 * 60 * 1000; // ۱۲۰ دقیقه — حداکثر کل جستجو
 async function fetchWithPsTimeout(url, opts, timeoutMs) {
-    const ac = new AbortController();
-    if (_psAbort) { _psAbort.abort(); }
-    _psAbort = ac;
-    const tid = setTimeout(() => ac.abort(), timeoutMs);
-    try {
-        return await fetch(url, Object.assign({}, opts, { signal: ac.signal }));
-    } finally { clearTimeout(tid); }
+    timeoutMs = timeoutMs || PS_PHASE_TIMEOUT_MS;
+    // 🔧 v289.36: retry تا PS_MAX_RETRIES بار در صورت timeout فاز (AbortError فاز).
+    let lastErr = null;
+    for (let attempt = 0; attempt <= PS_MAX_RETRIES; attempt++) {
+        // اگر کاربر کل جستجو را لغو کرده، خارج شو.
+        if (_psAbort && _psAbort.signal.aborted) {
+            const e = new Error('aborted'); e.name = 'AbortError'; throw e;
+        }
+        const ac = new AbortController();
+        _psPhaseAbort = ac;   // فقط کنترلر فاز — کنترلر لغو کلی دست‌نخورده.
+        const tid = setTimeout(() => ac.abort(), timeoutMs);
+        try {
+            // ترکیب سیگنال: اگر کاربر کلی لغو کرد یا فاز timeout شد، fetch قطع شود.
+            const userSignal = (_psAbort && _psAbort.signal) ? _psAbort.signal : undefined;
+            const opts2 = Object.assign({}, opts);
+            if (userSignal && ac.signal) {
+                // اگر هرکدام abort شد، fetch باید abort شود.
+                const combined = new AbortController();
+                const onUser = () => combined.abort();
+                const onPhase = () => combined.abort();
+                userSignal.addEventListener('abort', onUser);
+                ac.signal.addEventListener('abort', onPhase);
+                opts2.signal = combined.signal;
+            } else {
+                opts2.signal = ac.signal;
+            }
+            const resp = await fetch(url, opts2);
+            clearTimeout(tid);
+            return resp;
+        } catch (e) {
+            clearTimeout(tid);
+            // اگر لغوی کلی کاربر بود، خارج شو (نه retry).
+            if (_psAbort && _psAbort.signal.aborted) throw e;
+            // اگر timeout فاز بود، retry کن.
+            const isAbort = (e && (e.name === 'AbortError' || /abort/i.test(e.message || '')));
+            if (isAbort && attempt < PS_MAX_RETRIES) {
+                console.warn('فاز timeout شد، retry', attempt + 1, '/', PS_MAX_RETRIES);
+                await new Promise(r => setTimeout(r, 1500));  // ۱.۵s مکث قبل از retry
+                lastErr = e;
+                continue;
+            }
+            throw e;
+        } finally {
+            _psPhaseAbort = null;
+        }
+    }
+    throw lastErr || new Error('retry exhausted');
 }
 function renderProductResults(data, q) {
     const res = document.getElementById('psResults');
