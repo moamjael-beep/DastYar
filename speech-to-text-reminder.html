@@ -5837,6 +5837,16 @@ body.locked .header-actions button {
                        style="flex:1;min-width:0;background:#f5f6f8;color:#333;border:1px solid #d7dce3;border-radius:8px;padding:7px 9px;font-size:12px;">
                 <button class="ev-btn" id="evFootballBtn" onclick="evSearchFootball()">⚽ فوتبال</button>
             </div>
+            <!-- 🔧 v289.37 (الزام کاربر: «درقسمت رویدادها یک قسمت برای جستجوی تیم ملی
+                 مردان بزرگسالان یک کشور بگذار — پیش‌فرض برزیل»): جستجوی تکی + سروری.
+                 منبع: ESPN fifa.world/teams/{id}/schedule — برزیل id=205. -->
+            <div style="display:flex;gap:6px;align-items:center;">
+                <input type="checkbox" id="evEnableNational" checked onchange="evPrefsSave()" style="flex:0 0 auto;">
+                <input id="evNationalTeam" type="text" placeholder="نام تیم ملی مردان — پیش‌فرض Brazil (برزیل)"
+                       oninput="evNamesSave()" onchange="evNamesSave()"
+                       style="flex:1;min-width:0;background:#f5f6f8;color:#333;border:1px solid #d7dce3;border-radius:8px;padding:7px 9px;font-size:12px;">
+                <button class="ev-btn" id="evNationalBtn" onclick="evSearchNational()">🏳️ تیم ملی</button>
+            </div>
             <!-- 🔧 v281 (BA-281): دکمهٔ سروری — Edge Function «ev-sync» همهٔ منابعِ تیک‌دار را
                  از سرور می‌خواند و در جدول net_events (گروه per-user) نگه می‌دارد -->
             <button class="ev-btn" id="evSrvBtn" onclick="evServerAll(true)">🌐 سروری — همه (شبکه‌ای)</button>
@@ -9446,6 +9456,30 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.37-2026-12-08 — رویدادهای همه ورزش‌ها فارسی + جستجوی تیم ملی مردان (برزیل):
+//   ۱) گسترش فرهنگ فارسی همه ورزش‌ها (الزام کاربر: «همین کاری که برای اسنوکر کردی
+//      برای سایر ورزش‌ها بکن تا همه چیز فارسی شود — نام تیم‌ها، رقابت‌ها، شهرها،
+//      استادیوم‌ها، تورنمنت‌ها، لیگ‌ها»):
+//      - NBA: NBA_TEAM_FA (۳۰ تیم)، NBA_VENUE_FA (۳۰ استادیوم)، NBA_ROUND_FA (دورها).
+//        عنوان: «Lakers at Warriors» → «لس آنجلس لیکرز در برابر گلدن استیت واریرز».
+//        sub: ان‌بی‌ای | فصل عادی/پلی‌آف | استادیوم (شهر) — همه فارسی.
+//      - فوتبال باشگاهی: FB_TEAM_FA (۸۰+ تیم)، FB_VENUE_FA (۴۰+ استادیوم)،
+//        FB_ROUND_FA (هفته/دور). عنوان: «Barcelona vs Real Madrid» → «بارسلونا — رئال مادرید».
+//      - فرمول ۱: F1_CIRCUIT_FA_EXTRA (پیست‌ها + شهرها). sub شامل نام پیست + شهر.
+//      - SPORT_CITY_FA: ۶۰+ شهر میزبان استادیوم/پیست.
+//   ۲) افزودن بخش «تیم ملی مردان بزرگسالان» (الزام کاربر: «درقسمت رویدادها یک
+//      قسمت برای جستجوی تیم ملی مردان بزرگسالان یک کشور بگذار که بازی‌های دوستانه
+//      یا رسمی آن را که پیش‌فرض اساسی و صد درصد بدون باگ آن تیم ملی بزرگسالان مرد
+//      برزیل باشد را اضافه و در سرچ تکی و سروری به برنامه اضافه شود»):
+//      - srcNational در ev-sync: منبع ESPN fifa.world/teams/{id}/schedule — برزیل id=205
+//        (تأیید: ۵ بازی جام جهانی ۲۰۲۶: مراکش، هائیتی، اسکاتلند، ژاپن، نروژ).
+//      - NATIONAL_TEAM_IDS: ۴۵+ تیم (انگلیسی + فارسی). resolveNationalTeam با fallback.
+//      - NATIONAL_TEAM_FA: ۱۰۰+ کشور. عنوان: «Norway at Brazil» → «نروژ در برابر برزیل».
+//      - sub: جام/مسابقات | استادیوم (شهر) — فارسی.
+//      - کلاینت: کادر ورودی + دکمه «🏳️ تیم ملی» + تیک فعال‌سازی. evSearchNational
+//        (جستجوی تکی = فراخوانی سرور). evSrvInvoke: ارسال national + enable_national.
+//   ⚠️ deploy: ev-sync (FN_VERSION v289.37) — کلاینت بدون deploy کلاینت کار می‌کند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.36-2026-12-08 — رویدادهای اسنوکر فارسی کامل + جستجوی کالا ۱۲۰ دقیقه:
 //   ۱) رویدادهای اسنوکر فارسی (الزام کاربر: «هنوز رویدادها انگلیسی است»):
 //      - edge function ev-sync: افزودن ۸۰+ بازیکن غایب (Stan Moody, Mitchell Mann,
@@ -9936,7 +9970,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.36-2026-12-08-fa-players-120min';
+const APP_VERSION = 'v289.37-2026-12-08-national-fa-all-sports';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -23033,6 +23067,13 @@ function openEventsPanel() {
         try { savedF = localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || ''; } catch(e) {}
         fbInp.value = savedF || EV_FOOTBALL_DEFAULT_TEAM;
     }
+    // 🔧 v289.37: تیم ملی مردان — Brazil (برزیل)
+    const natInp = document.getElementById('evNationalTeam');
+    if (natInp && !natInp.value.trim()) {
+        let savedNat = '';
+        try { savedNat = localStorage.getItem(EV_NATIONAL_TEAM_KEY) || ''; } catch(e) {}
+        natInp.value = savedNat || EV_NATIONAL_DEFAULT_TEAM;
+    }
     // 🔧 v289.21: تیک‌های فعال‌سازی را از localStorage اعمال کن.
     evPrefsApplyToUI();
     bringToFront(ov);
@@ -23064,11 +23105,13 @@ function evNamesSave() {
     const tnInp = document.getElementById('evTennisName');
     const nbaInp = document.getElementById('evNbaTeam');
     const fbInp = document.getElementById('evFootballTeam');
+    const natInp = document.getElementById('evNationalTeam');   // 🔧 v289.37
     try {
         if (wstInp) localStorage.setItem(EV_WST_NAME_KEY, String(wstInp.value || '').trim());
         if (tnInp) localStorage.setItem(EV_TENNIS_NAME_KEY, String(tnInp.value || '').trim());
         if (nbaInp) localStorage.setItem(EV_NBA_TEAM_KEY, String(nbaInp.value || '').trim());
         if (fbInp) localStorage.setItem(EV_FOOTBALL_TEAM_KEY, String(fbInp.value || '').trim());
+        if (natInp) localStorage.setItem(EV_NATIONAL_TEAM_KEY, String(natInp.value || '').trim());
     } catch(e) {}
     evPrefsSave();
     if (_evNamesT) { try { clearTimeout(_evNamesT); } catch(e2) {} }
@@ -23093,9 +23136,10 @@ function evPrefsLoad() {
             f1: p.f1 !== false,
             tennis: p.tennis !== false,
             nba: p.nba !== false,
-            football: p.football !== false
+            football: p.football !== false,
+            national: p.national !== false   // 🔧 v289.37
         };
-    } catch(e) { return { wst: true, f1: true, tennis: true, nba: true, football: true }; }
+    } catch(e) { return { wst: true, f1: true, tennis: true, nba: true, football: true, national: true }; }
 }
 function evPrefsSave() {
     const prefs = {
@@ -23103,7 +23147,8 @@ function evPrefsSave() {
         f1: !!(document.getElementById('evEnableF1') || {}).checked,
         tennis: !!(document.getElementById('evEnableTennis') || {}).checked,
         nba: !!(document.getElementById('evEnableNba') || {}).checked,
-        football: !!(document.getElementById('evEnableFootball') || {}).checked
+        football: !!(document.getElementById('evEnableFootball') || {}).checked,
+        national: !!(document.getElementById('evEnableNational') || {}).checked   // 🔧 v289.37
     };
     try { localStorage.setItem(EV_PREFS_KEY, JSON.stringify(prefs)); } catch(e) {}
     return prefs;
@@ -23116,6 +23161,7 @@ function evPrefsApplyToUI() {
     set('evEnableTennis', p.tennis);
     set('evEnableNba', p.nba);
     set('evEnableFootball', p.football);
+    set('evEnableNational', p.national);   // 🔧 v289.37
 }
 function closeEventsPanel() {
     closeModalByType('events');
@@ -24304,6 +24350,9 @@ const EV_NBA_TEAM_KEY = 'event_search_nba_team';
 const EV_NBA_DEFAULT_TEAM = 'Los Angeles Lakers';
 const EV_FOOTBALL_TEAM_KEY = 'event_search_football_team';
 const EV_FOOTBALL_DEFAULT_TEAM = 'FC Barcelona';
+// 🔧 v289.37: تیم ملی مردان بزرگسالان — پیش‌فرض برزیل (ESPN fifa.world id=205).
+const EV_NATIONAL_TEAM_KEY = 'event_search_national_team';
+const EV_NATIONAL_DEFAULT_TEAM = 'Brazil';
 // 🔧 v289.21: تابع‌های جستجوی NBA و فوتبال. این‌ها مسیر سروری دارند (مثل
 //   اسنوکر/تنیس) چون مرورگر CORS سایت‌های ورزشی را مسدود می‌کند. در غیاب سرور،
 //   یک پیام راهنما نشان می‌دهند. وقتی سرور در دسترس است، evServerAll همهٔ
@@ -24328,6 +24377,20 @@ function evSearchFootball() {
         return;
     }
     showToast('⚽ جستجوی فوتبال («' + team + '») از سرور...');
+    try { evServerAll(true); } catch(e) { showToast('❌ خطا: ' + e.message); }
+}
+// 🔧 v289.37 (الزام کاربر: «جستجوی تیم ملی مردان بزرگسالان یک کشور — پیش‌فرض
+//   برزیل، در سرچ تکی و سروری»): جستجوی تکی = فراخوانی سرور با تیم ملی.
+//   منبع: ESPN fifa.world/teams/{id}/schedule — برزیل id=205.
+function evSearchNational() {
+    const inp = document.getElementById('evNationalTeam');
+    const team = evNorm((inp && inp.value) || '').trim() || EV_NATIONAL_DEFAULT_TEAM;
+    try { localStorage.setItem(EV_NATIONAL_TEAM_KEY, team); } catch(e) {}
+    if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) {
+        showToast('🏳️ برای جستجوی تیم ملی، ابتدا شبکه را وصل کنید و دکمهٔ «🌐 سروری» را بزنید');
+        return;
+    }
+    showToast('🏳️ جستجوی تیم ملی مردان («' + team + '») از سرور...');
     try { evServerAll(true); } catch(e) { showToast('❌ خطا: ' + e.message); }
 }
 // نام‌های فارسی رایج → کوئری لاتین سرچ (فقط برای ورودیِ فارسی؛ ساختگی نیست)
@@ -24709,8 +24772,10 @@ async function evSrvInvoke(tennisQ, snookerQ) {
     const prefs = evPrefsLoad();
     let nbaTeam = '';
     let fbTeam = '';
+    let nationalTeam = '';
     try { nbaTeam = localStorage.getItem(EV_NBA_TEAM_KEY) || EV_NBA_DEFAULT_TEAM; } catch(e) {}
     try { fbTeam = localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || EV_FOOTBALL_DEFAULT_TEAM; } catch(e) {}
+    try { nationalTeam = localStorage.getItem(EV_NATIONAL_TEAM_KEY) || EV_NATIONAL_DEFAULT_TEAM; } catch(e) {}
     const q = 'tennis=' + encodeURIComponent(tennisQ || '') + '&snooker=' + encodeURIComponent(snookerQ || '')
         + '&wanted=' + encodeURIComponent(JSON.stringify(_wf || []))
         + '&unwanted=' + encodeURIComponent(JSON.stringify(_un || []))
@@ -24723,9 +24788,11 @@ async function evSrvInvoke(tennisQ, snookerQ) {
         + '&enable_tennis=' + (prefs.tennis ? '1' : '0')
         + '&enable_nba=' + (prefs.nba ? '1' : '0')
         + '&enable_football=' + (prefs.football ? '1' : '0')
-        // 🔧 v289.21: نام تیم NBA و فوتبال.
+        + '&enable_national=' + (prefs.national ? '1' : '0')
+        // 🔧 v289.21/v289.37: نام تیم NBA، فوتبال، و تیم ملی.
         + '&nba=' + encodeURIComponent(nbaTeam)
-        + '&football=' + encodeURIComponent(fbTeam);
+        + '&football=' + encodeURIComponent(fbTeam)
+        + '&national=' + encodeURIComponent(nationalTeam);
     // مسیر ۱: هدر apikey (Authorization نیز اضافه می‌شود تا gateway با Verify-JWT
     // روشن هم بپذیرد — کلید anon یک JWT امضا‌شده است). روی GET ساده = simple.
     const tryRequest = async function(withHeader) {
@@ -24851,9 +24918,11 @@ async function evServerAll(force) {
             //   سروری می‌نویسد (خالی = پیش‌فرض انگلیسی).
             let _nbaT = '';
             let _fbT = '';
+            let _natT = '';
             try { _nbaT = localStorage.getItem(EV_NBA_TEAM_KEY) || EV_NBA_DEFAULT_TEAM; } catch(e) {}
             try { _fbT = localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || EV_FOOTBALL_DEFAULT_TEAM; } catch(e) {}
-            evLog('📡 فراخوانی سروری تابع ev-sync — جستجو با: 🎾 تنیس «' + (tennisQ || EV_TENNIS_DEFAULT_NAME) + '» / 🎱 اسنوکر «' + (snookerQ || EV_WST_DEFAULT_NAME) + '» / 🏀 بسکتبال «' + _nbaT + '» / ⚽ فوتبال «' + _fbT + '»', true);
+            try { _natT = localStorage.getItem(EV_NATIONAL_TEAM_KEY) || EV_NATIONAL_DEFAULT_TEAM; } catch(e) {}
+            evLog('📡 فراخوانی سروری تابع ev-sync — جستجو با: 🎾 تنیس «' + (tennisQ || EV_TENNIS_DEFAULT_NAME) + '» / 🎱 اسنوکر «' + (snookerQ || EV_WST_DEFAULT_NAME) + '» / 🏀 بسکتبال «' + _nbaT + '» / ⚽ فوتبال «' + _fbT + '» / 🏳️ تیم ملی «' + _natT + '»', true);
             const inv = await evSrvInvoke(tennisQ, snookerQ);
             if (inv.ok) {
                 try { localStorage.setItem(EVSRV_LAST_KEY, JSON.stringify({ at: Date.now(), tennis: tennisQ, snooker: snookerQ })); } catch(e) {}
