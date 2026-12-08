@@ -9456,6 +9456,20 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.39-2026-12-08 — رفع «failed to fetch» (timeout فاز discover):
+//   علت: v289.38 هر پک ۶ کوئری × ۶ صفحه = ۳۶ صفحه گوگل (~۳۶۰s) + DDG رسمی (~۲۴s)
+//   + scraping (~۱۸s) = ~۴۱۰s > ۱۲۰s timeout کلاینت → failed to fetch.
+//   راه‌حل v289.39: هر پک سبک — فقط ۸ صفحه گوگل (~۸۰s worst-case، ~۴۴s واقعی).
+//   ۱) TOTAL_PAGES_TARGET از ۴۰ به ۸ کاهش یافت. perQuery = max(2, 8/queries).
+//   ۲) کوئری‌های site: کاتالوگ از آرایهٔ اصلی queries جدا شدند (siteCatalogQueries).
+//   ۳) پک ۰ (searchOffset=0): کوئری‌های عمومی + DDG رسمی + scraping فروشگاه‌ها.
+//   ۴) پک‌های ۱+ (searchOffset>0): فقط کوئری‌های site: کاتالوگ (بدون DDG/scraping).
+//   ۵) fallback‌های DDG/Bing/Torob/scraping فقط در پک ۰ اجرا می‌شوند (isFirstPack).
+//   ۶) searchOffset = شماره پک (۰/۱/۲/...) نه فاصله صفحات. start = (searchOffset*perQuery+page)*10.
+//   ۷) کلاینت PS_MAX_PACKS از ۴ به ۶ (هر پک سبک‌تر، پس به پک‌های بیشتری برای ۱۰۰ نتیجه).
+//   ۸) nextSearchOffset = searchOffset + 1 (شماره پک بعدی).
+//   زمان هر پک: ~۴۴s واقعی، ~۸۰s worst-case — زیر ۱۲۰s timeout و ۱۵۰s gateway.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.38-2026-12-08 — جستجوی کالا: کاتالوگ کامل سایت تولیدکننده + پک‌های ۴۰ صفحه‌ای:
 //   ۱) (الزام کاربر: «چرا همه کفش‌های آن سایت [تولیدکننده] را نمی‌آورد») — تولیدکننده
 //      رسمی حالا زودتر (بخش ۱.۵، قبل از ساخت queries) پیدا می‌شود و ۳ کوئری
@@ -9987,7 +10001,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.38-2026-12-08-product-search-site-catalog-packs';
+const APP_VERSION = 'v289.39-2026-12-08-lightweight-packs-fix-timeout';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -29440,14 +29454,15 @@ async function doProductSearch() {
     //   DDG دوباره نزند. حداکثر ۴ پک (۱۶۰ صفحه) تا به ۱۰۰+ نتیجه برسیم.
     let seenUrls = [];
     let officialDomain = '';
-    let searchOffset = 0;
-    const PS_MAX_PACKS = 4;   // حداکثر ۴ پک ۴۰ صفحه‌ای = ۱۶۰ صفحه
+    let searchOffset = 0;   // شماره پک (۰ = عمومی، ۱+ = site: کاتالوگ)
+    const PS_MAX_PACKS = 6;   // حداکثر ۶ پک سبک (هر کدام ۸ صفحه گوگل ~۸۰s)
     const PS_TARGET_RESULTS = 100;   // هدف: ۱۰۰ نتیجه
     try {
         for (let pack = 0; pack < PS_MAX_PACKS; pack++) {
             if (_psAbort && _psAbort.signal.aborted) break;
             if (Date.now() - _psStartTs > PS_MAX_TOTAL_MS) break;
-            status.textContent = '⏳ فاز ۱ — پک ' + toPersianNumber(pack + 1) + ' از ' + toPersianNumber(PS_MAX_PACKS) + ': کشف کاندید‌ها (صفحه ' + toPersianNumber(searchOffset + 1) + '-' + toPersianNumber(searchOffset + 40) + ')...';
+            const packLabel = pack === 0 ? 'عمومی (پیدا کردن تولیدکننده)' : 'کاتالوگ سایت تولیدکننده';
+            status.textContent = '⏳ فاز ۱ — پک ' + toPersianNumber(pack + 1) + ' از ' + toPersianNumber(PS_MAX_PACKS) + ': ' + packLabel + '...';
             // ═══ فاز ۱: discover (پک شماره pack) ═══
             const resp1 = await fetchWithPsTimeout(ep, {
                 method: 'POST',
@@ -29499,7 +29514,7 @@ async function doProductSearch() {
             // به‌روزرسانی seenUrls و officialDomain برای پک بعدی.
             if (Array.isArray(data1.seenUrls)) seenUrls = data1.seenUrls;
             if (data1.officialDomain) officialDomain = data1.officialDomain;
-            searchOffset = data1.nextSearchOffset || (searchOffset + 40);
+            searchOffset = data1.nextSearchOffset || (searchOffset + 1);
             // نمایش نتایج فاز ۱ بلافاصله.
             const phase1Data = Object.assign({}, data1, { results: allResults });
             renderProductResults(phase1Data, { list1, list2, notList });
