@@ -9446,6 +9446,24 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.33-2026-12-08 — ترجمهٔ کامل تیم‌ها/اعداد + نمایش رویداد + جستجوی کالا:
+//   ۱-الف) evRenderResults و evTaskText حالا از evTranslateText + evFaDigits
+//      استفاده می‌کنند — نمایش زندهٔ رویدادها و متن تسک هر دو ترجمه + فارسی‌
+//      می‌شوند. ساعت و تاریخ هم به رقم فارسی نمایش داده می‌شوند.
+//   ۱-ب) دیکشنری تیم‌های فوتبال (بارسلونا، رئال مادرید، منچستر سیتی، لیورپول،
+//      یوونتوس، بایرن مونیخ، ...) و NBA (لیکرز، سلتیکس، واریرز، ...) + نام
+//      لیگ‌ها (لالیگا، لیگ برتر انگلیس، سری آ، بوندسلیگا، لیگ قهرمانان اروپا)
+//      به EV_TRANS_DICT اضافه شد.
+//   ۱-ج) edge ev-sync: نام لیگ فارسی (FB_LEAGUE_FA) + هفته/دور به sub رویداد
+//      فوتبال اضافه شد. sub رویداد NBA شامل «ان‌بی‌ای | دور/مکان» شد.
+//   ۲) جستجوی کالا: ریشهٔ خرابی v289.32 — ۲۵ سایت موازی + جستجوی عمومی = ~۲۶
+//      درخواست همزمان به DDG → مسدودی. راه‌حل: لیست سایت‌ها به ۱۲ (اصلی +
+//      safetypatan/patan.ir) کاهش، درخواست‌ها سری با تأخیر ۴۰۰ms، timeout به
+//      ۱۲s برگشت، جستجوی عمومی فقط وقتی کاندید‌ها < ۵ است. findOfficialBrandSite
+//      از ۴ کوئری به ۲ کوئری با تأخیر کاهش یافت. safetypatan.com همچنان پوشش
+//      داده می‌شود.
+//      ⚠️ الزام: هر دو edge function (product-search-v2895 + ev-sync) deploy شوند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.32-2026-12-08 — ترجمهٔ کامل رویدادها + جستجوی کالا:
 //   ۱) ترجمهٔ کامل نام بازیکنان/تورنمنت‌ها/جام‌ها/دورها به فارسی — دیکشنری‌های
 //      EV_FA_PLAYERS, EV_FA_TOURS, EV_FA_ROUNDS, EV_FA_F1SESS (کپی کامل از
@@ -9848,7 +9866,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.32-2026-12-08-events-products';
+const APP_VERSION = 'v289.33-2026-12-08-events-teams';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -23428,7 +23446,11 @@ function evRenderResults() {
         return;
     }
     list.innerHTML = _evResults.map(function(r, i) {
-        return '<label class="ev-item"><input type="checkbox" class="ev-chk" data-i="' + i + '" checked> <span>' + escapeHtml(r.title) + ' <small>(' + (r.time ? r.time + ' — ' : '') + (r.dateJ ? r.dateJ + ' — ' : '') + r.src + ')</small></span></label>';
+        // 🔧 v289.33: ترجمهٔ عنوان + فارسی‌سازی ساعت/تاریخ در نمایش زنده.
+        const tTitle = evFaDigits(evTranslateText(r.title || ''));
+        const tTime = r.time ? evFaDigits(r.time) + ' — ' : '';
+        const tDate = r.dateJ ? evFaDigits(r.dateJ) + ' — ' : '';
+        return '<label class="ev-item"><input type="checkbox" class="ev-chk" data-i="' + i + '" checked> <span>' + escapeHtml(tTitle) + ' <small>(' + tTime + tDate + r.src + ')</small></span></label>';
     }).join('');
     if (addBtn) { addBtn.style.display = ''; addBtn.textContent = '➕ افزودن به گروه «رویدادها» (' + toPersianNumber(_evResults.length) + ')'; }
 }
@@ -23455,9 +23477,18 @@ function evEventTime(r) {
     return evTimeNorm(r && r.time) || evTimeNorm((r && r.title || '') + ' ' + (r && r.sub || ''));
 }
 // متن تسک — با همان ساعت مؤثر (متن و سررسید همیشه هم‌عصرند)
+// 🔧 v289.33: ترجمهٔ عنوان/زیرعنوان به فارسی + فارسی‌سازی همهٔ ارقام
+//   (ساعت، تاریخ، اعداد داخل متن مثل «هفته ۱۷» یا «2026-27»).
+function evFaDigits(s) {
+    if (!s) return s;
+    return String(s).replace(/[0-9]/g, function(d) { return '۰۱۲۳۴۵۶۷۸۹'[+d]; });
+}
 function evTaskText(r) {
     const tm = evEventTime(r);
-    return (r && r.title || '') + (tm ? ' — ' + tm : '') + (r && r.dateJ ? ' — ' + r.dateJ : '');
+    const t = evTranslateText(r && r.title || '');
+    const tmFa = tm ? evFaDigits(tm) : '';
+    const dJ = r && r.dateJ ? evFaDigits(r.dateJ) : '';
+    return t + (tmFa ? ' — ' + tmFa : '') + (dJ ? ' — ' + dJ : '');
 }
 function evDeadlineIso(r) {
     if (!r || !r.date) return null;
@@ -23526,9 +23557,14 @@ function evRenderManual() {
     const viaEl = document.getElementById('evManualVia');
     if (viaEl) viaEl.textContent = (_evManualVia === 'browser') ? ' — زنجیرهٔ مرورگری (تابع در دسترس نبود)' : '';
     list.innerHTML = _evManualResults.map(function(r, i) {
+        // 🔧 v289.33: ترجمهٔ عنوان/زیرعنوان + فارسی‌سازی ساعت/تاریخ.
+        const tTitle = evFaDigits(evTranslateText(r.title || ''));
+        const tSub = evFaDigits(evTranslateText(r.sub || ''));
+        const tTime = r.time ? evFaDigits(r.time) + ' — ' : '';
+        const tDate = r.dateJ ? evFaDigits(r.dateJ) + ' — ' : '';
         return '<div class="ev-manual-item">'
-            + '<div class="ev-manual-text"><b>' + escapeHtml(r.title || '') + '</b>'
-            + '<small>' + (r.time ? r.time + ' — ' : '') + (r.dateJ ? r.dateJ + ' — ' : '') + escapeHtml(r.sub || '') + ' — ' + escapeHtml(r.src || '') + '</small></div>'
+            + '<div class="ev-manual-text"><b>' + escapeHtml(tTitle) + '</b>'
+            + '<small>' + tTime + tDate + escapeHtml(tSub) + ' — ' + escapeHtml(r.src || '') + '</small></div>'
             + '<div class="ev-manual-btns"><button class="ev-manual-btn view" onclick="evViewManual(' + i + ')">👁 دیدن</button>'
             + '<button class="ev-manual-btn add" onclick="evAddManual(' + i + ', this)">➕ افزودن دستی</button></div>'
             + '</div>';
@@ -23537,7 +23573,7 @@ function evRenderManual() {
 function evViewManual(i) {
     const r = _evManualResults[i];
     if (!r) return;
-    const line = r.title + (r.time ? ' — ساعت ' + r.time : '') + (r.dateJ ? ' — ' + r.dateJ : '') + (r.sub ? ' — ' + r.sub : '') + ' — منبع: ' + r.src;
+    const line = evFaDigits(evTranslateText(r.title || '')) + (r.time ? ' — ساعت ' + evFaDigits(r.time) : '') + (r.dateJ ? ' — ' + evFaDigits(r.dateJ) : '') + (r.sub ? ' — ' + evFaDigits(evTranslateText(r.sub || '')) : '') + ' — منبع: ' + r.src;
     evLog('👁 ' + line, false);
     showToast('👁 ' + line.slice(0, 120));
 }
@@ -25014,7 +25050,55 @@ const EV_TRANS_DICT = {
     'September': 'سپتامبر', 'October': 'اکتبر', 'November': 'نوامبر', 'December': 'دسامبر',
     'Jan': 'ژانویه', 'Feb': 'فوریه', 'Mar': 'مارس', 'Apr': 'آوریل',
     'Jun': 'ژوئن', 'Jul': 'ژوئیه', 'Aug': 'اوت', 'Sep': 'سپتامبر',
-    'Oct': 'اکتبر', 'Nov': 'نوامبر', 'Dec': 'دسامبر'
+    'Oct': 'اکتبر', 'Nov': 'نوامبر', 'Dec': 'دسامبر',
+    // 🔧 v289.33: تیم‌های فوتبال اروپایی (از FB_TEAM_IDS سرور)
+    'barcelona': 'بارسلونا', 'real madrid': 'رئال مادرید', 'madrid': 'مادرید',
+    'atletico madrid': 'اتلتیکو مادرید', 'atlético madrid': 'اتلتیکو مادرید',
+    'athletic club': 'اتلتیک بیلبائو', 'athletic bilbao': 'اتلتیک بیلبائو',
+    'sevilla': 'سویا', 'valencia': 'والنسیا', 'villarreal': 'ویارئال',
+    'real sociedad': 'رئال سوسیداد', 'real betis': 'رئال بتیس', 'betis': 'بتیس',
+    'manchester city': 'منچستر سیتی', 'man city': 'منچستر سیتی', 'manchester united': 'منچستر یونایتد', 'manchester': 'منچستر',
+    'man united': 'منچستر یونایتد', 'man utd': 'منچستر یونایتد', 'liverpool': 'لیورپول',
+    'chelsea': 'چلسی', 'arsenal': 'آرسنال', 'tottenham': 'تاتنهام', 'spurs': 'تاتنهام',
+    'tottenham hotspur': 'تاتنهام', 'newcastle': 'نیوکاسل', 'newcastle united': 'نیوکاسل',
+    'aston villa': 'استون ویلا', 'brighton': 'برایتون', 'everton': 'اورتون',
+    'west ham': 'وستهم', 'fulham': 'فولام', 'sunderland': 'ساندرلند',
+    'juventus': 'یوونتوس', 'inter milan': 'اینتر میلان', 'inter': 'اینتر میلان',
+    'ac milan': 'آث میلان', 'milan': 'میلان', 'napoli': 'ناپولی', 'roma': 'رم',
+    'lazio': 'لاتزیو', 'atalanta': 'آتالانتا', 'fiorentina': 'فیورنتینا',
+    'bayern munich': 'بایرن مونیخ', 'bayern': 'بایرن', 'borussia dortmund': 'دورتموند',
+    'dortmund': 'دورتموند', 'leverkusen': 'لورکوزن', 'rb leipzig': 'لایپزیگ',
+    'paris saint-germain': 'پاری سن ژرمن', 'paris saint germain': 'پاری سن ژرمن',
+    'psg': 'پاری سن ژرمن', 'marseille': 'مارسی', 'monaco': 'موناکو', 'lyon': 'لیون',
+    // 🔧 v289.33: تیم‌های NBA
+    'lakers': 'لیکرز', 'los angeles lakers': 'لس‌آنجلس لیکرز', 'los angeles': 'لس‌آنجلس', 'clippers': 'کلیپرز',
+    'los angeles clippers': 'لس‌آنجلس کلیپرز', 'celtics': 'سلتیکس', 'boston celtics': 'سلتیکس',
+    'warriors': 'واریرز', 'golden state warriors': 'واریرز', 'bulls': 'بولز',
+    'chicago bulls': 'بولز', 'heat': 'هیت', 'miami heat': 'هیت', 'knicks': 'نیکس',
+    'new york knicks': 'نیکس', 'san antonio spurs': 'اسپرز سن‌آنتونیو',
+    'rockets': 'راکتس', 'houston rockets': 'راکتس', 'mavericks': 'ماورکس',
+    'dallas mavericks': 'ماورکس', 'nuggets': 'ناگتس', 'denver nuggets': 'ناگتس',
+    'suns': 'سانز', 'phoenix suns': 'سانز', '76ers': 'سکیسرز', 'philadelphia 76ers': 'سکیسرز',
+    'bucks': 'باکس', 'milwaukee bucks': 'باکس', 'trail blazers': 'تریل بلیزرز',
+    'portland trail blazers': 'تریل بلیزرز', 'kings': 'کینگز', 'sacramento kings': 'کینگز',
+    'pelicans': 'پلیکانز', 'new orleans pelicans': 'پلیکانز', 'grizzlies': 'گریزلیز',
+    'memphis grizzlies': 'گریزلیز', 'timberwolves': 'تیمبرولوز', 'wolves': 'تیمبرولوز',
+    'minnesota timberwolves': 'تیمبرولوز', 'thunder': 'ساندر', 'oklahoma city thunder': 'ساندر',
+    'magic': 'مجیک', 'orlando magic': 'مجیک', 'hawks': 'هاوکس', 'atlanta hawks': 'هاوکس',
+    'hornets': 'هورنتس', 'charlotte hornets': 'هورنتس', 'pistons': 'پیستونز',
+    'detroit pistons': 'پیستونز', 'pacers': 'پیسرز', 'indiana pacers': 'پیسرز',
+    'raptors': 'رپترز', 'toronto raptors': 'رپترز', 'nets': 'نتس', 'brooklyn nets': 'نتس',
+    'cavaliers': 'کاوالیرز', 'cleveland cavaliers': 'کاوالیرز', 'jazz': 'جاز',
+    'utah jazz': 'جاز', 'wizards': 'ویزاردز', 'washington wizards': 'ویزاردز',
+    // 🔧 v289.33: لیگ‌های فوتبال (نام کامل ESPN)
+    'laliga': 'لالیگا', 'spanish laliga': 'لالیگا', 'premier league': 'لیگ برتر انگلیس',
+    'english premier league': 'لیگ برتر انگلیس', 'serie a': 'سری آ', 'italian serie a': 'سری آ',
+    'bundesliga': 'بوندسلیگا', 'german bundesliga': 'بوندسلیگا', 'ligue 1': 'لیگ ۱',
+    'french ligue 1': 'لیگ ۱', 'uefa champions league': 'لیگ قهرمانان اروپا',
+    'champions league': 'لیگ قهرمانان اروپا', 'uefa europa league': 'لیگ اروپا',
+    'europa league': 'لیگ اروپا', 'matchday': 'هفته', 'week': 'هفته',
+    'group stage': 'مرحلهٔ گروهی', 'round of 16': 'یک‌هشتم نهایی',
+    'round of 32': 'یک‌شانزدهم نهایی', 'regular season': 'فصل عادی'
 };
 // 🔧 v289.32: کپی کامل دیکشنری‌های سرور (FA.players, FA.tours, FA.rounds,
 //   FA.f1sess) تا کلاینت همان ترجمهٔ کامل را بدهد — شامل نام بازیکنان،
