@@ -9446,6 +9446,30 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.34-2026-12-08 — بازنویسی اسنوکر (tournaments) + حل timeout ۱۴۰s جستجوی کالا:
+//   ۱) اسنوکر (edge ev-sync srcSnooker): قبلاً فقط /v2/current را می‌زد که وقتی
+//      تورنمنت فعالی نباشد ۴۰۴ می‌داد. حالا طبق الزام کاربر:
+//      - /v2/ (لیست همهٔ تورنمنت‌ها) را fetch می‌کند.
+//      - تورنمنت‌هایی که matchCount>0 و endDate>=امروز-Nروز دارند فیلتر می‌کند
+//        (آینده یا تازه‌تمام‌شده — «view matches and draw»).
+//      - برای هر کدام /v2/{id} را fetch و بازی‌های status=Scheduled/InProgress
+//        بازیکن را پیدا می‌کند.
+//      - fallback پنجره: ۳۰روز → ۱۸۰روز → ۲سال (فصل بین تورنمنت‌ها فاصله دارد).
+//      - حداکثر ۲۰ تورنمنت اخیر/آینده، ۱۵ بازی.
+//   ۲) جستجوی کالا (الزام کاربر: «با ۱۴۰ ثانیه جستجوی کالا متوقف شد. محدودیت
+//      زمانی را خیلی بیشتر کن من نتیجه درست میخواهم»):
+//      ریشهٔ مشکل: gateway Supabase ۱۵۰s timeout. تابع edge همهٔ کار را در یک
+//      درخواست می‌کرد → اگر >۱۴۰s شد، abort می‌شد و نتیجه گم می‌شد.
+//      راه‌حل (دو فاز stateless):
+//      - فاز discover (پیش‌فرض): کشف کاندید‌ها + پردازش ۲۵ کاندید اول + برگرداندن
+//        results + remainingCandidates (کاندید‌های خام باقی‌مانده). ~۳۰-۶۰s.
+//      - فاز process: کلاینت remainingCandidates + offset را می‌فرستد، این فاز
+//        یک دسته (۲۵ کاندید) را پردازش و نتایج را برمی‌گرداند. ~۳۰s.
+//      - کلاینت به‌صورت حلقه‌ای phase=process را با offset صعودی صدا می‌زند تا
+//        اتمام کاندید‌ها — بدون timeout ۱۴۰s. هر fetch ۱۲۰s timeout (زیر gateway).
+//      - نتایج فاز ۱ بلافاصله نمایش داده می‌شوند؛ فاز ۲ به‌تدریج اضافه می‌شود.
+//      ⚠️ الزام: هر دو edge function (product-search-v2895 + ev-sync) deploy شوند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.33-2026-12-08 — ترجمهٔ کامل تیم‌ها/اعداد + نمایش رویداد + جستجوی کالا:
 //   ۱-الف) evRenderResults و evTaskText حالا از evTranslateText + evFaDigits
 //      استفاده می‌کنند — نمایش زندهٔ رویدادها و متن تسک هر دو ترجمه + فارسی‌
@@ -9866,7 +9890,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.33-2026-12-08-events-teams';
+const APP_VERSION = 'v289.34-2026-12-08-snooker-phases';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -29173,76 +29197,121 @@ async function doProductSearch() {
     if (_psAbort) { _psAbort.abort(); _psAbort = null; }
     const ep = productSearchEndpoint();
     if (!ep) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
-    // 🔧 v289.20: AbortController با timeout ۱۴۰s — زیر limit gateway Supabase
-    //   (۱۵۰s) و بالاتر از زمان واقعی جستجو (۲۵-۹۰s). اگر بیشتر شد، abort می‌شود
-    //   و پیام صادقانه نمایش داده می‌شود (نه «پیدا نشد»).
+    // 🔧 v289.34 (الزام کاربر: «با ۱۴۰ ثانیه جستجوی کالا متوقف شد. محدودیت
+    //   زمانی را خیلی بیشتر کن من نتیجه درست میخواهم»): جستجو به دو فاز تقسیم
+    //   شد تا از timeout ۱۵۰s gateway فرار کنیم:
+    //   فاز ۱ (discover): کشف کاندید‌ها + پردازش ۲۵ کاندید اول. ~۳۰-۶۰s.
+    //   فاز ۲ (process): حلقه‌ای با offset صعودی، هر بار ۲۵ کاندید. هر فاز ~۳۰s.
+    //   کلاینت تا اتمام کاندید‌ها ادامه می‌دهد — بدون timeout ۱۴۰s.
+    //   AbortController هر فاز ۱۲۰s timeout دارد (زیر gateway ۱۵۰s).
     _psAbort = new AbortController();
-    const timeoutMs = 140000;
-    const timeoutId = setTimeout(() => _psAbort.abort(), timeoutMs);
     _psSetBusy(true);
     _psStartTimer();
     await _psAcquireWakeLock();
-    status.textContent = '⏳ در حال جستجو در وب... فقط کلمات شما — بدون «قیمت». ممکن است تا ۹۰ ثانیه طول بکشد. لطفاً صبر کنید.';
-    res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ در حال جستجو در وب و استخراج قیمت...<br><span style="font-size:11px;color:#999;">صفحه را نبندید — گوشی بیدار نگه داشته می‌شود.</span></div>';
+    status.textContent = '⏳ فاز ۱: کشف کاندید‌ها... ممکن است تا ۶۰ ثانیه طول بکشد. لطفاً صبر کنید.';
+    res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ فاز ۱: در حال جستجو در وب و استخراج قیمت...<br><span style="font-size:11px;color:#999;">صفحه را نبندید — گوشی بیدار نگه داشته می‌شود.</span></div>';
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
+    const allResults = [];
+    let totalCandidates = 0;
+    let remainingCandidates = [];
+    let discoverData = null;
     try {
-        const resp = await fetch(ep, {
+        // ═══ فاز ۱: discover ═══
+        const resp1 = await fetchWithPsTimeout(ep, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
-            body: JSON.stringify({ list1: list1, list2: list2, notList: notList, max: 100 }),
-            signal: _psAbort.signal,
-        });
-        const data = await resp.json();
-        if (data && data.ok) {
-            // 🔧 v289.20: تشخیص «موتورهای جستجو سرور را مسدود کرده‌اند» از
-            //   «واقعاً کالایی نبود». اگر totalCandidates=0 یعنی هیچ کاندیدایی
-            //   پیدا نشد — این تقریباً همیشه به‌خاطر rate-limit/IP block موتورهای
-            //   جستجو است (گوگل consent wall، DDG/Bing ۰ نتیجه از datacenter IP)،
-            //   نه به‌خاطر اینکه کالا واقعاً وجود ندارد. در این حالت پیام صادقانه
-            //   و راه‌حل نشان داده می‌شود، نه «پیدا نشد».
-            const ge = (data.googleErrors || []);
-            const blocked = data.totalCandidates === 0 && (
-                ge.some(x => /consent|JS-only/i.test(x)) ||  // گوگل consent wall
-                ge.some(x => /\+0/i.test(x))                  // DDG/Bing ۰ نتیجه
-            );
-            if (blocked) {
-                const sec = Math.floor((Date.now() - _psStartTs) / 1000);
-                res.innerHTML = '<div style="padding:14px;color:#980;border:1px solid #d9a300;border-radius:6px;">'
-                    + '<b>⚠️ موتورهای جستجو اکنون سرور را مسدود کرده‌اند.</b><br><br>'
-                    + 'سرور برنامه از یک آدرس ثابت (datacenter) جستجو می‌کند و موتورهای جستجو (گوگل/داک‌داک‌گو/بینگ) بعد از چند درخواست آن را ربات می‌پندارند و مسدود می‌کنند. این یک مشکل زیرساختی است، نه باگ کد — تابع جستجو سالم است (با تست محلی ۱۵ کالا پیدا می‌کند).<br><br>'
-                    + '<b>راه‌حل‌ها:</b><br>'
-                    + '۱) چند دقیقه صبر کنید و دوباره «🔍 جستجو» را بزنید (ممکن است quota موتور باز گردد).<br>'
-                    + '۲) اگر مکرر رخ می‌دهد، از مرورگر خودتان مستقیماً در <a href="https://www.google.com/search?q=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">گوگل</a> یا <a href="https://torob.com/search/?query=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">ترب</a> جستجو کنید.<br>'
-                    + '۳) در طولانیمدت: تابع edge باید به یک API رسمی جستجو (SerpAPI/Brave Search) متصل شود که datacenter IPها را مسدود نمی‌کند.<br><br>'
-                    + '<b>جزئیات فنی:</b> ' + toPersianNumber(sec) + ' ثانیه · ' + toPersianNumber(data.totalCandidates) + ' کاندید · ' + (ge.length ? toPersianNumber(ge.length) + ' خطای موتور' : '')
-                    + (ge.length ? '<br><span style="font-size:10px;color:#999;">' + escapeHtml(ge.slice(0,3).join(' · ')) + '</span>' : '')
-                    + '</div>';
-                status.textContent = '⚠️ موتورهای جستجو مسدود — چند دقیقه دیگر دوباره بزنید';
-            } else {
-                renderProductResults(data, { list1, list2, notList });
-                status.textContent = '✅ ' + toPersianNumber(data.count) + ' کالای منطبق و موجود پیدا شد (از ' + toPersianNumber(data.totalCandidates) + ' کاندید بررسی‌شده).' + (data.errors && data.errors.length ? ' ' + toPersianNumber(data.errors.length) + ' صفحه خطا داشت.' : '');
-            }
-        } else {
-            res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data && data.error) || 'خطای نامشخص') + '</div>';
+            body: JSON.stringify({ list1: list1, list2: list2, notList: notList, max: 100, phase: 'discover' }),
+        }, 120000);
+        const data1 = await resp1.json();
+        if (!data1 || !data1.ok) {
+            res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data1 && data1.error) || 'خطای نامشخص') + '</div>';
             status.textContent = '❌ خطا';
+            return;
         }
+        // 🔧 v289.20: تشخیص «موتورهای جستجو مسدود».
+        const ge = (data1.googleErrors || []);
+        const blocked = data1.totalCandidates === 0 && (
+            ge.some(x => /consent|JS-only/i.test(x)) || ge.some(x => /\+0/i.test(x))
+        );
+        if (blocked) {
+            const sec = Math.floor((Date.now() - _psStartTs) / 1000);
+            res.innerHTML = '<div style="padding:14px;color:#980;border:1px solid #d9a300;border-radius:6px;">'
+                + '<b>⚠️ موتورهای جستجو اکنون سرور را مسدود کرده‌اند.</b><br><br>'
+                + 'سرور برنامه از یک آدرس ثابت (datacenter) جستجو می‌کند و موتورهای جستجو (گوگل/داک‌داک‌گو/بینگ) بعد از چند درخواست آن را ربات می‌پندارند و مسدود می‌کنند. این یک مشکل زیرساختی است، نه باگ کد — تابع جستجو سالم است (با تست محلی ۱۵ کالا پیدا می‌کند).<br><br>'
+                + '<b>راه‌حل‌ها:</b><br>'
+                + '۱) چند دقیقه صبر کنید و دوباره «🔍 جستجو» را بزنید (ممکن است quota موتور باز گردد).<br>'
+                + '۲) اگر مکرر رخ می‌دهد، از مرورگر خودتان مستقیماً در <a href="https://www.google.com/search?q=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">گوگل</a> یا <a href="https://torob.com/search/?query=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">ترب</a> جستجو کنید.<br>'
+                + '۳) در طولانیمدت: تابع edge باید به یک API رسمی جستجو (SerpAPI/Brave Search) متصل شود که datacenter IPها را مسدود نمی‌کند.<br><br>'
+                + '<b>جزئیات فنی:</b> ' + toPersianNumber(sec) + ' ثانیه · ' + toPersianNumber(data1.totalCandidates) + ' کاندید · ' + (ge.length ? toPersianNumber(ge.length) + ' خطای موتور' : '')
+                + (ge.length ? '<br><span style="font-size:10px;color:#999;">' + escapeHtml(ge.slice(0,3).join(' · ')) + '</span>' : '')
+                + '</div>';
+            status.textContent = '⚠️ موتورهای جستجو مسدود — چند دقیقه دیگر دوباره بزنید';
+            return;
+        }
+        // فاز ۱ نتایج دارد — نمایش فوری.
+        allResults.push(...(data1.results || []));
+        totalCandidates = data1.totalCandidates || 0;
+        remainingCandidates = data1.remainingCandidates || [];
+        discoverData = data1;
+        // نمایش نتایج فاز ۱ بلافاصله.
+        const phase1Data = Object.assign({}, data1, { results: allResults });
+        renderProductResults(phase1Data, { list1, list2, notList });
+        status.textContent = '✅ فاز ۱: ' + toPersianNumber(allResults.length) + ' کالا (از ' + toPersianNumber(data1.processedInDiscover || allResults.length) + ' کاندید). در حال پردازش ' + toPersianNumber(remainingCandidates.length) + ' کاندید دیگر...';
+        // ═══ فاز ۲: process حلقه‌ای ═══
+        let offset = 0;
+        while (remainingCandidates.length > 0 && offset < remainingCandidates.length) {
+            if (_psAbort && _psAbort.signal.aborted) break;
+            const batch = remainingCandidates.slice(offset, offset + 25);
+            status.textContent = '⏳ فاز ۲: پردازش ' + toPersianNumber(offset + batch.length) + ' از ' + toPersianNumber(remainingCandidates.length) + ' کاندید باقی‌مانده...';
+            try {
+                const resp2 = await fetchWithPsTimeout(ep, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
+                    body: JSON.stringify({ list1: list1, list2: list2, notList: notList, phase: 'process', candidates: batch, offset: 0 }),
+                }, 120000);
+                const data2 = await resp2.json();
+                if (data2 && data2.ok) {
+                    allResults.push(...(data2.results || []));
+                    // مرتب‌سازی مجدد و نمایش به‌روزرسانی‌شده.
+                    const merged = Object.assign({}, discoverData, { results: allResults });
+                    renderProductResults(merged, { list1, list2, notList });
+                    status.textContent = '✅ تاکنون ' + toPersianNumber(allResults.length) + ' کالا (پردازش ' + toPersianNumber(offset + batch.length) + '/' + toPersianNumber(remainingCandidates.length) + ' کاندید)...';
+                }
+            } catch (e) {
+                // خطای یک دسته نباید کل جستجو را متوقف کند.
+                console.warn('batch process error:', e);
+            }
+            offset += 25;
+        }
+        // نتیجه نهایی.
+        const finalData = Object.assign({}, discoverData, { results: allResults, count: allResults.length });
+        renderProductResults(finalData, { list1, list2, notList });
+        status.textContent = '✅ ' + toPersianNumber(allResults.length) + ' کالای منطبق و موجود پیدا شد (از ' + toPersianNumber(totalCandidates) + ' کاندید بررسی‌شده).' + (discoverData.errors && discoverData.errors.length ? ' ' + toPersianNumber(discoverData.errors.length) + ' صفحه خطا داشت.' : '');
     } catch (e) {
-        // 🔧 v289.20: تشخیص abort از خطای واقعی — پیام صادقانه.
         const aborted = (e && (e.name === 'AbortError' || /abort/i.test(e.message || '')));
         if (aborted) {
-            res.innerHTML = '<div style="padding:14px;color:#980;">⏹ جستجو لغو شد. اگر خودتان لغو نکرده‌اید، احتمالاً زمان ۱۴۰ ثانیه تمام شده یا صفحه از حالت فعال خارج شده است. دوباره «جستجو» را بزنید.</div>';
+            res.innerHTML = '<div style="padding:14px;color:#980;">⏹ جستجو لغو شد. اگر خودتان لغو نکرده‌اید، احتمالاً صفحه از حالت فعال خارج شده است. دوباره «جستجو» را بزنید.</div>';
             status.textContent = '⏹ لغو شد';
         } else {
             res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(e.message || '') + '<br>شبکه را وصل کنید یا دوباره تلاش کنید.</div>';
             status.textContent = '❌ ' + (e.message || 'خطا');
         }
     } finally {
-        clearTimeout(timeoutId);
         _psStopTimer();
         _psSetBusy(false);
         _psAbort = null;
         await _psReleaseWakeLock();
     }
+}
+// 🔧 v289.34: fetch با AbortController و timeout برای هر فاز (۱۲۰s زیر gateway ۱۵۰s).
+async function fetchWithPsTimeout(url, opts, timeoutMs) {
+    const ac = new AbortController();
+    if (_psAbort) { _psAbort.abort(); }
+    _psAbort = ac;
+    const tid = setTimeout(() => ac.abort(), timeoutMs);
+    try {
+        return await fetch(url, Object.assign({}, opts, { signal: ac.signal }));
+    } finally { clearTimeout(tid); }
 }
 function renderProductResults(data, q) {
     const res = document.getElementById('psResults');

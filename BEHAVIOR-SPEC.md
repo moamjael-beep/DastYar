@@ -5956,6 +5956,15 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.34 (۱۴۰۵ آذر ۱۸) — بازنویسی اسنوکر (tournaments) + حل timeout ۱۴۰s جستجوی کالا
+#   ۱) اسنوکر (srcSnooker): به‌جای /v2/current، /v2/ (همهٔ تورنمنت‌ها) را fetch
+#      و فیلتر matchCount>0 + endDate>=امروز-Nروز → /v2/{id} هرکدام → بازی‌های
+#      Scheduled/InProgress بازیکن. fallback پنجره: ۳۰→۱۸۰→۷۳۰روز.
+#   ۲) جستجوی کالا: دو فاز stateless. phase=discover (۲۵ کاندید اول +
+#      remainingCandidates) → phase=process (حلقه‌ای با offset، هر بار ۲۵ کاندید).
+#      هر fetch ۱۲۰s (زیر gateway ۱۵۰s). timeout ۱۴۰s حذف شد.
+#      ⚠️ deploy: product-search-v2895 + ev-sync.
+#
 ### v289.33 (۱۴۰۵ آذر ۱۸) — ترجمهٔ کامل تیم‌ها/اعداد + نمایش رویداد + جستجوی کالا
 #   ۱-الف) evRenderResults + evTaskText از evTranslateText + evFaDigits.
 #   ۱-ب) دیکشنری تیم‌های فوتبال/NBA + لیگ‌ها به EV_TRANS_DICT.
