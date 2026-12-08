@@ -5956,6 +5956,13 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.35 (۱۴۰۵ آذر ۱۸) — ریشهٔ واقعی اسنوکر (season=YYYY) + سایت سازنده مستقیم
+#   ۱) اسنوکر: /v2/?season=YYYY (فصل از ژوئن) به‌جای /v2/ بدون پارامتر. هر دو فصل
+#      فعلی+قبلی fetch. تست: ۲ بازی آینده حسین وفایی (Shoot Out + Scottish Open).
+#   ۲) جستجوی کالا: srcSafetypatanDirect — scrape مستقیم safetypatan.com (جستجوی
+#      داخلی ?s=QUERY) بدون DDG. title از aria-label/h3. fallback رسمی اگر DDG fail.
+#      ⚠️ deploy: product-search-v2895 + ev-sync.
+#
 ### v289.34 (۱۴۰۵ آذر ۱۸) — بازنویسی اسنوکر (tournaments) + حل timeout ۱۴۰s جستجوی کالا
 #   ۱) اسنوکر (srcSnooker): به‌جای /v2/current، /v2/ (همهٔ تورنمنت‌ها) را fetch
 #      و فیلتر matchCount>0 + endDate>=امروز-Nروز → /v2/{id} هرکدام → بازی‌های
