@@ -5841,17 +5841,9 @@ body.locked .header-actions button {
                  از سرور می‌خواند و در جدول net_events (گروه per-user) نگه می‌دارد -->
             <button class="ev-btn" id="evSrvBtn" onclick="evServerAll(true)">🌐 سروری — همه (شبکه‌ای)</button>
             <button class="ev-btn" id="evSrvJoinBtn" onclick="evSrvJoinNetGroup()">🛰️ عضویت در گروه شبکه‌ای «رویدادها»</button>
-            <details style="border:1px solid #d7dce3;border-radius:8px;padding:6px 9px;background:#f8f9fb;">
-                <summary style="font-size:12px;font-weight:700;color:#1a237e;cursor:pointer;">📋 راهنمای راه‌اندازی سروری</summary>
-                <div id="evSrvGuide" style="font-size:12px;color:#444;line-height:1.8;padding:6px 2px;">
-                    <b>چرا سروری؟</b> سرور بدون محدودیت‌های مرورگر، رویدادهای ورزشی (اسنوکر، فرمول‌۱، تنیس، NBA، فوتبال) را می‌خواند و در گروه شبکه‌ای «رویدادها» مخصوص شما نگه می‌دارد.<br>
-                    <b>گام ۱)</b> در پنل شبکه، دکمهٔ «📋 کپی اسکریپت SQL» را بزنید و در <i>SQL Editor</i> پروژه اجرا کنید (یک‌بار، بی‌خطر).<br>
-                    <b>گام ۲)</b> در داشبورد Supabase → <i>Edge Functions</i> → تابع <code>ev-sync</code> را بسازید/به‌روز کنید (متن فایل <code>edge-ev-sync-v2833.ts</code> مخزن).<br>
-                    <b>گام ۳)</b> روی تابع → <i>Details</i> → کلید <b>Verify JWT</b> را خاموش کنید → <i>Save</i>.<br>
-                    <b>گام ۴)</b> دکمهٔ «🌐 سروری» را بزنید. رویدادها به‌صورت تسک در گروه «رویدادها» می‌نشینند. نام بازیکن اسنوکر/تنیس و تیم NBA/فوتبال را در کادرها بنویسید — ۲.۵ ثانیه بعد خودکار جستجو می‌شود.<br>
-                    <b>بدون تابع هم کار می‌کند:</b> دکمه‌های جدا (اسنوکر/فرمول‌۱/تنیس) زنجیرهٔ مرورگری دارند و نتایج در همان گروه می‌نشینند.
-                </div>
-            </details>
+            <!-- 🔧 v289.31 (الزام کاربر: پاک‌سازی توضیحات راهنمای طولانی) —
+                 راهنمای راه‌اندازی سروری (۴ گام) حذف شد. کاربر فایل‌های SQL و
+                 Edge Function را جداگانه دریافت می‌کند. -->
         </div>
         <div class="ev-btns">
             <button class="ev-btn main" id="evSearchBtn" onclick="runEventsSearch()">🔍 جستجوی رویدادها</button>
@@ -5867,7 +5859,7 @@ body.locked .header-actions button {
                 <div style="font-weight:700;font-size:13.5px;color:#0a7ea4;">🛰️ نتایج دستی آنتن/آپارات از سرور (<span id="evManualCount">۰</span>)<small id="evManualVia" style="font-weight:400;font-size:11.5px;color:#78909c;"></small></div>
                 <button class="ev-btn" id="evManualAddAll" onclick="evAddAllManual()" style="padding:4px 10px;font-size:12px;">➕ افزودن همه</button>
             </div>
-            <div style="font-size:11.5px;color:#78909c;margin-top:2px;">این فهرست از سرور با تنظیمات کلمات شما آمده و «در گروه نیست» — با دکمهٔ افزودن دستی، هر مورد که خواستید (حتی تکراری) به گروه «رویدادها» اضافه می‌شود.</div>
+            <div style="font-size:11.5px;color:#78909c;margin-top:2px;">از سرور — با دکمهٔ افزودن، هر مورد به گروه «رویدادها» اضافه می‌شود.</div>
             <div class="ev-list" id="evManualList" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;"></div>
         </div>
     </div>
@@ -9454,6 +9446,24 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.31-2026-12-08 — شش اصلاح کاربر:
+//   ۱) حذف اعداد/uid از نام «رویدادها (شبکه‌ای)» در منوی شبکه و هدر گروه.
+//      netEnsureGroupInMain حالا برای گروه‌های EVSRV-<uid> نام را همیشه
+//      «رویدادها (شبکه‌ای)» تنظیم می‌کند. تابع جدید netCleanupEvsrvGroupNames
+//      هنگام بارگذاری نام‌های قدیمی را پاک می‌کند.
+//   ۲) ترجمهٔ فارسی متن تسک‌های رویداد — لایهٔ evTranslateText با دیکشنری
+//      EV_TRANS_DICT (ورزش‌ها، دورها، لیگ‌ها، روزها، ماه‌ها) + ادغام با
+//      EV_SNOOKER_COUNTRY_FA و EV_F1_HOST_FA. evMirrorText حالا عنوان و
+//      زیرعنوان را ترجمه می‌کند.
+//   ۳) هواشناسی: بعد از ساعت ۱۸:۰۰ محلی، refDate = فردا و isTomorrow = true.
+//      برچسب «فردا» در پنل دوباره نمایش داده می‌شود. forecast_days از ۲ به ۳.
+//   ۴) پاک‌سازی توضیحات راهنمای طولانی در منوها (شبکه + رویدادها) — نه
+//      کامنت‌های کد. راهنمای ۶ گامی شبکه و ۴ گامی سروری حذف/فشرده شد.
+//   ۵) پین: تازه‌پین‌شده بلافاصله بالای همه (حتی بالای پین‌های قبلی) —
+//      togglePinTask حالا کوچکترین pinnedOrder موجود - ۱ را می‌دهد.
+//   ۶) بازار جهانی: هنگام ورود به منو، رفرش فوری از سرور (refreshGlobalMarket
+//      با manual=true) — کش قدیمی فورا نمایش، دادهٔ تازه چند ثانیه بعد جایگزین.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.30-2026-12-07 — RPC net_evensure (ریشهٔ قطعی «گروه اد نشد»):
 //   گزارش کاربر: «خراب است گروه در منوی شبکه و گروه‌های صفحهٔ اصلی اد
 //   نمی‌شود. هر نفر برای خودش یک گروه رویداد (شبکه‌ای) جدا دارد — آیا
@@ -9820,7 +9830,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.30-2026-12-07-net-evensure';
+const APP_VERSION = 'v289.31-2026-12-08-six-fixes';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15060,7 +15070,16 @@ function togglePinTask(taskId) {
         // پین کردن
         item.pinned = true;
         item.pinnedAt = Date.now();
-        // pinnedOrder را به‌صورت خودکار در recalcPinnedOrder تنظیم می‌کنیم
+        // 🔧 v289.31 (الزام کاربر: «هر تسکی پین میشه در لحظه بالای همه تسک‌ها
+        //   قرار میگیرد حتی بالای پین شده‌های قبلی»): تازه‌پین‌شده در صدر
+        //   قرار گیرد. کوچکترین pinnedOrder موجود را پیدا کن و یک کمتر بده.
+        const all = items.filter(i => i.pinned === true && typeof i.pinnedOrder === 'number' && isFinite(i.pinnedOrder) && i.id !== taskId);
+        if (all.length) {
+            const minOrder = Math.min.apply(null, all.map(i => i.pinnedOrder));
+            item.pinnedOrder = minOrder - 1;
+        } else {
+            item.pinnedOrder = 0;
+        }
     }
     setDB(items);
     if (item.netId) netSyncTaskFromMain(item);   // K4: پین به شبکه هم برسد
@@ -21951,7 +21970,7 @@ function netAutoConnectStart() {
         } catch(e) {}
     }, 5 * 60 * 1000);
 }
-document.addEventListener('DOMContentLoaded', function() { try { netAutoConnectStart(); } catch(e) {} });
+document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} });
 function netStatusSet(txt, cls) {
     const d = document.getElementById('netDot');
     if (d) { d.textContent = txt; d.className = 'net-dot' + (cls ? ' ' + cls : ''); }
@@ -24541,7 +24560,7 @@ async function evSrvInvoke(tennisQ, snookerQ) {
 // دو تابع نباید هم‌نام باشند — تداخل تعریف در static_audit)
 function evSrvNetErr(e) {
     const m = String((e && e.message) || e || '');
-    if (/failed to fetch|networkerror|timeout|abort/i.test(m)) return 'اینترنت به سرور تابع نمی‌رسد (یا تابع هنوز مستقر نشده) — «راهنمای سروری» در پنل را ببینید';
+    if (/failed to fetch|networkerror|timeout|abort/i.test(m)) return 'اینترنت به سرور تابع نمی‌رسد (یا تابع هنوز مستقر نشده)';
     return m || 'خطای نامشخص شبکه';
 }
 // خواندن مستقیم جدول net_events از پروژهٔ شبکه (پول عمومی بدون Edge هم
@@ -24658,7 +24677,7 @@ async function evServerAll(force) {
                 } else if (/Secrets|SUPABASE_URL|SUPABASE_SERVICE_ROLE|service_role|کلیدی به تابع نرسید/i.test(inv.err || '') && !/^v28[2-9]/.test(fnVer)) {
                     evLog('💡 راهنما: متن تابع قدیمی است — فایل edge-ev-sync-v2833.ts را دوباره Deploy کنید. بعد دکمهٔ سروری را دوباره بزنید.', true);
                 } else {
-                    evLog('💡 راهنما: تابع هنوز مستقر نشده — «راهنمای راه‌اندازی سروری» پایین پنل را ببینید. دکمه‌های جدا (اسنوکر/فرمول‌۱/تنیس) هم کار می‌کنند.', true);
+                    evLog('💡 تابع هنوز مستقر نشده — فایل edge-ev-sync را Deploy کنید. دکمه‌های جدا (اسنوکر/فرمول‌۱/تنیس) هم کار می‌کنند.', true);
                 }
                 // v281.2: لاگ‌های داخل خود تابع (منابع/ذخیره) را هم نشان بده — عیب‌یابی فوری
                 (inv.logs || []).slice(0, 6).forEach(function(l) { evLog('   • تابع: ' + l, false); });
@@ -24671,7 +24690,7 @@ async function evServerAll(force) {
                     _evManualVia = 'browser';
                     evRenderManual();
                     if (_br.length) evLog('🛰️ ' + toPersianNumber(_br.length) + ' نتیجهٔ دستی مرورگری (با فیلتر شما) در پایین پنل — افزودن دستی یا دیدن؛ در گروه نیست', true);
-                    else evLog('⚠️ نتیجه‌ای پیدا نشد — «راهنمای راه‌اندازی سروری» پایین پنل را ببینید.', true);
+                    else evLog('⚠️ نتیجه‌ای پیدا نشد — نام‌ها/تیک‌ها را بررسی کنید.', true);
                 } catch (eMB) {}
             }
         } else {
@@ -24930,8 +24949,99 @@ async function evSrvBackgroundSync() {
 //   service_role در سرور نباشد و mirrorTasks کار نکرده باشد، این کار را
 //   کلاینت با کلید authenticated خودش انجام می‌دهد.
 //   این سه تابع هم‌سان با منطق سرور (edge-function-ev-sync.ts) هستند.
+// 🔧 v289.31: لایهٔ ترجمهٔ متن تسک‌های رویداد به فارسی — مانند کد قدیمی
+//   «گروه رویدادهای مشترک». عناوین انگلیسی (نام تیم‌ها، بازیکنان، کشورها،
+//   دورها، کلمات رایج ورزشی) به فارسی برگردانده می‌شوند. اگر کلمه‌ای در
+//   دیکشنری نبود، همان می‌ماند (نه حذف).
+//   این لایه هم در evMirrorText (تسک‌های آینه) و هم در نمایش رویدادها اعمال می‌شود.
+const EV_TRANS_DICT = {
+    // ورزش‌ها
+    'Football': 'فوتبال', 'Soccer': 'فوتبال', 'Basketball': 'بسکتبال', 'Tennis': 'تنیس',
+    'Snooker': 'اسنوکر', 'Formula 1': 'فرمول ۱', 'F1': 'فرمول ۱', 'Boxing': 'بوکس',
+    'MMA': 'ام‌ام‌ای', 'Volleyball': 'والیبال', 'Handball': 'هندبال', 'Hockey': 'هاکی',
+    'Cricket': 'کریکت', 'Rugby': 'راگبی', 'Golf': 'گلف', 'Cycling': 'دوچرخه‌سواری',
+    'Athletics': 'دو و میدانی', 'Swimming': 'شنا', 'Baseball': 'بیسبال',
+    // دورهای مسابقه
+    'Final': 'فینال', 'Finals': 'فینال', 'Semifinal': 'نیمه‌نهایی', 'Semifinals': 'نیمه‌نهایی',
+    'Quarterfinal': 'یک‌چهارم نهایی', 'Quarterfinals': 'یک‌چهارم نهایی',
+    'Round of 16': 'یک‌هشتم نهایی', 'Round of 32': 'یک‌شانزدهم نهایی',
+    'Group Stage': 'مرحلهٔ گروهی', 'Group': 'گروه', 'Playoff': 'پلی‌آف', 'Playoffs': 'پلی‌آف',
+    'Qualifying': 'تعیین خط', 'Practice': 'تمرین', 'Sprint': 'اسپرینت',
+    'Race': 'مسابقه', 'Grand Prix': 'گرند پری',
+    // لیگ‌ها و تورنمنت‌های معروف
+    'NBA': 'ان‌بی‌ای', 'NFL': 'ان‌اف‌ال', 'MLB': 'ام‌ال‌بی', 'NHL': 'ان‌اچ‌ال',
+    'Premier League': 'لیگ برتر انگلیس', 'La Liga': 'لالیگا', 'Serie A': 'سری آ',
+    'Bundesliga': 'بوندسلیگا', 'Ligue 1': 'لیگ ۱', 'Champions League': 'لیگ قهرمانان اروپا',
+    'Europa League': 'لیگ اروپا', 'World Cup': 'جام جهانی', 'Euro': 'یورو',
+    'Copa America': 'کوپا آمریکا', 'Asian Cup': 'جام ملت‌های آسیا',
+    'ATP Finals': 'فینال‌های ای‌تی‌پی', 'WTA Finals': 'فینال‌های دبلیو‌تی‌ای',
+    'Grand Slam': 'گرند اسلم', 'Wimbledon': 'ویمبلدون', 'US Open': 'آمریکا اوپن',
+    'French Open': 'فرانسه اوپن', 'Australian Open': 'استرالیا اوپن',
+    'World Championship': 'جام جهانی', 'World Championships': 'جام جهانی',
+    'UK Championship': 'قهرمانی بریتانیا',
+    // کلمات رایج
+    'vs': 'دربرابر', 'VS': 'دربرابر', 'Versus': 'دربرابر', 'at': 'در',
+    'Live': 'زنده', 'live': 'زنده', 'Preview': 'پیش‌نمایش', 'Highlights': 'خلاصه',
+    'Postponed': 'به‌تعویق‌افتاده', 'Cancelled': 'لغوشده', 'Canceled': 'لغوشده',
+    'Scheduled': 'برنامه‌ریزی‌شده', 'Finished': 'تمام‌شده', 'Started': 'آغاز‌شده',
+    'Home': 'میزبان', 'Away': 'میهمان',
+    // روزها
+    'Monday': 'دوشنبه', 'Tuesday': 'سه‌شنبه', 'Wednesday': 'چهارشنبه',
+    'Thursday': 'پنجشنبه', 'Friday': 'جمعه', 'Saturday': 'شنبه', 'Sunday': 'یکشنبه',
+    'Mon': 'دوشنبه', 'Tue': 'سه‌شنبه', 'Wed': 'چهارشنبه', 'Thu': 'پنجشنبه',
+    'Fri': 'جمعه', 'Sat': 'شنبه', 'Sun': 'یکشنبه',
+    // ماه‌ها
+    'January': 'ژانویه', 'February': 'فوریه', 'March': 'مارس', 'April': 'آوریل',
+    'May': 'مه', 'June': 'ژوئن', 'July': 'ژوئیه', 'August': 'اوت',
+    'September': 'سپتامبر', 'October': 'اکتبر', 'November': 'نوامبر', 'December': 'دسامبر',
+    'Jan': 'ژانویه', 'Feb': 'فوریه', 'Mar': 'مارس', 'Apr': 'آوریل',
+    'Jun': 'ژوئن', 'Jul': 'ژوئیه', 'Aug': 'اوت', 'Sep': 'سپتامبر',
+    'Oct': 'اکتبر', 'Nov': 'نوامبر', 'Dec': 'دسامبر'
+};
+// 🔧 v289.31: دیکشنری کشورها — با EV_SNOOKER_COUNTRY_FA و EV_F1_HOST_FA ادغام.
+function _evCountryFa(name) {
+    if (!name) return name;
+    const n = String(name).trim();
+    if (typeof EV_SNOOKER_COUNTRY_FA !== 'undefined' && EV_SNOOKER_COUNTRY_FA[n]) return EV_SNOOKER_COUNTRY_FA[n];
+    if (typeof EV_F1_HOST_FA !== 'undefined' && EV_F1_HOST_FA[n]) return EV_F1_HOST_FA[n];
+    return name;
+}
+// 🔧 v289.31: ترجمهٔ یک رشته — کلمات/عبارات انگلیسی را با دیکشنری جایگزین می‌کند.
+//   ابتدا عبارات چندکلمه‌ای (طولانی‌تر)، بعد کلمات تکی. بزرگ‌/کوچک حساس است
+//   برای کلمات تکی، اما برای عبارات از trim و lowercase مقایسه می‌کنیم.
+function evTranslateText(s) {
+    if (!s) return s;
+    let out = String(s);
+    // ۱) کشورها (با دیکشنری اختصاصی)
+    if (typeof EV_SNOOKER_COUNTRY_FA !== 'undefined') {
+        for (const k in EV_SNOOKER_COUNTRY_FA) {
+            if (out.indexOf(k) >= 0) out = out.split(k).join(EV_SNOOKER_COUNTRY_FA[k]);
+        }
+    }
+    if (typeof EV_F1_HOST_FA !== 'undefined') {
+        for (const k in EV_F1_HOST_FA) {
+            if (out.indexOf(k) >= 0) out = out.split(k).join(EV_F1_HOST_FA[k]);
+        }
+    }
+    // ۲) عبارات چندکلمه‌ای اول (طولانی‌ترها) — جلوگیری از جایگزینی جزئی
+    const phrases = Object.keys(EV_TRANS_DICT).filter(function(k) { return k.indexOf(' ') >= 0; }).sort(function(a, b) { return b.length - a.length; });
+    for (const p of phrases) {
+        const re = new RegExp(p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g');
+        out = out.replace(re, EV_TRANS_DICT[p]);
+    }
+    // ۳) کلمات تکی (با مرز کلمه) — case-sensitive برای کلمات خاص
+    const words = Object.keys(EV_TRANS_DICT).filter(function(k) { return k.indexOf(' ') < 0; });
+    for (const w of words) {
+        const re = new RegExp('\\b' + w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'g');
+        out = out.replace(re, EV_TRANS_DICT[w]);
+    }
+    return out;
+}
 function evMirrorText(r) {
-    return r.title + (r.time ? ' — ' + r.time : '') + (r.dateJ ? ' — ' + r.dateJ : '') + (r.sub ? ' — ' + r.sub : '');
+    // 🔧 v289.31: ترجمهٔ عنوان و زیرعنوان به فارسی قبل از ساخت متن تسک.
+    const tTitle = evTranslateText(r.title || '');
+    const tSub = evTranslateText(r.sub || '');
+    return tTitle + (r.time ? ' — ' + r.time : '') + (r.dateJ ? ' — ' + r.dateJ : '') + (tSub ? ' — ' + tSub : '');
 }
 function evMirrorDeadline(d, t) {
     return d ? (t ? d + 'T' + t : d) : '';
@@ -25177,22 +25287,18 @@ function netSetupHtml() {
         + '<div class="net-field"><label>توکن شخصی گیت‌هاب (PAT با دسترسی gist)</label><input id="netGhToken" style="direction:ltr;text-align:left;" placeholder="ghp_… یا github_pat_…" value="' + escA(st.ghToken || '') + '"></div>'
         + '<div class="net-field"><label>شناسهٔ Gist (یک بار می‌سازید و به اعضای گروه می‌دهید)</label><input id="netGistId" style="direction:ltr;text-align:left;" placeholder="مثلاً a1b2c3d4…" value="' + escA(st.gistId || '') + '"></div>'
         + '<button class="net-btn secondary" onclick="ghCreateGist()">🆕 ساخت Gist جدید</button>'
-        + '<div style="font-size:11px;color:#78909c;margin-top:6px;">توکن: GitHub → Settings → Developer settings → Personal access tokens → Generate new token (تیک gist). هر عضو توکنِ خودش را می‌سازد ولی «شناسهٔ Gist» برای همهٔ اعضای گروه یکی است. داده‌ها به‌صورت یک فایل JSON داخل Gist خصوصی ذخیره می‌شود.</div>'
+        + '<div style="font-size:11px;color:#78909c;margin-top:6px;">توکن: GitHub → Settings → Developer settings → Personal access tokens (تیک gist). شناسهٔ Gist برای همهٔ اعضای گروه یکی است.</div>'
         + '</div></div>';
     h += '<div class="net-card">'
         + '<button class="net-btn" onclick="netSaveAndConnect()">ذخیره و اتصال</button> '
         + '<button class="net-btn secondary" onclick="netFillDefaults()">↺ پیش‌فرض</button> '
         + '<button class="net-btn secondary" onclick="netForget()">⛔ قطع اتصال و پاک کردن</button>'
         + '</div>';
-    h += '<div class="net-guide"><b>راهنمای یک‌بارِ راه‌اندازی:</b><ol>'
-        + '<li>در supabase.com یک پروژهٔ رایگان بسازید.</li>'
-        + '<li>از داشبورد پروژه دکمهٔ «Connect» بالای صفحه را بزنید: Project URL و کلید عمومی (Publishable) را نشان می‌دهد — یا از ⚙ Settings → API Keys. کلید service_role/secret را هرگز وارد نکنید.</li>'
-        + '<li>دو مقدار قدم قبل به‌صورت پیش‌فرض داخل همین فرم قرار داده شده‌اند — اگر از همین پروژهٔ ابری استفاده می‌کنید فقط «نام نمایشی» را بنویسید؛ دکمهٔ «↺ پیش‌فرض» مقادیر اصلی را برمی‌گرداند.</li>'
-        + '<li>یک بار در SQL Editor همان پروژه اسکریپت زیر را اجرا کنید (۴ جدول شبکه ساخته می‌شود).</li>'
-        + '<li>برگردید به همین صفحه و «ذخیره و اتصال» را بزنید.</li>'
-        + '<li>اگر اتصال ناموفق شد، جعبهٔ قرمز «آخرین خطای اتصال» بالای همین صفحه دلیل دقیق و راه‌حل فارسی را نشان می‌دهد؛ اگر پیام خطا خالی باشد، خود برنامه با درخواست مستقیم وضعیت واقعی سرور را پیدا می‌کند. برای برگشتن به فرم اتصال از نمای اصلی، دکمهٔ «⚙ تنظیمات اتصال» بالای تب‌ها هست.</li></ol>'
-        + '<textarea readonly id="netSqlTxt">' + escapeHtml(NET_SQL_HELP) + '</textarea>'
-        + '<button class="net-btn secondary small" onclick="netCopySQL()">📋 کپی اسکریپت SQL</button>'
+    // 🔧 v289.31 (الزام کاربر: پاک‌سازی توضیحات راهنمای طولانی در پنل شبکه) —
+    //   راهنمای ۶ گامی حذف شد؛ فقط اسکریپت SQL با دکمهٔ کپی می‌ماند.
+    h += '<div class="net-guide" style="margin-top:8px;">'
+        + '<button class="net-btn secondary small" onclick="netCopySQL()">📋 کپی اسکریپت SQL (یک‌بار در SQL Editor اجرا کنید)</button>'
+        + '<textarea readonly id="netSqlTxt" style="display:none;">' + escapeHtml(NET_SQL_HELP) + '</textarea>'
         + '</div>';
     return h;
 }
@@ -25818,6 +25924,12 @@ function netGroupsSave(list) {
 // BA-238: گروه تازه‌ساخته/ملحق‌شده بلافاصله در «گروه‌های صفحهٔ اصلی» ظاهر می‌شود
 function netEnsureGroupInMain(g, isOwner) {
     if (!g || !g.code) return;
+    // 🔧 v289.31: برای گروه رویدادهای شبکه‌ای (EVSRV-<uid>) نام همیشه ثابت
+    //   «رویدادها (شبکه‌ای)» است — کاربر گزارش داد که اعداد/uid در نام نمایش
+    //   داده می‌شود. نام سرور را نادیده می‌گیریم و نام تمیز را اعمال می‌کنیم.
+    if (g.code && typeof g.code === 'string' && g.code.indexOf('EVSRV-') === 0) {
+        g.name = 'رویدادها (شبکه‌ای)';
+    }
     try {
         const list = netMyGroups();
         const found = list.find(function(x) { return x.code === g.code; });
@@ -25830,6 +25942,31 @@ function netEnsureGroupInMain(g, isOwner) {
         else mg.name = g.name;
         localStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
         if (typeof currentView !== 'undefined' && currentView === 'groups') { try { renderGroupsView(); } catch(e) {} }
+    } catch(e) {}
+}
+// 🔧 v289.31: پاک‌سازی نام گروه‌های EVSRV موجود که ممکن است اعداد/uid داشته باشند.
+//   یک‌بار هنگام بارگذاری اجرا می‌شود تا نام‌های قدیمی تمیز شوند.
+function netCleanupEvsrvGroupNames() {
+    try {
+        let changed = false;
+        const list = netMyGroups();
+        list.forEach(function(g) {
+            if (g.code && typeof g.code === 'string' && g.code.indexOf('EVSRV-') === 0 && g.name !== 'رویدادها (شبکه‌ای)') {
+                g.name = 'رویدادها (شبکه‌ای)';
+                changed = true;
+            }
+        });
+        if (changed) netGroupsSave(list);
+        // پاک‌سازی در GROUPS_KEY هم
+        const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
+        let g2 = false;
+        groups.forEach(function(mg) {
+            if (mg.netCode && typeof mg.netCode === 'string' && mg.netCode.indexOf('EVSRV-') === 0 && mg.name !== 'رویدادها (شبکه‌ای)') {
+                mg.name = 'رویدادها (شبکه‌ای)';
+                g2 = true;
+            }
+        });
+        if (g2) localStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
     } catch(e) {}
 }
 // ─── v282 (BA-282): صف آفلاین تسک‌های شبکه — دو باگ واقعی کاربر ───
@@ -32888,7 +33025,8 @@ function weatherCodeInfo(code) {
 async function fetchWeatherTemps(lat, lon) {
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat)
         + '&longitude=' + encodeURIComponent(lon)
-        + '&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=2';
+        // 🔧 v289.31: forecast_days=3 تا بعد از ۱۸:۰۰ فردا پوشش داده شود.
+        + '&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=3';
     const res = await fetch(url);
     if (!res.ok) throw new Error('خطای Open-Meteo: ' + res.status);
     const data = await res.json();
@@ -32906,11 +33044,22 @@ async function fetchWeatherTemps(lat, lon) {
     // امروز محلی = اولین تاریخ در پاسخ (چون timezone=auto).
     const todayLocal = uniqueDates[0] || times[0].slice(0, 10);
     const tomorrowLocal = uniqueDates[1] || todayLocal;
-    // 🔧 v289.21: refDate همیشه امروز. isTomorrow = false. برچسب «فردا» دیگر
-    //   نمایش داده نمی‌شود — الزام کاربر: «امروز را شناسایی و در هدر اعمال
-    //   میکند» حتی بعد از ۶ عصر.
-    const refDate = todayLocal;
-    const isTomorrow = false;
+    // 🔧 v289.31 (الزام کاربر: «هنوز هواشناسی از ساعت ۶ بعد از ظهر آب و هوای
+    //   فردا را پیدا نمیکند و نمایش نمیدهد»): بعد از ساعت ۱۸:۰۰ محلی،
+    //   refDate = فردا و isTomorrow = true. قبل از ۱۸:۰۰، refDate = امروز.
+    //   این منطق «امروز/فردا» است که کاربر انتظار دارد.
+    const _now = new Date();
+    const _localHour = parseInt((_now.getHours ? _now.getHours() : new Date(_now).getHours()), 10) || 0;
+    let refDate, isTomorrow;
+    if (_localHour >= 18) {
+        // بعد از ۶ بعدازظهر → فردا
+        refDate = tomorrowLocal;
+        isTomorrow = true;
+    } else {
+        // قبل از ۶ بعدازظهر → امروز
+        refDate = todayLocal;
+        isTomorrow = false;
+    }
     const i06 = times.indexOf(refDate + 'T06:00');
     const i15 = times.indexOf(refDate + 'T15:00');
     return {
@@ -33140,8 +33289,8 @@ function renderWeatherPanel() {
         const c15 = weatherColorFor(s.cachedTemps.temp15, s.table);
         const w06 = weatherCodeInfo(s.cachedTemps.code06);
         const w15 = weatherCodeInfo(s.cachedTemps.code15);
-        // 🔧 v289.21: برچسب «فردا» حذف شد چون isTomorrow همیشه false است (امروز بماند).
-        const tmr = '';
+        // 🔧 v289.31: برچسب «فردا» بر اساس isTomorrow (بعد از ۱۸:۰۰ محلی → فردا).
+        const tmr = (s.cachedTemps && s.cachedTemps.isTomorrow) ? 'فردا — ' : '';
         html += '<div class="weather-temps">';
         html += '<div class="weather-temp-card" style="background:' + (c06||'#888') + '">' +
             '<div class="t-icon">' + (w06 ? w06.icon : '') + '</div>' +
@@ -33528,6 +33677,12 @@ function openGlobalMarketPanel() {
     //   می‌تواند بلافاصله رفرش کند.
     renderGmFromCache();
     startGmAutoRefresh();
+    // 🔧 v289.31 (الزام کاربر: «بلافاصله بعد از ورود به منو از آخرین اطلاعات
+    //   آپدیت شده سرور در کسری از ثانیه نشان داده شود، نه اینکه ۲ دقیقه
+    //   صبر کنیم»): رفرش فوری از سرور در پس‌زمینه — حتی اگر کش تازه است.
+    //   وقتی داده آمد، رندر دوباره می‌شود. کاربر کش قدیمی را فورا می‌بیند و
+    //   چند ثانیه بعد دادهٔ تازه جایگزین می‌شود (نه ۲ دقیقه).
+    refreshGlobalMarket(true, true);
     // 🔧 v289.27: خواندن نمادها از سرور (اگر localStorage خالی است — دستگاه جدید)
     //   async و fail-silent. اگر نمادی از سرور آمد، رندر دوباره می‌شود.
     (async function() {
