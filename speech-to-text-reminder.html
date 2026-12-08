@@ -9446,6 +9446,24 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.32-2026-12-08 — ترجمهٔ کامل رویدادها + جستجوی کالا:
+//   ۱) ترجمهٔ کامل نام بازیکنان/تورنمنت‌ها/جام‌ها/دورها به فارسی — دیکشنری‌های
+//      EV_FA_PLAYERS, EV_FA_TOURS, EV_FA_ROUNDS, EV_FA_F1SESS (کپی کامل از
+//      FA.players/tours/rounds/f1sess سرور) در evTranslateText اعمال می‌شوند.
+//      حالا «Jannik Sinner» → «یانیک سینر»، «UK Championship Final» →
+//      «قهرمانی بریتانیا فینال»، «ATP Finals — Semi-final» → «فینال‌های ای‌تی‌پی
+//      — نیمه‌نهایی». نام جام/تورنمنت/رقابت همگی فارسی می‌شوند.
+//   ۲-الف) جستجوی کالا: آخرین کلمات جستجو در localStorage (PS_CHIPS_KEY) ذخیره
+//      می‌شوند و هنگام باز کردن مجدد پنل بازیابی می‌شوند. psChipAdd/Remove/
+//      LoadExample هر بار ذخیره می‌کنند.
+//   ۲-ب) جستجوی کالا (edge function): پیدا کردن سایت سازنده (safetypatan.com)
+//      — findOfficialBrandSite با دیکشنری BRAND_FA_TO_EN (پاتن→patan) نام لاتین
+//      برند را پیدا می‌کند و دامنهٔ حاوی آن نام را اولویت می‌دهد. srcIranianShops
+//      فروشگاه‌های تخصصی ایمنی/صنعتی (safetypatan.com و ...) + جستجوی عمومی DDG
+//      (بدون site:) اضافه شد. فیلتر نهایی: سایت‌های سازنده (دامنه حاوی نام برند)
+//      حتی اگر match2 صدق نکند نگه داشته می‌شوند.
+//      ⚠️ الزام: فایل edge-function-product-search-v2895.ts با کد جدید deploy شود.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.31-2026-12-08 — شش اصلاح کاربر:
 //   ۱) حذف اعداد/uid از نام «رویدادها (شبکه‌ای)» در منوی شبکه و هدر گروه.
 //      netEnsureGroupInMain حالا برای گروه‌های EVSRV-<uid> نام را همیشه
@@ -9830,7 +9848,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.31-2026-12-08-six-fixes';
+const APP_VERSION = 'v289.32-2026-12-08-events-products';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -24998,6 +25016,106 @@ const EV_TRANS_DICT = {
     'Jun': 'ژوئن', 'Jul': 'ژوئیه', 'Aug': 'اوت', 'Sep': 'سپتامبر',
     'Oct': 'اکتبر', 'Nov': 'نوامبر', 'Dec': 'دسامبر'
 };
+// 🔧 v289.32: کپی کامل دیکشنری‌های سرور (FA.players, FA.tours, FA.rounds,
+//   FA.f1sess) تا کلاینت همان ترجمهٔ کامل را بدهد — شامل نام بازیکنان،
+//   تورنمنت‌ها/جام‌ها، دورها و سشن‌های F1. کلیدها lowercase تا تطبیق
+//   case-insensitive باشد. این دیکشنری با EV_TRANS_DICT ادغام می‌شود.
+const EV_FA_PLAYERS = {
+    // تنیس
+    'novak djokovic':'نوواک دیوکوویچ','djokovic':'نوواک دیوکوویچ',
+    'carlos alcaraz':'کارلوس آلکاراز','alcaraz':'کارلوس آلکاراز',
+    'alexander zverev':'الکساندر زورف','zverev':'الکساندر زورف',
+    'daniil medvedev':'دنیل مدودف','medvedev':'دنیل مدودف',
+    'rafael nadal':'رافائیل نادال','nadal':'رافائیل نادال',
+    'stefanos tsitsipas':'استفانوس تسیسیپاس','tsitsipas':'استفانوس تسیسیپاس',
+    'holger rune':'هولگر رونه','rune':'هولگر رونه',
+    'casper ruud':'کاسپر رود','ruud':'کاسپر رود',
+    'taylor fritz':'تیلور فریتز','fritz':'تیلور فریتز',
+    'andrey rublev':'آندری روبلف','rublev':'آندری روبلف',
+    'jack draper':'جک دراپر','draper':'جک دراپر',
+    'ben shelton':'بن شلتون','shelton':'بن شلتون',
+    'lorenzo musetti':'لورنزو موستی','musetti':'لورنزو موستی',
+    'alex de minaur':'الکس دی مینور','de minaur':'الکس دی مینور','minaur':'الکس دی مینور',
+    'hubert hurkacz':'هوبرت هرکاچ','hurkacz':'هوبرت هرکاچ',
+    'alexei popyrin':'الکسی پوپیرین','popyrin':'الکسی پوپیرین',
+    'tommy paul':'تامی پل',
+    'karen khachanov':'کارن خاچانوف','khachanov':'کارن خاچانوف',
+    'grigor dimitrov':'گریگور دیمیتروف','dimitrov':'گریگور دیمیتروف',
+    'marin cilic':'مارین چیلیچ','cilic':'مارین چیلیچ',
+    'auger-aliassime':'فلیکس اوج-الیاسیم','aliassime':'فلیکس اوج-الیاسیم',
+    'sebastian korda':'سباستین کوردا','korda':'سباستین کوردا',
+    'frances tiafoe':'فرانسیس تیافو','tiafoe':'فرانسیس تیافو',
+    'cameron norrie':'کامرون نوری','norrie':'کامرون نوری',
+    'alexander bublik':'الکساندر بوبلیک','bublik':'الکساندر بوبلیک',
+    'arthur fils':'آرتور فیس','fils':'آرتور فیس',
+    'matteo berrettini':'ماتئو برتینی','berrettini':'ماتئو برتینی',
+    'jannik sinner':'یانیک سینر','sinner':'یانیک سینر',
+    // اسنوکر
+    'ronnie osullivan':'راننی اوسالیوان','osullivan':'راننی اوسالیوان',"o'sullivan":'راننی اوسالیوان','os sullivan':'راننی اوسالیوان',
+    'hossein vafaei':'حسین وفایی','vafaei':'حسین وفایی',
+    'judd trump':'جاد ترامپ','trump':'جاد ترامپ',
+    'mark selby':'مارک سلبی','selby':'مارک سلبی',
+    'neil robertson':'نیل رابرتسون','robertson':'نیل رابرتسون',
+    'mark allen':'مارک آلن','allen':'مارک آلن',
+    'john higgins':'جان هیگینز','higgins':'جان هیگینز',
+    'gary wilson':'گری ویلسون',
+    'kyren wilson':'کرن ویلسون','wilson':'کرن ویلسون',
+    'shaun murphy':'شان مورفی','murphy':'شان مورفی',
+    'stuart bingham':'استوارت بینگام','bingham':'استوارت بینگام',
+    'ding junhui':'دینگ جونهوی','ding':'دینگ جونهوی',
+    'mark williams':'مارک ویلیامز','williams':'مارک ویلیامز',
+    'ali carter':'علی کارتر','carter':'علی کارتر',
+    'robert milkins':'رابرت میلکینز','milkins':'رابرت میلکینز',
+    'barry hawkins':'بری هاکینز','hawkins':'بری هاکینز',
+    'jack lisowski':'جک لیسوفسکی','lisowski':'جک لیسوفسکی',
+    'luca brecel':'لوکا برسل','brecel':'لوکا برسل',
+    'ben woollaston':'بن وولستون','woollaston':'بن وولستون',
+    'ben mertens':'بن مرتنز','mertens':'بن مرتنز',
+    'si jiahui':'سی جاهوئی','zhang anda':'ژانگ آندا','xiao guodong':'شیائو گودونگ',
+    'chris wakelin':'کریس واکلین','wakelin':'کریس واکلین'
+};
+const EV_FA_TOURS = {
+    // اسنوکر
+    'uk championship':'قهرمانی بریتانیا','world championship':'قهرمانی جهان',
+    'german masters':'مسترز آلمان','welsh open':'اوپن ولز','scottish open':'اوپن اسکاتلند',
+    'english open':'اوپن انگلستان','northern ireland open':'اوپن ایرلند شمالی',
+    'champion of champions':'قهرمان قهرمانان','players championship':'قهرمانی بازیکنان',
+    'tour championship':'قهرمانی تور','international championship':'قهرمانی بین‌المللی',
+    'saudi arabian snooker masters':'مسترز عربستان','saudi arabia masters':'مسترز عربستان','saudi masters':'مسترز عربستان',
+    'shanghai masters':'مسترز شانگهای','world grand prix':'گرندپری جهان','grand prix':'گرندپری جهان',
+    'championship league':'لیگ قهرمانی','british open':'اوپن بریتانیا','world open':'اوپن جهان',
+    'wuhan open':'اوپن ووهان','xian open':'اوپن شی‌آن','xi an open':'اوپن شی‌آن','china open':'اوپن چین',
+    'indian open':'اوپن هند','gibraltar open':'اوپن جبل‌الطارق','shoot out':'شوت‌اوت',
+    // تنیس
+    'nitto atp finals':'فینال‌های ای‌تی‌پی','atp finals':'فینال‌های ای‌تی‌پی','wta finals':'فینال‌های دبلیوتی‌ای',
+    'next gen finals':'فینال نسل آینده','next gen':'فینال نسل آینده','wimbledon':'ویمبلدون',
+    'australian open':'اوپن استرالیا','roland garros':'رولان گاروس','french open':'رولان گاروس',
+    'us open':'اوپن آمریکا','indian wells':'ایندیان ولز','miami open':'اوپن میامی',
+    'madrid open':'اوپن مادرید','internazionali':'اوپن ایتالیا','italian open':'اوپن ایتالیا',
+    'national bank open':'مسترز کانادا','canada masters':'مسترز کانادا','canadian open':'مسترز کانادا',
+    'cincinnati':'سینسیناتی','rolex paris masters':'مسترز پاریس','paris masters':'مسترز پاریس',
+    'monte-carlo':'مونت‌کارلو','monte carlo':'مونت‌کارلو','barcelona open':'اوپن بارسلونا',
+    'dubai duty free':'دوبی','dubai':'دوبی','qatar open':'اوپن قطر','doha':'اوپن قطر',
+    'erste bank open':'اوپن وین','vienna open':'اوپن وین','swiss indoors':'بازل',
+    'united cup':'یونایتد کاپ','davis cup':'دیویس کاپ','queens club':'تنیس کویینز',"queen's club":'تنیس کویینز',
+    'eastbourne':'ایستبورن','halle':'هاله','stuttgart':'اشتوتگارت','hamburg':'هامبورگ','munich':'مونیخ',
+    'washington':'واشینگتن','winston salem':'وینستون‌سیلم','tokyo':'توکیو','zhuhai':'ژوهای',
+    'astana':'آستانه','metz':'متز','chengdu':'چنگدو','hangzhou':'هانگژو'
+};
+const EV_FA_ROUNDS = {
+    'last 128':'مرحلهٔ مقدماتی','last 64':'مرحلهٔ ۶۴ نفره','last 32':'مرحلهٔ ۳۲ نفره',
+    'last 16':'مرحلهٔ ۱۶ نفره','last sixteen':'مرحلهٔ ۱۶ نفره',
+    'quarter-final':'یک‌چهارم نهایی','quarter final':'یک‌چهارم نهایی','quarters':'یک‌چهارم نهایی',
+    'semi-final':'نیمه‌نهایی','semi final':'نیمه‌نهایی','semis':'نیمه‌نهایی',
+    'round robin':'مرحلهٔ گروهی','first round':'دور اول','round 1':'دور اول',
+    'second round':'دور دوم','round 2':'دور دوم','third round':'دور سوم','round 3':'دور سوم',
+    'final':'فینال'
+};
+const EV_FA_F1SESS = {
+    'firstpractice':'تمرین آزاد ۱','secondpractice':'تمرین آزاد ۲','thirdpractice':'تمرین آزاد ۳',
+    'qualifying':'تعیین خط','sprint':'اسپرینت (مسابقهٔ کوتاه)','sprintqualifying':'تعیین خط اسپرینت',
+    'sprintshootout':'تعیین خط اسپرینت'
+};
 // 🔧 v289.31: دیکشنری کشورها — با EV_SNOOKER_COUNTRY_FA و EV_F1_HOST_FA ادغام.
 function _evCountryFa(name) {
     if (!name) return name;
@@ -25006,12 +25124,34 @@ function _evCountryFa(name) {
     if (typeof EV_F1_HOST_FA !== 'undefined' && EV_F1_HOST_FA[n]) return EV_F1_HOST_FA[n];
     return name;
 }
-// 🔧 v289.31: ترجمهٔ یک رشته — کلمات/عبارات انگلیسی را با دیکشنری جایگزین می‌کند.
+// 🔧 v289.31/32: ترجمهٔ یک رشته — کلمات/عبارات انگلیسی را با دیکشنری جایگزین می‌کند.
 //   ابتدا عبارات چندکلمه‌ای (طولانی‌تر)، بعد کلمات تکی. بزرگ‌/کوچک حساس است
 //   برای کلمات تکی، اما برای عبارات از trim و lowercase مقایسه می‌کنیم.
+//   v289.32: ابتدا بازیکنان/تورنمنت‌ها/دورها (case-insensitive) — این‌ها مهم‌ترین‌اند.
 function evTranslateText(s) {
     if (!s) return s;
     let out = String(s);
+    // ۰) 🔧 v289.32: بازیکنان/تورنمنت‌ها/دورها/سشن‌های F1 (case-insensitive).
+    //   ابتدا عبارات چندکلمه‌ای (طولانی‌تر) برای جلوگیری از تطبیق جزئی.
+    const allFa = [EV_FA_PLAYERS, EV_FA_TOURS, EV_FA_ROUNDS, EV_FA_F1SESS];
+    const allPhrases = [];
+    for (const d of allFa) {
+        for (const k in d) { if (k.indexOf(' ') >= 0) allPhrases.push([k, d[k]]); }
+    }
+    allPhrases.sort(function(a, b) { return b[0].length - a[0].length; });
+    for (const p of allPhrases) {
+        const re = new RegExp(p[0].replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+        out = out.replace(re, p[1]);
+    }
+    // کلمات تکی (case-insensitive)
+    for (const d of allFa) {
+        for (const k in d) {
+            if (k.indexOf(' ') < 0) {
+                const re = new RegExp('\\b' + k.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '\\b', 'gi');
+                out = out.replace(re, d[k]);
+            }
+        }
+    }
     // ۱) کشورها (با دیکشنری اختصاصی)
     if (typeof EV_SNOOKER_COUNTRY_FA !== 'undefined') {
         for (const k in EV_SNOOKER_COUNTRY_FA) {
@@ -28794,8 +28934,10 @@ function openProductSearchPanel() {
     ov.classList.add('active');
     navPush({ view: 'modal', type: 'productSearch' });
     trackModalOpen('productSearch');
-    // 🔧 v289.12: آرایه‌های چیپ را خالی کن و چیپ‌ها را تازه‌سازی کن.
-    _psChips = { list1: [], list2: [], not: [] };
+    // 🔧 v289.32 (الزام کاربر: «آخرین کلمات انتخاب شده کاربر را برای سرچ بعدی
+    //   نگه دار»): چیپ‌ها را از localStorage بازیابی کن (به‌جای خالی‌کردن).
+    //   اگر ذخیره‌ای نیست، خالی می‌ماند.
+    _psChips = psLoadSaved() || { list1: [], list2: [], not: [] };
     psChipRender('list1'); psChipRender('list2'); psChipRender('not');
     if (document.getElementById('psList1Input')) document.getElementById('psList1Input').value = '';
     if (document.getElementById('psList2Input')) document.getElementById('psList2Input').value = '';
@@ -28821,6 +28963,7 @@ function closeProductSearchPanel() {
 function psLoadExample() {
     _psChips = { list1: ['کفش', 'کفش ایمنی', 'پوتین'], list2: ['پاتن', 'پیروز'], not: [] };
     psChipRender('list1'); psChipRender('list2'); psChipRender('not');
+    psSaveCurrent();   // 🔧 v289.32: نگه‌داشتن برای سرچ بعدی
 }
 // ─── چیپ‌محور (مثل بانک اشخاص) — v289.12 ──────────────────────────────
 //   _psChips: { list1: [...], list2: [...], not: [...] }
@@ -28829,6 +28972,20 @@ function psLoadExample() {
 //   psChipRender(kind): لیست چیپ‌ها را زیر input نمایش می‌دهد.
 //   psChipList(kind): آرایهٔ کلمات را برمی‌گرداند (برای ارسال به edge function).
 //   کلمهٔ مرکب با فاصله (مثل «کفش ایمنی» یا «پاتن پیروز») مجاز است.
+//   🔧 v289.32: چیپ‌ها در localStorage ذخیره می‌شوند تا سرچ بعدی آنها را نگه دارد.
+const PS_CHIPS_KEY = 'yadavar_ps_chips_v1';
+function psSaveCurrent() {
+    try { localStorage.setItem(PS_CHIPS_KEY, JSON.stringify(_psChips)); } catch(e) {}
+}
+function psLoadSaved() {
+    try {
+        const v = localStorage.getItem(PS_CHIPS_KEY);
+        if (!v) return null;
+        const o = JSON.parse(v);
+        if (o && Array.isArray(o.list1) && Array.isArray(o.list2) && Array.isArray(o.not)) return o;
+    } catch(e) {}
+    return null;
+}
 let _psChips = { list1: [], list2: [], not: [] };
 function psChipInputId(kind) { return kind === 'list1' ? 'psList1Input' : (kind === 'list2' ? 'psList2Input' : 'psNotListInput'); }
 function psChipBoxId(kind) { return kind === 'list1' ? 'psList1Chips' : (kind === 'list2' ? 'psList2Chips' : 'psNotListChips'); }
@@ -28844,6 +29001,7 @@ function psChipAdd(kind) {
     arr.push(raw);
     inp.value = '';
     psChipRender(kind);
+    psSaveCurrent();   // 🔧 v289.32: نگه‌داشتن کلمات برای سرچ بعدی
     inp.focus();
 }
 function psChipRemove(kind, idx) {
@@ -28851,6 +29009,7 @@ function psChipRemove(kind, idx) {
     if (idx < 0 || idx >= arr.length) return;
     arr.splice(idx, 1);
     psChipRender(kind);
+    psSaveCurrent();   // 🔧 v289.32: نگه‌داشتن کلمات برای سرچ بعدی
 }
 function psChipRender(kind) {
     const box = document.getElementById(psChipBoxId(kind));

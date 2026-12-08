@@ -5956,6 +5956,14 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.32 (۱۴۰۵ آذر ۱۸) — ترجمهٔ کامل رویدادها + جستجوی کالا
+#   ۱) ترجمهٔ کامل نام بازیکنان/تورنمنت‌ها/جام‌ها/دورها به فارسی —
+#      EV_FA_PLAYERS/TOURS/ROUNDS/F1SESS (کپی FA.* سرور) در evTranslateText.
+#   ۲-الف) جستجوی کالا: ذخیرهٔ آخرین کلمات در localStorage (PS_CHIPS_KEY).
+#   ۲-ب) جستجوی کالا (edge): findOfficialBrandSite با BRAND_FA_TO_EN (پاتن→patan)
+#      + srcIranianShops فروشگاه‌های ایمنی/صنعتی + جستجوی عمومی DDG + فیلتر سایت
+#      سازنده. ⚠️ نیاز به deploy کد جدید edge-function-product-search-v2895.ts.
+#
 ### v289.31 (۱۴۰۵ آذر ۱۸) — شش اصلاح کاربر
 #   ۱) حذف اعداد/uid از نام «رویدادها (شبکه‌ای)» — netEnsureGroupInMain نام
 #      ثابت + netCleanupEvsrvGroupNames در بارگذاری. ۲) ترجمهٔ فارسی متن
