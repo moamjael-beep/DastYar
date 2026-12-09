@@ -5956,6 +5956,13 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.45 (۱۴۰۵ آذر ۱۹) — سرعت نقشه هواشناسی + رندر تدریجی بازار جهانی
+#   الف) Leaflet: unpkg → jsDelivr + fallback (unpkg → cdnjs). tile: OSM → CartoDB
+#      Voyager + fallback. retry ۳s → ۸s.
+#   ب) refreshGlobalMarket: Promise.allSettled یکجا → رندر تدریجی (fetchOne +
+#      renderGmOneFromCache). timeout ۸s هر fetch (AbortController).
+#      نتیجه: هر نماد فوری رندر، نماد کند ۸s timeout، کل زیر ۱۰s.
+#
 ### v289.44 (۱۴۰۵ آذر ۱۹) — رفع Clippers + شروط حتمی + بازگرداندن همه پیش‌فرض‌ها
 #   الف) resolveNbaTeam: slug «los angeles clippers» + فارسی + تطبیق LA↔Los Angeles.
 #   ب) شروط حتمی (AND): evRequired() + required در evSrvInvoke + evMatchesServer.

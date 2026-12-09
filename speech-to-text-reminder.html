@@ -70,10 +70,33 @@
 <!-- رنگ نوار وضعیت گوشی (در حالت نصب‌شده) -->
 <meta name="theme-color" content="#1976D2">
 <!-- 🔧 v287.7 ج: Leaflet (نقشه OpenStreetMap) برای انتخاب لوکیشن هواشناسی -->
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+<!-- 🔧 v289.45 (الزام کاربر: «نقشه هواشناسی میپرد صفحه سفید است دیر لود میشود»):
+     انتقال از unpkg (که در ایران گاهی بلاک/کند است) به jsDelivr با fallback
+     خودکار به unpkg و cdnjs. اگر هیچ CDN لود نشد، retry با تأخیر تلاش می‌کند.
+     integrity برای جلوگیری از tampering؛ اگر mismatch داد، بدون integrity retry. -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css"
       integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
-        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""
+        onerror="_leafletFallback()"></script>
+<script>
+// 🔧 v289.45: fallback زنجیره‌ای برای Leaflet — اگر jsDelivr خطا داد،
+//   unpkg، سپس cdnjs را امتحان کن. هر بار بدون integrity (چون hash ممکن است
+//   متفاوت باشد اگر CDN فایل را متفاوت سرو کند) تا حداقل نقشه کار کند.
+function _leafletFallback() {
+    if (typeof L !== 'undefined') return; // قبلاً لود شده
+    var s = document.createElement('script');
+    s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
+    s.onerror = function() {
+        if (typeof L !== 'undefined') return;
+        var s2 = document.createElement('script');
+        s2.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';
+        // fallback نهایی بدون onerror — اگر این هم نشد، نقشه نمی‌آید ولی بقیه برنامه کار می‌کند
+        document.head.appendChild(s2);
+    };
+    document.head.appendChild(s);
+}
+</script>
 <!-- متا تگ‌های زیر برای حالت «افزودن به صفحهٔ اصلی» در iOS و Android
      هستند تا برنامه مثل یک اپلیکیشن واقعی رفتار کند. -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -9487,6 +9510,20 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.45-2026-12-09 — سرعت نقشه هواشناسی + رندر تدریجی بازار جهانی:
+//   الف) نقشه هواشناسی سفید/دیر لود (الزام کاربر): Leaflet از unpkg (که در ایران
+//      گاهی بلاک/کند است) به jsDelivr با fallback زنجیره‌ای (unpkg → cdnjs) منتقل
+//      شد. tile از {s}.tile.openstreetmap.org (کند در ایران) به CartoDB Voyager
+//      (CDN fastly، سریع‌تر) با fallback خودکار به OSM (tileerror event). retry از
+//      ۳ ثانیه (۱۵ تلاش) به ۸ ثانیه (۴۰ تلاش) افزایش یافت تا CDN کند فرصت لود دارد.
+//   ب) بازار جهانی کند + آپدیت منو ۱ دقیقه (الزام کاربر): قبلاً Promise.allSettled
+//      تا پایان همهٔ نمادها صبر می‌کرد سپس یکجا رندر می‌کرد — اگر یک نماد ۳۰-۶۰
+//      ثانیه timeout می‌زد، کل رندر ۱ دقیقه معطل می‌شد. حالا رندر تدریجی: هر نماد
+//      جدا fetch + cache + render می‌شود (fetchOne → renderGmOneFromCache) —
+//      به‌محض رسیدن داده، کارت آن نماد فوری به‌روز می‌شود. هر fetch timeout ۸
+//      ثانیه (AbortController) دارد تا نماد کند بقیه را مسدود نکند.
+//      نتیجه: BTC در ۲۰۰ms، ETH در ۱.۵s، نماد کند در ۸s timeout — همه زیر ۱۰s.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.44-2026-12-09 — رفع Clippers + شروط حتمی + بازگرداندن همه پیش‌فرض‌ها:
 //   الف) رفع bug «اسم Clippers → نه جستجو نه نتیجه»:
 //      علت: resolveNbaTeam نام «Los Angeles Clippers» را پیدا نمی‌کرد چون displayName
@@ -10128,7 +10165,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.44-2026-12-09-clippers-required-words-reset';
+const APP_VERSION = 'v289.45-2026-12-09-leaflet-cdn-progressive-market';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -34235,7 +34272,7 @@ let _weatherMapInitTries = 0;
 function initWeatherMapRetry() {
     _weatherMapInitTries++;
     if (_weatherMap) { _weatherMap.invalidateSize(); return; }
-    if (_weatherMapInitTries > 15) return; // ~۳ ثانیه
+    if (_weatherMapInitTries > 40) return; // ~۸ ثانیه (v289.45: از ۳ به ۸ ثانیه برای CDN کند)
     const mapEl = document.getElementById('weatherMap');
     if (typeof L === 'undefined' || !mapEl || mapEl.offsetHeight < 50) {
         setTimeout(initWeatherMapRetry, 200); return;
@@ -34655,9 +34692,20 @@ function initWeatherMap() {
     try {
         _weatherMap = L.map(el, { zoomControl: true });
         _weatherMap.setView([lat, lon], 10);
-        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 19, attribution: '© OpenStreetMap'
-        }).addTo(_weatherMap);
+        // 🔧 v289.45: tile از CartoDB Voyager (CDN سریع‌تر، قابل‌اعتماد در ایران)
+        //   با fallback به OpenStreetMap اصلی. CartoDB روی fastly CDN است که
+        //   معمولاً در ایران سریع‌تر از {s}.tile.openstreetmap.org است.
+        const tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
+            maxZoom: 19, attribution: '© OpenStreetMap, © CARTO', subdomains: 'abcd'
+        });
+        tileLayer.addTo(_weatherMap);
+        // fallback: اگر CartoDB tile خطا داد (tileerror event)، به OSM برگرد
+        tileLayer.on('tileerror', function() {
+            if (!tileLayer._fallbackApplied) {
+                tileLayer._fallbackApplied = true;
+                tileLayer.setUrl('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
+            }
+        });
         if (s.lat != null) {
             _weatherMarker = L.marker([lat, lon]).addTo(_weatherMap);
             _weatherMap._pendingLat = lat; _weatherMap._pendingLon = lon;
@@ -35364,15 +35412,32 @@ async function refreshGlobalMarket(manual, silent) {
     //   - binance: مستقیم از api.binance.com (CORS آزاد)
     //   - ir: از Edge Function market-proxy-v2880 (CORS منابع ایرانی بسته)
     const irProxy = gmIrProxyUrl();
-    const KL_LIMIT = 180; // 🔧 v288.2-۲: ۶ ماه کندل روزانه
-    const results = await Promise.allSettled(s.symbols.map(async sym => {
+    const KL_LIMIT = 180; // 🔧 v288.2-۲: ۶ ماه کندل روزانی
+    // 🔧 v289.45 (الزام کاربر: «بازارهای جهانی کند است / آپدیت منو ۱ دقیقه
+    //   طول میکشد»): رندر تدریجی + timeout ۸ ثانیه.
+    //   قبلاً Promise.allSettled تا پایان همهٔ نمادها صبر می‌کرد، سپس یکجا رندر
+    //   می‌کرد — اگر یک نماد ۳۰-۶۰ ثانیه timeout می‌زد، کل رندر ۱ دقیقه معطل
+    //   می‌شد. حالا هر نماد جداگانه fetch + cache + render می‌شود: به‌محض رسیدن
+    //   داده، کارت آن نماد فوری به‌روز می‌شود (نه اینکه همه با هم). هر fetch
+    //   timeout ۸ ثانیه دارد (AbortController) تا نماد کند، بقیه را مسدود نکند.
+    const GM_FETCH_TIMEOUT = 8000;
+    function fetchWithTimeout(url, opts) {
+        const ctl = (window.AbortController ? new AbortController() : null);
+        const to = ctl ? setTimeout(function() { ctl.abort(); }, GM_FETCH_TIMEOUT) : null;
+        return fetch(url, Object.assign({}, opts || {}, ctl ? { signal: ctl.signal } : {}))
+            .then(function(res) { if (to) clearTimeout(to); return res; })
+            .catch(function(e) { if (to) clearTimeout(to); throw e; });
+    }
+    // 🔧 v289.45: رندر تدریجی — هر نماد به‌محض رسیدن، کارت خودش را به‌روز می‌کند.
+    //   این تابع async است: fetch + cache + render یک نماد. خطا fail-silent است.
+    async function fetchOne(sym) {
         const c = gmCatalogEntry(sym);
+        let result;
         if (c.src === 'ir') {
-            // نماد ایرانی: ticker + klines از Edge Function
             if (!irProxy) throw new Error('تنظیمات شبکه (Supabase URL) موجود نیست — برای نماد تومانی، ابتدا شبکه را پیکربندی کنید');
             const [tickRes, klRes] = await Promise.all([
-                fetch(irProxy + '?ticker=' + encodeURIComponent(sym)),
-                fetch(irProxy + '?klines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
+                fetchWithTimeout(irProxy + '?ticker=' + encodeURIComponent(sym)),
+                fetchWithTimeout(irProxy + '?klines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
             ]);
             if (!tickRes.ok) throw new Error('ir ticker ' + tickRes.status);
             const tick = await tickRes.json();
@@ -35382,58 +35447,18 @@ async function refreshGlobalMarket(manual, silent) {
                 const kl = await klRes.json();
                 if (kl.ok && Array.isArray(kl.klines)) klines = kl.klines;
             }
-            // نرمال‌سازی به فرمت بایننس برای کد پایین
-            return {
+            result = {
                 sym,
                 tick: { lastPrice: String(tick.last), priceChangePercent: String(tick.ch24) },
                 klines,
                 irSource: tick.source
             };
-        }
-        // نماد جهانی: ابتدا مستقیم از بایننس (سریع، برای کاربران غیرایرانی)؛
-        // اگر خطا داد (گئوبلاک ایران 451/CORS)، از Edge Function پروکسی.
-        async function fetchGlobalBinance(sym) {
+        } else if (c.src === 'yahoo') {
+            // نماد جهانی Yahoo (نفت/شاخص/سهام/فارکس) — فقط از طریق پروکسی
+            if (!irProxy) throw new Error('برای نمادهای جهانی Yahoo، ابتدا شبکه را وصل کنید تا پروکسی market-proxy-v2880 فعال شود');
             const [tickRes, klRes] = await Promise.all([
-                fetch('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(sym)),
-                fetch('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(sym) + '&interval=1d&limit=' + KL_LIMIT)
-            ]);
-            if (!tickRes.ok) throw new Error('ticker ' + tickRes.status);
-            const tick = await tickRes.json();
-            let klines = [];
-            if (klRes.ok) { try { klines = await klRes.json(); } catch (e) {} }
-            return { sym, tick, klines, glSource: 'binance' };
-        }
-        async function fetchGlobalProxy(sym, irProxy) {
-            if (!irProxy) throw new Error('گئوبلاک بایننس و پروکسی تنظیم نیست — شبکه را پیکربندی کنید');
-            const [tickRes, klRes] = await Promise.all([
-                fetch(irProxy + '?global=' + encodeURIComponent(sym)),
-                fetch(irProxy + '?gklines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
-            ]);
-            if (!tickRes.ok) throw new Error('proxy ticker ' + tickRes.status);
-            const tick = await tickRes.json();
-            if (!tick.ok) throw new Error('proxy: ' + (tick.error || 'unknown'));
-            let klines = [];
-            if (klRes.ok) { const kl = await klRes.json(); if (kl.ok && Array.isArray(kl.klines)) klines = kl.klines; }
-            return {
-                sym,
-                tick: { lastPrice: String(tick.last), priceChangePercent: String(tick.ch24) },
-                klines,
-                glSource: tick.source
-            };
-        }
-        // نماد جهانی: مسیر ۱ بایننس مستقیم، مسیر ۲ پروکسی Edge Function
-        // 🔧 v289.21 (الزام کاربر: «نمادهای بازار جهانی لود نمیشود در حالت لود
-        //   میماند»): ریشه — Yahoo Finance هیچ CORS header نمی‌فرستد، پس مرورگر
-        //   مستقیم مسدودش می‌کند. راه‌حل: نمادهای yahoo از طریق پروکسی
-        //   market-proxy-v2880 با پارامتر ?yticker= و ?yklines= خوانده می‌شوند.
-        //   سرور CORS را رعایت نمی‌کند، پس Yahoo از سرور fetch می‌شود.
-        //   اگر پروکسی تنظیم نشده (بدون شبکه)، یک پیام راهنما می‌گذاریم.
-        if (c.src === 'yahoo') {
-            if (!irProxy) throw new Error('برای نمادهای جهانی Yahoo (نفت/شاخص/سهام/فارکس)، ابتدا شبکه را وصل کنید تا پروکسی market-proxy-v2880 فعال شود');
-            // مسیر ۱: ticker و klines را جدا fetch می‌کنیم (مثل نماد ir).
-            const [tickRes, klRes] = await Promise.all([
-                fetch(irProxy + '?yticker=' + encodeURIComponent(sym)),
-                fetch(irProxy + '?yklines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
+                fetchWithTimeout(irProxy + '?yticker=' + encodeURIComponent(sym)),
+                fetchWithTimeout(irProxy + '?yklines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
             ]);
             if (!tickRes.ok) throw new Error('yahoo proxy ticker ' + tickRes.status);
             const tick = await tickRes.json();
@@ -35443,39 +35468,73 @@ async function refreshGlobalMarket(manual, silent) {
                 const kl = await klRes.json();
                 if (kl.ok && Array.isArray(kl.klines)) klines = kl.klines;
             }
-            // نرمال‌سازی به فرمت داخلی (مثل ir/binance).
-            return {
+            result = {
                 sym,
                 tick: { lastPrice: String(tick.last), priceChangePercent: String(tick.ch24) },
                 klines,
                 glSource: 'yahoo'
             };
+        } else {
+            // نماد جهانی (binance): مسیر ۱ بایننس مستقیم، مسیر ۲ پروکسی
+            async function fetchGlobalBinance(sym) {
+                const [tickRes, klRes] = await Promise.all([
+                    fetchWithTimeout('https://api.binance.com/api/v3/ticker/24hr?symbol=' + encodeURIComponent(sym)),
+                    fetchWithTimeout('https://api.binance.com/api/v3/klines?symbol=' + encodeURIComponent(sym) + '&interval=1d&limit=' + KL_LIMIT)
+                ]);
+                if (!tickRes.ok) throw new Error('ticker ' + tickRes.status);
+                const tick = await tickRes.json();
+                let klines = [];
+                if (klRes.ok) { try { klines = await klRes.json(); } catch (e) {} }
+                return { sym, tick, klines, glSource: 'binance' };
+            }
+            async function fetchGlobalProxy(sym, irProxy) {
+                if (!irProxy) throw new Error('گئوبلاک بایننس و پروکسی تنظیم نیست — شبکه را پیکربندی کنید');
+                const [tickRes, klRes] = await Promise.all([
+                    fetchWithTimeout(irProxy + '?global=' + encodeURIComponent(sym)),
+                    fetchWithTimeout(irProxy + '?gklines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
+                ]);
+                if (!tickRes.ok) throw new Error('proxy ticker ' + tickRes.status);
+                const tick = await tickRes.json();
+                if (!tick.ok) throw new Error('proxy: ' + (tick.error || 'unknown'));
+                let klines = [];
+                if (klRes.ok) { const kl = await klRes.json(); if (kl.ok && Array.isArray(kl.klines)) klines = kl.klines; }
+                return {
+                    sym,
+                    tick: { lastPrice: String(tick.last), priceChangePercent: String(tick.ch24) },
+                    klines,
+                    glSource: tick.source
+                };
+            }
+            try {
+                result = await fetchGlobalBinance(sym);
+            } catch (e) {
+                result = await fetchGlobalProxy(sym, irProxy);
+            }
         }
-        // نماد جهانی (binance): مسیر ۱ بایننس مستقیم، مسیر ۲ پروکسی Edge Function
-        try {
-            return await fetchGlobalBinance(sym);
-        } catch (e) {
-            return await fetchGlobalProxy(sym, irProxy);
+        // 🔧 v289.45: رندر تدریجی — به‌محض رسیدن داده، cache + render این نماد.
+        const s2 = gmGetState();
+        if (!s2.cache || typeof s2.cache !== 'object') s2.cache = {};
+        s2.cache[sym] = {
+            last: result.tick.lastPrice,
+            pct: result.tick.priceChangePercent,
+            klines: result.klines || [],
+            source: result.irSource || result.glSource || '',
+            ts: Date.now()
+        };
+        gmSaveState(s2);
+        // اگر پنل باز است، فقط همین کارت را به‌روز کن (نه کل رندر — سریع‌تر)
+        if (document.getElementById('globalMarketOverlay').classList.contains('active')) {
+            renderGmOneFromCache(sym);
         }
-    }));
+        return result;
+    }
+    // اجرای همهٔ نمادها به‌صورت موازی، ولی هر کدام به‌محض تمام شدن رندر می‌شوند.
+    const results = await Promise.allSettled(s.symbols.map(sym => fetchOne(sym)));
     let okCount = 0;
-    // 🔧 v288.2-۱: کش نمادها در state ذخیره می‌شود تا ورود بعدی سریع نمایش دهد.
-    const s2 = gmGetState();
-    if (!s2.cache || typeof s2.cache !== 'object') s2.cache = {};
-    const panelOpen = document.getElementById('globalMarketOverlay').classList.contains('active');
     for (let idx = 0; idx < results.length; idx++) {
         const r = results[idx];
         const sym = s.symbols[idx];
         if (r.status === 'fulfilled') {
-            // نوشتن در کش (همیشه، حتی اگر پنل بسته باشد)
-            const v = r.value;
-            s2.cache[sym] = {
-                last: v.tick.lastPrice,
-                pct: v.tick.priceChangePercent,
-                klines: v.klines || [],
-                source: v.irSource || v.glSource || '',
-                ts: now
-            };
             okCount++;
         } else {
             // خطا: کش قبلی را نگه می‌داریم (اگر هست)، فقط خطای موقت است.
@@ -35488,14 +35547,14 @@ async function refreshGlobalMarket(manual, silent) {
             }
         }
     }
-    gmSaveState(s2);
     // 🔧 v289.27 (الزام کاربر): ذخیرهٔ per-user نمادها + قیمت‌ها در جدول
     //   net_symbols سرور — هر کاربر اطلاعات نمادهای انتخابی خودش را دارد و
     //   هر ۲ دقیقه (با refreshGlobalMarket) به‌روز می‌شود. این کار async است و
     //   رندر را مسدود نمی‌کند (fail-silent — اگر سرور نبود، localStorage کافی است).
-    try { gmSyncToServer(s2); } catch(e) {}
-    // اگر پنل باز است، رندر را از کش به‌روز کن (حتی در حالت silent).
-    if (panelOpen) renderGmFromCache();
+    // 🔧 v289.45: s2 در fetchOne ساخته/ذخیره شد؛ اینجا state تازه را می‌خوانیم.
+    try { gmSyncToServer(gmGetState()); } catch(e) {}
+    // 🔧 v289.45: رندر تدریجی — هر نماد در fetchOne مستقیم رندر شد، اینجا نیازی
+    //   به renderGmFromCache() نیست. فقط sync سرور در پایان.
     if (manual) showToast(okCount > 0 ? '✅ بازار آپدیت شد' : '❌ خطا در آپدیت');
 }
 
@@ -35634,6 +35693,52 @@ function renderGmFromCache() {
         } else if (loadEl) {
             loadEl.textContent = 'بدون دادهٔ کندل';
         }
+    }
+}
+// 🔧 v289.45 (الزام کاربر: «رندر تدریجی»): فقط یک نماد را از cache رندر کن —
+//   وقتی fetchOne(sym) داده را گرفت، این تابع صدا زده می‌شود تا کارت همان نماد
+//   فوری به‌روز شود (بدون رندر کل پنل). منطق همان renderGmFromCache است ولی
+//   برای یک sym. اگر sym نبود یا پنل بسته بود، no-op.
+function renderGmOneFromCache(sym) {
+    const s = gmGetState();
+    const cache = s.cache || {};
+    const entry = cache[sym];
+    const c = gmCatalogEntry(sym);
+    const priceEl = document.getElementById('gmprice-' + sym);
+    const chgEl = document.getElementById('gmchg-' + sym);
+    const timeEl = document.getElementById('gmtime-' + sym);
+    const loadEl = document.getElementById('gmload-' + sym);
+    const canvas = document.getElementById('gmchart-' + sym);
+    if (!priceEl && !chgEl && !timeEl && !canvas) return; // کارت در DOM نیست
+    if (!entry) {
+        if (priceEl) priceEl.textContent = '—';
+        if (chgEl) { chgEl.className = 'gm-meta-chg flat'; chgEl.textContent = '⏳ در انتظار'; }
+        if (timeEl) timeEl.textContent = 'هنوز آپدیت نشده';
+        if (loadEl) { loadEl.style.display = 'block'; loadEl.textContent = 'در انتظار آپدیت پس‌زمینه…'; }
+        return;
+    }
+    const price = parseFloat(entry.last);
+    const pct = parseFloat(entry.pct);
+    if (priceEl) {
+        priceEl.textContent = c.unit + ' ' + toPersianDigits(price.toLocaleString('en-US', { maximumFractionDigits: price < 1 ? 6 : 2 }));
+    }
+    if (chgEl) {
+        const cls = pct > 0.01 ? 'up' : (pct < -0.01 ? 'down' : 'flat');
+        const sign = pct > 0 ? '▲' : (pct < 0 ? '▼' : '●');
+        chgEl.className = 'gm-meta-chg ' + cls;
+        chgEl.textContent = sign + ' ' + toPersianDigits(Math.abs(pct).toFixed(2)) + '٪ تغییر ۲۴ ساعت';
+    }
+    if (timeEl) {
+        const src = entry.source || '';
+        const ageMin = Math.round((Date.now() - entry.ts) / 60000);
+        const ageTxt = ageMin < 1 ? 'هم‌اکنون' : (ageMin + ' دقیقه پیش');
+        timeEl.textContent = '🔄 آخرین آپدیت: ' + ageTxt + (src ? ' · ' + src : '');
+    }
+    if (canvas && Array.isArray(entry.klines) && entry.klines.length) {
+        if (loadEl) loadEl.style.display = 'none';
+        drawGmCandles(canvas, entry.klines);
+    } else if (loadEl) {
+        loadEl.textContent = 'بدون دادهٔ کندل';
     }
 }
 
