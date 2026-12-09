@@ -1552,7 +1552,7 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .meteo-title { font-size:12px; font-weight:700; color:#fff; margin:0 4px 6px; display:flex; align-items:center; gap:6px; }
 .meteo-days { display:grid; grid-template-columns:repeat(15,1fr); gap:1px; margin:0 2px 4px; }
 .meteo-day { text-align:center; padding:3px 0; border-radius:4px; cursor:pointer; line-height:1.3; }
-.meteo-day .d-name { font-size:9px; color:#9aa0a6; }
+.meteo-day .d-name { font-size:12px; color:#9aa0a6; font-weight:700; }
 .meteo-day .d-num { font-size:11px; font-weight:700; color:#e8eaed; }
 .meteo-day.active { background:#1f6feb; }
 .meteo-day.active .d-name, .meteo-day.active .d-num { color:#fff; }
@@ -1569,7 +1569,7 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .meteo-detail-grid .val { color:#fff; font-weight:600; text-align:right; }
 .meteo-detail-grid .rng { color:#9aa0a6; font-size:10px; text-align:right; }
 @media (max-width:480px) {
-  .meteo-day .d-name { font-size:8px; }
+  .meteo-day .d-name { font-size:10px; }
   .meteo-day .d-num { font-size:10px; }
   .meteo-chart { height:52px; }
 }
@@ -9487,6 +9487,24 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.43-2026-12-09 — آپدیت گروه زیر ۱ دقیقه + متئوگرام شمسی/منحنی:
+//   الف) آپدیت گروه رویدادها زیر ۱ دقیقه (الزام کاربر: «۳۰ دقیقه بعد اعمال میشود»):
+//      ۱) سرور: ۶ منبع موازی (Promise.all) اجرا می‌شوند نه سریال → از ~۶۰s به ~۱۰-۱۵s.
+//      ۲) purgeStale حالا NBA/Football/National را هم پاک می‌کند (قبلاً فقط wst/tennis).
+//         وقتی نام Lakers→Clippers عوض شود، ردیف‌های قدیمی پاک و جدید جایگزین می‌شوند.
+//      ۳) کلاینت: autodiscover از ۳۰min به ۵min، debounce از ۲.۵s به ۱.۵s،
+//         و force=true اضافه شد — تیک/نام بلافاصله (۱.۵s) invoke می‌شوند و TTL
+//         را دور می‌زنند. قبلاً force نبود → اگر TTL نگذشته بود skip می‌شد.
+//      ۴) جریان: کاربر تیک بسکتبال را برمی‌دارد → ۱.۵s بعد سرور purgeDisabled
+//         همهٔ espn.com/nba را پاک می‌کند → evSrvClientMirror تسک‌های یتیم را
+//         از گروه پاک می‌کند. نام Clippers → ۱.۵s بعد purgeStale ردیف‌های قدیمی
+//         Lakers را پاک + سرور Clippers را جستجو و اضافه می‌کند.
+//   ب) متئوگرام ۱۵ روزه (الزام کاربر: «تاریخ‌ها هجری شمسی + روز اول اسم روز»):
+//      ۱) تاریخ روز از شمسی (gregorianToJalali) — قبلاً میلادی بود.
+//      ۲) روز هفته حرف اول (ی/د/س/چ/پ/ج/ش) — قبلاً نام کامل بریده‌شده.
+//      ۳) خطوط نمودار منحنی نرم (Catmull-Rom → Bézier, tension 0.2) — قبلاً
+//         خطوط راست زاویه‌دار بودند. stroke-width 1.8 برای ضخامت بهتر.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.42-2026-12-09 — تیک رویدادها واقعاً فوری + متئوگرام ۱۵ روزه:
 //   الف) رویدادهای جهانی — اعمال فوری تیک/نام (اصلاح v289.41 که کار نکرد):
 //      مشکل v289.41: evPrefsSave debounce را اضافه کردیم ولی evServerAll فقط
@@ -10092,7 +10110,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.42-2026-12-09-ev-ticks-immediate-v2-meteogram-15days';
+const APP_VERSION = 'v289.43-2026-12-09-fast-events-jalali-smooth-meteo';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -23280,14 +23298,20 @@ function evPrefsSave() {
     //   تغییر تیک هم بلافاصله اعمال شود (نه فقط تغییر نام). چون evNamesSave
     //   هم evPrefsSave را صدا می‌زند، تغییر نام هم از همین مسیر عبور می‌کند.
     if (typeof _evPrefsT !== 'undefined' && _evPrefsT) { try { clearTimeout(_evPrefsT); } catch(e2) {} }
+    // 🔧 v289.43 (الزام کاربر: «زیر ۱ دقیقه اعمال شود»): debounce از ۲.۵s به ۱.۵s
+    //   کاهش یافت و force=true اضافه شد. وقتی کاربر تیک/نام را عوض می‌کند،
+    //   بلافاصله (بعد از ۱.۵s) evServerAll با force=true صدا زده می‌شود — یعنی
+    //   بدون توجه به TTL، سرور scrape می‌کند، purgeDisabled/purgeStale رویدادهای
+    //   قدیمی را پاک می‌کنند، و evSrvClientMirror تسک‌های یتیم را از گروه پاک
+    //   می‌کند. قبلاً force نبود → اگر TTL نگذشته بود invoke skip می‌شد.
     _evPrefsT = setTimeout(function() {
         _evPrefsT = 0;
         if (typeof EV_FLOW !== 'undefined' && EV_FLOW) return;          // جریان دیگری در اجراست
         if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) return;  // بدون شبکه — دکمهٔ دستی راهنما می‌دهد
         const btn = document.getElementById('evSrvBtn');
         if (btn && btn.disabled) return;
-        try { evServerAll(); } catch(e3) {}
-    }, 2500);
+        try { evServerAll(true); } catch(e3) {}   // 🔧 v289.43: force=true — TTL دور زده می‌شود
+    }, 1500);
     return prefs;
 }
 function evPrefsApplyToUI() {
@@ -25186,9 +25210,13 @@ function evApplyWantedFilters(rows) {
 // نمی‌شود — و بدون پیام خطا؛ فقط یک SELECT + در نبود عضویت یک INSERT).
 let EVSRV_AUTOJOIN_TRY = false;       // 🔧 v289.29: فقط برای جلوگیری از اجرای همزمان (in-progress)
 let EVSRV_AUTOJOIN_DONE = false;       // 🔧 v289.29: عضو شده‌است؛ ولی mirror باز هم هر بار اجرا می‌شود
-// 🔧 v289.28: تایمر auto-discover رویدادها — هر ۳۰ دقیقه در پس‌زمینه (اگر شبکه وصل است).
+// 🔧 v289.28: تایمر auto-discover رویدادها — در پس‌زمینه (اگر شبکه وصل است).
+// 🔧 v289.43 (الزام کاربر: «زیر ۱ دقیقه اعمال شود»): از ۳۰ دقیقه به ۵ دقیقه
+//   کاهش یافت. تیک/نام بلافاصله (debounce ۱.۵s) invoke می‌شوند، ولی این تایمر
+//   برای refresh پس‌زمینه (مثلاً وقتی برنامه باز است ولی کاربر کاری نمی‌کند)
+//   هر ۵ دقیقه یک‌بار sync می‌کند تا رویدادهای جدید بیایند.
 let EVSRV_AUTODISCOVER_TIMER = null;
-const EVSRV_AUTODISCOVER_MS = 30 * 60 * 1000;
+const EVSRV_AUTODISCOVER_MS = 5 * 60 * 1000;
 // 🔧 v289.29: تایمر retry autojoin — اگر join fail شد، هر ۱۵ ثانیه retry.
 let EVSRV_AUTOJOIN_RETRY_TIMER = null;
 // 🔧 v289.29: آخرین خطای autojoin (برای دیباگ).
@@ -34276,8 +34304,12 @@ function _meteoSelIdx(n) {
     if (i < 0 || i >= n) i = 0;
     return i;
 }
+// 🔧 v289.43 (الزام کاربر: «تاریخ‌ها هجری شمسی درست و روزهای هفته اول اسم روز
+//   مثلاً چ به جای چهارشنبه»): نام روز از حرف اول کوتاه (ی/د/س/چ/پ/ج/ش) و عدد
+//   روز از تقویم شمسی (هجری) نمایش داده می‌شود. قبلاً عدد روز میلادی بود.
+const _METEO_DAY_SHORT = ['ی','د','س','چ','پ','ج','ش'];   // یکشنبه...شنبه (getDay: 0=یکشنبه در JS)
 function _meteoFaDayName(dateStr) {
-    // dateStr = 'YYYY-MM-DD'. نام روز هفته فارسی.
+    // dateStr = 'YYYY-MM-DD'. نام روز هفته فارسی (کامل — برای جدول جزئیات).
     const days = ['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
     try {
         const parts = dateStr.split('-');
@@ -34285,12 +34317,21 @@ function _meteoFaDayName(dateStr) {
         return days[dt.getDay()];
     } catch(e) { return ''; }
 }
-function _meteoFaDayNum(dateStr) {
-    // عدد روز ماه شمسی (تقریبی از میلادی — Open-Meteo تاریخ میلادی می‌دهد).
-    // برای نمایش خلاصه، از روز ماه میلادی استفاده می‌کنیم (سادگی + دقت کافی).
+// 🔧 v289.43: حرف اول روز هفته — برای ردیف روزهای متئوگرام (جای کم).
+function _meteoFaDayShort(dateStr) {
     try {
         const parts = dateStr.split('-');
-        return toPersianDigits(parseInt(parts[2], 10));
+        const dt = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
+        return _METEO_DAY_SHORT[dt.getDay()] || '';
+    } catch(e) { return ''; }
+}
+function _meteoFaDayNum(dateStr) {
+    // 🔧 v289.43: عدد روز ماه شمسی (هجری) — نه میلادی. از gregorianToJalali
+    //   استفاده می‌کنیم که در برنامه موجود است.
+    try {
+        const parts = dateStr.split('-');
+        const [_jy, _jm, jd] = gregorianToJalali(parseInt(parts[0]), parseInt(parts[1]), parseInt(parts[2]));
+        return toPersianDigits(jd);
     } catch(e) { return ''; }
 }
 // ساخت SVG یک نمودار خطی با محدوده رنگی. values = آرایه عدد. color = رنگ خط.
@@ -34317,26 +34358,54 @@ function _meteoLineChart(values, color, bandColor, label, yMin, yMax) {
         return [x, y];
     }
     // خط اصلی
-    let pathD = '';
-    let bandD = '';
-    let firstValid = true;
-    for (let i = 0; i < n; i++) {
-        const p = pt(i, vals[i]);
-        if (!p) { firstValid = true; continue; }
-        pathD += (firstValid ? 'M' : 'L') + p[0].toFixed(2) + ' ' + p[1].toFixed(2) + ' ';
-        firstValid = false;
-    }
-    // ناحیه (band) زیر خط — از اول تا آخر نقطه معتبر، پایین نمودار.
+    // 🔧 v289.43 (الزام کاربر: «خطوط نمودار منحنی زیبا»): به‌جای خطوط راست (L)،
+    //   از منحنی نرم Catmull-Rom → Bézier استفاده می‌کنیم. هر بخش با دو نقطهٔ
+    //   کنترل که از مشتق مرکزی ساخته می‌شوند، منحنی C با کشیدگی ۰.۲ می‌سازد.
+    //   نتیجه: خط روان و زیبا (مثل برنامه Meteogram) به‌جای خط شکسته‌ی زاویه‌دار.
     const validIdx = [];
     for (let i = 0; i < n; i++) { if (vals[i] != null) validIdx.push(i); }
+    let pathD = '';
     if (validIdx.length >= 2) {
-        const first = validIdx[0], last = validIdx[validIdx.length-1];
-        bandD = 'M' + (first * xStep).toFixed(2) + ' ' + h + ' ';
-        for (let i = 0; i < validIdx.length; i++) {
-            const p = pt(validIdx[i], vals[validIdx[i]]);
-            bandD += 'L' + p[0].toFixed(2) + ' ' + p[1].toFixed(2) + ' ';
+        const pts = validIdx.map(function(i){ return pt(i, vals[i]); });
+        // تنش ۰.۲ — منحنی نرم ولی نه بیش‌ازحد کشیده.
+        const tension = 0.2;
+        pathD = 'M' + pts[0][0].toFixed(2) + ' ' + pts[0][1].toFixed(2) + ' ';
+        for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[i - 1] || pts[i];
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const p3 = pts[i + 2] || p2;
+            // نقاط کنترل Catmull-Rom → Bézier
+            const c1x = p1[0] + (p2[0] - p0[0]) * tension;
+            const c1y = p1[1] + (p2[1] - p0[1]) * tension;
+            const c2x = p2[0] - (p3[0] - p1[0]) * tension;
+            const c2y = p2[1] - (p3[1] - p1[1]) * tension;
+            pathD += 'C' + c1x.toFixed(2) + ' ' + c1y.toFixed(2) + ' ' +
+                     c2x.toFixed(2) + ' ' + c2y.toFixed(2) + ' ' +
+                     p2[0].toFixed(2) + ' ' + p2[1].toFixed(2) + ' ';
         }
-        bandD += 'L' + (last * xStep).toFixed(2) + ' ' + h + ' Z';
+    }
+    // ناحیه (band) زیر خط — از اول تا آخر نقطه معتبر، با همان منحنی نرم.
+    let bandD = '';
+    if (validIdx.length >= 2) {
+        const pts = validIdx.map(function(i){ return pt(i, vals[i]); });
+        const tension = 0.2;
+        bandD = 'M' + pts[0][0].toFixed(2) + ' ' + h + ' ';
+        bandD += 'L' + pts[0][0].toFixed(2) + ' ' + pts[0][1].toFixed(2) + ' ';
+        for (let i = 0; i < pts.length - 1; i++) {
+            const p0 = pts[i - 1] || pts[i];
+            const p1 = pts[i];
+            const p2 = pts[i + 1];
+            const p3 = pts[i + 2] || p2;
+            const c1x = p1[0] + (p2[0] - p0[0]) * tension;
+            const c1y = p1[1] + (p2[1] - p0[1]) * tension;
+            const c2x = p2[0] - (p3[0] - p1[0]) * tension;
+            const c2y = p2[1] - (p3[1] - p1[1]) * tension;
+            bandD += 'C' + c1x.toFixed(2) + ' ' + c1y.toFixed(2) + ' ' +
+                     c2x.toFixed(2) + ' ' + c2y.toFixed(2) + ' ' +
+                     p2[0].toFixed(2) + ' ' + p2[1].toFixed(2) + ' ';
+        }
+        bandD += 'L' + pts[pts.length-1][0].toFixed(2) + ' ' + h + ' Z';
     }
     // خطوط شبکه افقی (۳ خط)
     let grid = '';
@@ -34358,8 +34427,8 @@ function _meteoLineChart(values, color, bandColor, label, yMin, yMax) {
         '<div class="meteo-chart-label">' + escapeHtml(label) + '</div>' +
         '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
         grid +
-        (bandD ? '<path d="' + bandD + '" fill="' + bandColor + '" opacity="0.25"/>' : '') +
-        '<path d="' + pathD + '" fill="none" stroke="' + color + '" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+        (bandD ? '<path d="' + bandD + '" fill="' + bandColor + '" opacity="0.22"/>' : '') +
+        '<path d="' + pathD + '" fill="none" stroke="' + color + '" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
         dots +
         '</svg>' +
         '<span class="axis-text" style="position:absolute;right:2px;top:2px;">' + escapeHtml(yHiTxt) + '</span>' +
@@ -34407,12 +34476,14 @@ function renderMeteogram15(daily15, table) {
     const tMin = daily15.map(function(d){ return d.tMin; });
     const precip = daily15.map(function(d){ return d.precip; });
     // ردیف روزها
+    // 🔧 v289.43 (الزام کاربر: «روزهای هفته اول اسم روز مثلاً چ به جای چهارشنبه»):
+    //   حرف اول روز هفته (ی/د/س/چ/پ/ج/ش) + عدد روز شمسی.
     let daysHtml = '<div class="meteo-days">';
     for (let i = 0; i < n; i++) {
         const d = daily15[i];
         const active = (i === selIdx) ? ' active' : '';
         daysHtml += '<div class="meteo-day' + active + '" onclick="meteoSelectDay(' + i + ', ' + n + ')">' +
-            '<div class="d-name">' + escapeHtml(_meteoFaDayName(d.date).slice(0,5)) + '</div>' +
+            '<div class="d-name">' + escapeHtml(_meteoFaDayShort(d.date)) + '</div>' +
             '<div class="d-num">' + _meteoFaDayNum(d.date) + '</div>' +
             '</div>';
     }
