@@ -1544,6 +1544,37 @@ body { padding-bottom: 30px; padding-top: 62px; /* 🔧 v151: فضا برای ه
 .weather-hint { font-size: 11px; color: #666; margin: 4px 0; line-height: 1.5; }
 
 /* ════════════════════════════════════════════════════════════════
+   🔧 v289.42: متئوگرام ۱۵ روزه (مثل برنامه Meteogram) — زیر ۴ باکس
+   سه نمودار پشت‌سرهم: بیشینه دما (قرمز)، کمینه دما (بنفش)، بارش (آبی)
+   + ردیف تاریخ‌های قابل انتخاب در بالا + جدول جزئیات روز انتخاب‌شده.
+   ════════════════════════════════════════════════════════════════ */
+.meteo-wrap { background:#0f1115; border-radius:12px; padding:10px 8px 8px; margin:10px 0; color:#e8eaed; font-size:11px; }
+.meteo-title { font-size:12px; font-weight:700; color:#fff; margin:0 4px 6px; display:flex; align-items:center; gap:6px; }
+.meteo-days { display:grid; grid-template-columns:repeat(15,1fr); gap:1px; margin:0 2px 4px; }
+.meteo-day { text-align:center; padding:3px 0; border-radius:4px; cursor:pointer; line-height:1.3; }
+.meteo-day .d-name { font-size:9px; color:#9aa0a6; }
+.meteo-day .d-num { font-size:11px; font-weight:700; color:#e8eaed; }
+.meteo-day.active { background:#1f6feb; }
+.meteo-day.active .d-name, .meteo-day.active .d-num { color:#fff; }
+.meteo-day:hover { background:rgba(31,111,235,0.3); }
+.meteo-chart { position:relative; height:64px; margin:6px 2px 2px; border-bottom:1px solid #2a2d33; }
+.meteo-chart-label { position:absolute; left:2px; top:2px; font-size:9px; color:#9aa0a6; z-index:2; }
+.meteo-chart svg { width:100%; height:100%; display:block; }
+.meteo-chart .grid-line { stroke:#2a2d33; stroke-width:0.5; }
+.meteo-chart .axis-text { fill:#9aa0a6; font-size:8px; }
+.meteo-detail { margin:8px 4px 2px; border-top:1px solid #2a2d33; padding-top:6px; }
+.meteo-detail-title { font-size:11px; font-weight:700; color:#fff; margin-bottom:4px; }
+.meteo-detail-grid { display:grid; grid-template-columns:1fr auto auto; gap:4px 8px; font-size:11px; }
+.meteo-detail-grid .lbl { color:#9aa0a6; }
+.meteo-detail-grid .val { color:#fff; font-weight:600; text-align:right; }
+.meteo-detail-grid .rng { color:#9aa0a6; font-size:10px; text-align:right; }
+@media (max-width:480px) {
+  .meteo-day .d-name { font-size:8px; }
+  .meteo-day .d-num { font-size:10px; }
+  .meteo-chart { height:52px; }
+}
+
+/* ════════════════════════════════════════════════════════════════
    🔧 v287.9-۲: استایل منوی «بازار جهانی»
    ════════════════════════════════════════════════════════════════ */
 .gm-card { background: #fff; border: 1px solid #e0e0e0; border-radius: 12px; padding: 12px; margin: 8px 0; box-shadow: 0 2px 6px rgba(0,0,0,0.07); }
@@ -9456,6 +9487,24 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.42-2026-12-09 — تیک رویدادها واقعاً فوری + متئوگرام ۱۵ روزه:
+//   الف) رویدادهای جهانی — اعمال فوری تیک/نام (اصلاح v289.41 که کار نکرد):
+//      مشکل v289.41: evPrefsSave debounce را اضافه کردیم ولی evServerAll فقط
+//      وقتی invoke می‌شد که force/TTL/namesChanged باشد — تیک‌ها در شرط نبودند
+//      → وقتی تیک عوض می‌شد ولی TTL نگذشته بود، invoke skip می‌شد («فراخوانی
+//      سروری لازم نبود») و purgeDisabled اجرا نمی‌شد. رفع v289.42:
+//      ۱) prefsChanged به شرط invoke اضافه شد — تیک TTL را دور می‌زند.
+//      ۲) lastPull حالا prefs را هم ذخیره می‌کند تا تغییر تیک detect شود.
+//      ۳) evSrvClientMirror حالا حتی با ۰ رویداد اجرا می‌شود (قبلاً return
+//         زودهنگام مانع می‌شد) تا تسک‌های یتیم (منبع غیرفعال) پاک شوند.
+//   ب) متئوگرام ۱۵ روزه زیر ۴ باکس (مثل برنامه Meteogram):
+//      ۱) fetchWeatherTemps حالا daily=...&forecast_days=16 هم می‌گیرد.
+//      ۲) renderMeteogram15: سه نمودار پشت‌سرهم (بیشینه دما قرمز، کمینه دما
+//         بنفش، بارش آبی) + ردیف ۱۵ روز قابل انتخاب + جدول جزئیات روز انتخاب‌شده.
+//      ۳) کاربر روی هر روز ضربه می‌زند → جزئیات آن (دما/بارش/احتمال/وضعیت)
+//         در جدول پایین می‌آید. انتخاب در localStorage ذخیره می‌شود.
+//      ۴) تم تیره (#0f1115) شبیه برنامه اصلی Meteogram.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.41-2026-12-09 — رفع HTTP 500 جستجوی کالا + تیک رویدادها بلافاصله:
 //   الف) جستجوی کالا «Failed to fetch» (HTTP 500 در edge function v2896):
 //      علت واقعی: ReferenceError (TDZ) — siteCatalogQueries و googleErrors.push
@@ -10043,7 +10092,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.41-2026-12-09-product-search-tdz-fix-ev-ticks-immediate';
+const APP_VERSION = 'v289.42-2026-12-09-ev-ticks-immediate-v2-meteogram-15days';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -24981,11 +25030,11 @@ async function evServerAll(force) {
         try { evSrvAutoJoin(); } catch(e) {}
         // v282.4: آخرین فراخوانی = JSON {at, tennis, snooker} — اگر نام بازیکن
         // عوض شده باشد، TTL ۳۰ دقیقه دور زده می‌شود و تازه‌خوانی با نام جدید می‌رود
-        let lastPull = { at: 0, tennis: '', snooker: '' };
+        let lastPull = { at: 0, tennis: '', snooker: '', prefs: '' };
         try {
-            const _lp = JSON.parse(localStorage.getItem(EVSRV_LAST_KEY) || '{"at":0,"tennis":"","snooker":""}');
-            if (typeof _lp === 'number') lastPull = { at: _lp, tennis: '', snooker: '' };   // قالب عددی قدیمی
-            else if (_lp && typeof _lp === 'object') lastPull = { at: _lp.at || 0, tennis: String(_lp.tennis || ''), snooker: String(_lp.snooker || '') };
+            const _lp = JSON.parse(localStorage.getItem(EVSRV_LAST_KEY) || '{"at":0,"tennis":"","snooker":"","prefs":""}');
+            if (typeof _lp === 'number') lastPull = { at: _lp, tennis: '', snooker: '', prefs: '' };   // قالب عددی قدیمی
+            else if (_lp && typeof _lp === 'object') lastPull = { at: _lp.at || 0, tennis: String(_lp.tennis || ''), snooker: String(_lp.snooker || ''), prefs: String(_lp.prefs || '') };
         } catch(e) {}
         const tnInp = document.getElementById('evTennisName');
         const wkInp = document.getElementById('evWstName');
@@ -24994,11 +25043,21 @@ async function evServerAll(force) {
         if (!tennisQ) { try { tennisQ = localStorage.getItem(EV_TENNIS_NAME_KEY) || ''; } catch(e) {} }
         if (!snookerQ) { try { snookerQ = localStorage.getItem(EV_WST_NAME_KEY) || ''; } catch(e) {} }
         const namesChanged = (tennisQ !== lastPull.tennis) || (snookerQ !== lastPull.snooker);
+        // 🔧 v289.42 (الزام کاربر: «اعمال تیک ها و تغییر نام فوری را نمیبینم»):
+        //   تیک‌ها هم در شرط invoke هستند. اگر تیک عوض شده، TTL دور زده می‌شود و
+        //   سرور purgeDisabled را اجرا می‌کند تا رویدادهای منبع غیرفعال پاک شوند.
+        const _curPrefs = JSON.stringify(evPrefsLoad());
+        const prefsChanged = (_curPrefs !== lastPull.prefs);
         // ① invoke — 🔧 v283.0: با فشار دستی دکمه (force=true) هر بار همهٔ
         // جستجوها در فضای سرور انجام می‌شود (TTL دور زده می‌شود)؛ مسیرهای
         // خودکار (باز شدن پنل/تغییر نام) همان TTL را دارند
-        if (force || Date.now() - lastPull.at > EVSRV_TTL || namesChanged) {
+        // 🔧 v289.42 (الزام کاربر: «اعمال تیک ها و تغییر نام فوری را نمیبینم»):
+        //   تیک‌ها هم TTL را دور می‌زنند. وقتی کاربر تیک یک منبع را عوض می‌کند،
+        //   سرور بلافاصله invoke می‌شود، purgeDisabled رویدادهای منبع غیرفعال را
+        //   پاک می‌کند، و evSrvClientMirror تسک‌های یتیم را از گروه پاک می‌کند.
+        if (force || Date.now() - lastPull.at > EVSRV_TTL || namesChanged || prefsChanged) {
             if (namesChanged) evLog('🔄 نام‌ها عوض شد — به‌روزرسانی تازهٔ سرور با نام‌های جدید …', true);
+            if (prefsChanged && !namesChanged) evLog('🔄 تیک منابع عوض شد — به‌روزرسانی تازهٔ سرور (پاک‌سازی منابع غیرفعال) …', true);
             // 🔧 v289.25 (الزام کاربر): لاگ همهٔ ۴ بخش (تنیس/اسنوکر/NBA/فوتبال)
             //   را نشان می‌دهد، نه فقط تنیس/اسنوکر. همهٔ نام‌های پیش‌فرض در لاگ
             //   و در تابع سروری از همان ثابت‌های انگلیسی می‌آیند — دیگر هیچ
@@ -25013,7 +25072,7 @@ async function evServerAll(force) {
             evLog('📡 فراخوانی سروری تابع ev-sync — جستجو با: 🎾 تنیس «' + (tennisQ || EV_TENNIS_DEFAULT_NAME) + '» / 🎱 اسنوکر «' + (snookerQ || EV_WST_DEFAULT_NAME) + '» / 🏀 بسکتبال «' + _nbaT + '» / ⚽ فوتبال «' + _fbT + '» / 🏳️ تیم ملی «' + _natT + '»', true);
             const inv = await evSrvInvoke(tennisQ, snookerQ);
             if (inv.ok) {
-                try { localStorage.setItem(EVSRV_LAST_KEY, JSON.stringify({ at: Date.now(), tennis: tennisQ, snooker: snookerQ })); } catch(e) {}
+                try { localStorage.setItem(EVSRV_LAST_KEY, JSON.stringify({ at: Date.now(), tennis: tennisQ, snooker: snookerQ, prefs: _curPrefs })); } catch(e) {}
                 evLog('✅ سرور ' + toPersianNumber(inv.n_total || 0) + ' رویداد خواند و ' + toPersianNumber(inv.n_saved || 0) + ' ردیف را در گروه شبکه‌ای شما ذخیره/به‌روز کرد', true);
                 (inv.logs || []).slice(0, 6).forEach(function(l) { evLog('   • ' + l, false); });
                 // 🔧 v283.0/v283.3: نتایج دستی آنتن/آپارات با تنظیمات شما — در پایین صفحه
@@ -25072,12 +25131,25 @@ async function evServerAll(force) {
         rows = evApplyWantedFilters(rows);
         evLog('🔎 بعد از فیلتر شما: ' + toPersianNumber(rows.length) + ' رویداد', true);
         // ④ رندر انباشتی همان فهرست
-        if (!rows.length) { evLog('⚠️ رویدادی مطابق فیلتر شما نبود (جدول سرور یا تنیسِ بدون مسابقه) — پیام صادقانه', true); showToast('سروری: موردی نبود'); return; }
+        // 🔧 v289.42 (الزام کاربر: «بلافاصله در گروه دیده شود»): حتی اگر رویدادی
+        //   مطابق فیلتر نبود (یا همه قبلاً اضافه شده بود)، mirror اجرا می‌شود تا
+        //   تسک‌های یتیم (منبع غیرفعال) از گروه پاک شوند. قبلاً return زودهنگام
+        //   مانع mirror می‌شد.
+        if (!rows.length) {
+            evLog('⚠️ رویدادی مطابق فیلتر شما نبود — اما mirror اجرا می‌شود تا تسک‌های یتیم پاک شوند', true);
+            showToast('سروری: موردی نبود، اما گروه همگام شد');
+            try { await evSrvClientMirror(); } catch(eM) {}
+            return;
+        }
         const fresh = evFreshRows(rows, _evResults);
-        if (!fresh.length) { evLog('⚠️ مورد جدیدی نبود — همهٔ رویدادهای سروری قبلاً در فهرست یا گروه «رویدادها» هستند (پیام صادقانه)', true); showToast('سروری: مورد جدیدی نبود'); }
-        _evResults = _evResults.concat(fresh);
-        evRenderResults();
-        evScrollListIntoView();
+        if (!fresh.length) {
+            evLog('⚠️ مورد جدیدی نبود — همهٔ رویدادهای سروری قبلاً در فهرست یا گروه «رویدادها» هستند', true);
+            showToast('سروری: مورد جدیدی نبود');
+        } else {
+            _evResults = _evResults.concat(fresh);
+            evRenderResults();
+            evScrollListIntoView();
+        }
         // 🔧 v289.28: mirror سمت کلاینت — تسک‌های آینه را در گروه «رویدادها» بساز
         //   تا واقعاً در گروه دیده شوند (مستقل از service_role سرور).
         evLog('🛰️ ساخت تسک‌های آینه در گروه «رویدادها (شبکه‌ای)» …', true);
@@ -33750,7 +33822,11 @@ async function fetchWeatherTemps(lat, lon) {
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat)
         + '&longitude=' + encodeURIComponent(lon)
         // 🔧 v289.40: forecast_days=3 تا امروز + فردا + پس‌فردا پوشش داده شود.
-        + '&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=3';
+        + '&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=3'
+        // 🔧 v289.42 (الزام کاربر: متئوگرام ۱۵ روزه زیر ۴ باکس): دادهٔ daily
+        //   برای ۱۶ روز (امروز + ۱۵ روز آینده). متغیرها: بیشینه/کمینه دما،
+        //   کد وضعیت هوا (WMO)، مجموع بارش (mm)، احتمال بارش (%).
+        + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&forecast_days=16';
     const res = await fetch(url);
     if (!res.ok) throw new Error('خطای Open-Meteo: ' + res.status);
     const data = await res.json();
@@ -33811,7 +33887,25 @@ async function fetchWeatherTemps(lat, lon) {
         isTomorrow: isTomorrow,
         todayLocal: todayLocal,
         tomorrowLocal: tomorrowLocal,
-        dayAfterLocal: dayAfterLocal
+        dayAfterLocal: dayAfterLocal,
+        // 🔧 v289.42: دادهٔ daily برای متئوگرام ۱۵ روزه. آرایه‌ای از شیءها:
+        //   {date, wmo, tMax, tMin, precip, prob}. فقط ۱۵ روز آینده (امروز + ۱۴).
+        daily15: (function() {
+            const d = data.daily;
+            if (!d || !d.time || !d.time.length) return [];
+            const out = [];
+            for (let i = 0; i < d.time.length && i < 15; i++) {
+                out.push({
+                    date: d.time[i],
+                    wmo: (d.weather_code != null) ? d.weather_code[i] : null,
+                    tMax: (d.temperature_2m_max != null) ? d.temperature_2m_max[i] : null,
+                    tMin: (d.temperature_2m_min != null) ? d.temperature_2m_min[i] : null,
+                    precip: (d.precipitation_sum != null) ? d.precipitation_sum[i] : 0,
+                    prob: (d.precipitation_probability_max != null) ? d.precipitation_probability_max[i] : null
+                });
+            }
+            return out;
+        })()
     };
 }
 
@@ -34118,6 +34212,12 @@ function renderWeatherPanel() {
         const _localHour = parseInt((_now.getHours ? _now.getHours() : new Date(_now).getHours()), 10) || 0;
         const headerUses = (_localHour >= 18) ? 'فردا' : 'امروز';
         html += '<div class="weather-hint" style="margin-top:6px;">هر دو ردیف (امروز و فردا) در هر آپدیت همزمان به‌روزرسانی می‌شوند. هدرِ بالای برنامه: قبل از ۱۸:۰۰ از باکس‌های «امروز» می‌خواند، از ۱۸:۰۰ تا ۲۴:۰۰ از باکس‌های «فردا». اکنون هدر از «' + headerUses + '» می‌خواند.</div>';
+        // 🔧 v289.42 (الزام کاربر: متئوگرام ۱۵ روزه زیر ۴ باکس): سه نمودار
+        //   پشت‌سرهم (بیشینه دما قرمز، کمینه دما بنفش، بارش آبی) + ردیف تاریخ‌های
+        //   قابل انتخاب + جدول جزئیات روز انتخاب‌شده. طراحی شبیه برنامه Meteogram.
+        if (ct.daily15 && ct.daily15.length) {
+            html += renderMeteogram15(ct.daily15, s.table);
+        }
     }
     html += '<button class="btn btn-primary" style="margin:4px 0;" onclick="saveWeatherLocation()">💾 ذخیرهٔ لوکیشن و گرفتن دما</button>';
     if (hasLoc) {
@@ -34161,6 +34261,195 @@ function resetWeatherTable() {
     refreshWeatherHeader();
     renderWeatherPanel();
     showToast('✅ جدول دما به پیش‌فرض بازنشانی شد');
+}
+
+// 🔧 v289.42 (الزام کاربر: متئوگرام ۱۵ روزه زیر ۴ باکس — مثل برنامه Meteogram):
+//   سه نمودار پشت‌سرهم (بیشینه دما قرمز، کمینه دما بنفش، بارش آبی) + ردیف
+//   تاریخ‌های قابل انتخاب + جدول جزئیات روز انتخاب‌شده. کاربر روی هر روز
+//   ضربه می‌زند تا جزئیات آن (دما/بارش/احتمال/وضعیت) در جدول پایین بیاید.
+//   روز فعال در localStorage ('meteo_sel_idx') ذخیره می‌شود تا بعد از رفرش
+//   پنل انتخاب کاربر باقی بماند.
+const METEO_SEL_KEY = 'meteo_selected_day_idx';
+function _meteoSelIdx(n) {
+    let i = 0;
+    try { i = parseInt(localStorage.getItem(METEO_SEL_KEY) || '0', 10) || 0; } catch(e) {}
+    if (i < 0 || i >= n) i = 0;
+    return i;
+}
+function _meteoFaDayName(dateStr) {
+    // dateStr = 'YYYY-MM-DD'. نام روز هفته فارسی.
+    const days = ['یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه','شنبه'];
+    try {
+        const parts = dateStr.split('-');
+        const dt = new Date(parseInt(parts[0]), parseInt(parts[1])-1, parseInt(parts[2]));
+        return days[dt.getDay()];
+    } catch(e) { return ''; }
+}
+function _meteoFaDayNum(dateStr) {
+    // عدد روز ماه شمسی (تقریبی از میلادی — Open-Meteo تاریخ میلادی می‌دهد).
+    // برای نمایش خلاصه، از روز ماه میلادی استفاده می‌کنیم (سادگی + دقت کافی).
+    try {
+        const parts = dateStr.split('-');
+        return toPersianDigits(parseInt(parts[2], 10));
+    } catch(e) { return ''; }
+}
+// ساخت SVG یک نمودار خطی با محدوده رنگی. values = آرایه عدد. color = رنگ خط.
+// bandColor = رنگ ناحیه شفاف زیر خط. label = عنوان نمودار.
+function _meteoLineChart(values, color, bandColor, label, yMin, yMax) {
+    const n = values.length;
+    if (!n) return '';
+    const w = 100, h = 100;   // viewBox؛ SVG با width:100% مقیاس می‌شود.
+    const vals = values.map(function(v){ return (v==null || isNaN(v)) ? null : v; });
+    // محدوده y: از داده، با padding.
+    const finite = vals.filter(function(v){ return v != null; });
+    if (!finite.length) return '<div class="meteo-chart"><div class="meteo-chart-label">' + escapeHtml(label) + ' — داده نداریم</div></div>';
+    let lo = (yMin != null) ? yMin : Math.min.apply(null, finite);
+    let hi = (yMax != null) ? yMax : Math.max.apply(null, finite);
+    if (lo === hi) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * 0.15;
+    lo -= pad; hi += pad;
+    const range = hi - lo || 1;
+    const xStep = n > 1 ? w / (n - 1) : 0;
+    function pt(i, v) {
+        if (v == null) return null;
+        const x = i * xStep;
+        const y = h - ((v - lo) / range) * h;
+        return [x, y];
+    }
+    // خط اصلی
+    let pathD = '';
+    let bandD = '';
+    let firstValid = true;
+    for (let i = 0; i < n; i++) {
+        const p = pt(i, vals[i]);
+        if (!p) { firstValid = true; continue; }
+        pathD += (firstValid ? 'M' : 'L') + p[0].toFixed(2) + ' ' + p[1].toFixed(2) + ' ';
+        firstValid = false;
+    }
+    // ناحیه (band) زیر خط — از اول تا آخر نقطه معتبر، پایین نمودار.
+    const validIdx = [];
+    for (let i = 0; i < n; i++) { if (vals[i] != null) validIdx.push(i); }
+    if (validIdx.length >= 2) {
+        const first = validIdx[0], last = validIdx[validIdx.length-1];
+        bandD = 'M' + (first * xStep).toFixed(2) + ' ' + h + ' ';
+        for (let i = 0; i < validIdx.length; i++) {
+            const p = pt(validIdx[i], vals[validIdx[i]]);
+            bandD += 'L' + p[0].toFixed(2) + ' ' + p[1].toFixed(2) + ' ';
+        }
+        bandD += 'L' + (last * xStep).toFixed(2) + ' ' + h + ' Z';
+    }
+    // خطوط شبکه افقی (۳ خط)
+    let grid = '';
+    for (let g = 1; g < 3; g++) {
+        const y = (h / 3) * g;
+        grid += '<line class="grid-line" x1="0" y1="' + y.toFixed(1) + '" x2="' + w + '" y2="' + y.toFixed(1) + '"/>';
+    }
+    // نقاط روی خط
+    let dots = '';
+    for (let i = 0; i < n; i++) {
+        const p = pt(i, vals[i]);
+        if (!p) continue;
+        dots += '<circle cx="' + p[0].toFixed(2) + '" cy="' + p[1].toFixed(2) + '" r="1.2" fill="' + color + '"/>';
+    }
+    // برچسب‌های محور y (min/max)
+    const yLoTxt = (Math.round(lo)) + '°';
+    const yHiTxt = (Math.round(hi)) + '°';
+    return '<div class="meteo-chart">' +
+        '<div class="meteo-chart-label">' + escapeHtml(label) + '</div>' +
+        '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+        grid +
+        (bandD ? '<path d="' + bandD + '" fill="' + bandColor + '" opacity="0.25"/>' : '') +
+        '<path d="' + pathD + '" fill="none" stroke="' + color + '" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"/>' +
+        dots +
+        '</svg>' +
+        '<span class="axis-text" style="position:absolute;right:2px;top:2px;">' + escapeHtml(yHiTxt) + '</span>' +
+        '<span class="axis-text" style="position:absolute;right:2px;bottom:2px;">' + escapeHtml(yLoTxt) + '</span>' +
+        '</div>';
+}
+// نمودار میله‌ای برای بارش.
+function _meteoBarChart(values, color, label) {
+    const n = values.length;
+    if (!n) return '';
+    const w = 100, h = 100;
+    const vals = values.map(function(v){ return (v==null || isNaN(v)) ? 0 : v; });
+    const max = Math.max.apply(null, vals.concat([1]));   // حداقل ۱ برای مقیاس
+    const barW = w / n;
+    let bars = '';
+    let grid = '';
+    for (let g = 1; g < 3; g++) {
+        const y = (h / 3) * g;
+        grid += '<line class="grid-line" x1="0" y1="' + y.toFixed(1) + '" x2="' + w + '" y2="' + y.toFixed(1) + '"/>';
+    }
+    for (let i = 0; i < n; i++) {
+        const bh = (vals[i] / max) * h;
+        const x = i * barW;
+        const y = h - bh;
+        bars += '<rect x="' + (x + barW*0.15).toFixed(2) + '" y="' + y.toFixed(2) +
+            '" width="' + (barW*0.7).toFixed(2) + '" height="' + bh.toFixed(2) +
+            '" fill="' + color + '" rx="0.5"/>';
+    }
+    const yHiTxt = max.toFixed(1) + 'mm';
+    return '<div class="meteo-chart">' +
+        '<div class="meteo-chart-label">' + escapeHtml(label) + '</div>' +
+        '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none">' +
+        grid + bars +
+        '</svg>' +
+        '<span class="axis-text" style="position:absolute;right:2px;top:2px;">' + escapeHtml(yHiTxt) + '</span>' +
+        '<span class="axis-text" style="position:absolute;right:2px;bottom:2px;">0</span>' +
+        '</div>';
+}
+function renderMeteogram15(daily15, table) {
+    if (!daily15 || !daily15.length) return '';
+    const n = daily15.length;
+    const selIdx = _meteoSelIdx(n);
+    // داده برای نمودارها
+    const tMax = daily15.map(function(d){ return d.tMax; });
+    const tMin = daily15.map(function(d){ return d.tMin; });
+    const precip = daily15.map(function(d){ return d.precip; });
+    // ردیف روزها
+    let daysHtml = '<div class="meteo-days">';
+    for (let i = 0; i < n; i++) {
+        const d = daily15[i];
+        const active = (i === selIdx) ? ' active' : '';
+        daysHtml += '<div class="meteo-day' + active + '" onclick="meteoSelectDay(' + i + ', ' + n + ')">' +
+            '<div class="d-name">' + escapeHtml(_meteoFaDayName(d.date).slice(0,5)) + '</div>' +
+            '<div class="d-num">' + _meteoFaDayNum(d.date) + '</div>' +
+            '</div>';
+    }
+    daysHtml += '</div>';
+    // نمودارها
+    const chartMax = _meteoLineChart(tMax, '#ef4444', '#ef4444', 'بیشینه دما (°س)', null, null);
+    const chartMin = _meteoLineChart(tMin, '#a855f7', '#a855f7', 'کمینه دما (°س)', null, null);
+    const chartPrecip = _meteoBarChart(precip, '#3b82f6', 'بارش (mm)');
+    // جدول جزئیات روز انتخاب‌شده
+    const sel = daily15[selIdx];
+    const wInfo = weatherCodeInfo(sel.wmo);
+    const dName = _meteoFaDayName(sel.date);
+    const dNum = _meteoFaDayNum(sel.date);
+    let detailHtml = '<div class="meteo-detail">' +
+        '<div class="meteo-detail-title">' + escapeHtml(dName + ' ' + dNum) + (wInfo ? ' — ' + wInfo.icon + ' ' + escapeHtml(wInfo.label) : '') + '</div>' +
+        '<div class="meteo-detail-grid">' +
+            '<span class="lbl">بیشینه دما</span><span class="val" style="color:#ef4444">' + (sel.tMax!=null ? toPersianDigits(_floorTemp(sel.tMax))+'°' : '—') + '</span><span class="rng"></span>' +
+            '<span class="lbl">کمینه دما</span><span class="val" style="color:#a855f7">' + (sel.tMin!=null ? toPersianDigits(_floorTemp(sel.tMin))+'°' : '—') + '</span><span class="rng"></span>' +
+            '<span class="lbl">بارش</span><span class="val" style="color:#3b82f6">' + (sel.precip!=null ? toPersianDigits(sel.precip.toFixed(1)) + ' mm' : '—') + '</span><span class="rng"></span>' +
+            '<span class="lbl">احتمال بارش</span><span class="val">' + (sel.prob!=null ? toPersianDigits(sel.prob) + '٪' : '—') + '</span><span class="rng"></span>' +
+            '</div></div>';
+    return '<div class="meteo-wrap">' +
+        '<div class="meteo-title">📅 پیش‌بینی ۱۵ روزه (متئوگرام)</div>' +
+        daysHtml + chartMax + chartMin + chartPrecip + detailHtml +
+        '</div>';
+}
+// 🔧 v289.42: انتخاب روز در متئوگرام — کاربر روی هر روز ضربه می‌زند تا
+//   جزئیات آن در جدول پایین بیاید. انتخاب در localStorage ذخیره می‌شود.
+function meteoSelectDay(idx, n) {
+    try { localStorage.setItem(METEO_SEL_KEY, String(idx)); } catch(e) {}
+    // فقط متئوگرام را re-render کن (نه کل پنل) تا نقشه دوباره لود نشود.
+    const wrap = document.querySelector('.meteo-wrap');
+    if (!wrap) { renderWeatherPanel(); return; }
+    const s = getWeatherState();
+    if (s.cachedTemps && s.cachedTemps.daily15) {
+        wrap.outerHTML = renderMeteogram15(s.cachedTemps.daily15, s.table);
+    }
 }
 
 function renderWeatherTable() {
