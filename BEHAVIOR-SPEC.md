@@ -5956,6 +5956,13 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.40 (۱۴۰۵ آذر ۱۹) — هواشناسی: ۴ باکس (۲ امروز + ۲ فردا) + هدر از ۶pm
+#   ۱) fetchWeatherTemps: هم today و هم tomorrow دما/کد می‌گیرد (۸ فیلد جدید + backward-compat).
+#   ۲) renderWeatherPanel: ۴ باکس در ۲ ردیف (امروز + فردا)، همزمان آپدیت.
+#   ۳) applyWeatherHeader: <۱۸:۰۰ از today، ≥۱۸:۰۰ از tomorrow. activeCode06/15 بر اساس ساعت.
+#   ۴) refreshWeatherHeader: از state بر اساس ساعت. تایمر ۶۰s: نیمه‌شب + مرز ۱۸:۰۰.
+#   rollover نیمه‌شب: fetch با تاریخ محلی جدید → امروز=روز جاری، فردا=فردای جدید.
+#
 ### v289.39 (۱۴۰۵ آذر ۱۸) — رفع «failed to fetch» (timeout فاز discover)
 #   علت: v289.38 هر پک ۴۱۰s > ۱۲۰s timeout → failed to fetch.
 #   راه‌حل: هر پک سبک — ۸ صفحه گوگل (~۸۰s worst-case). پک ۰: عمومی+DDG+scraping.

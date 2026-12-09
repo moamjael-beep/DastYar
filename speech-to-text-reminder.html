@@ -9456,6 +9456,29 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.40-2026-12-09 — هواشناسی: ۴ باکس (۲ امروز + ۲ فردا) + هدر از ۶pm:
+//   (الزام کاربر: «در منوی هواشناسی همزمان دو باکس هوای فردا زیر دو باکس هوای
+//   امروز میخواهم که در هر آپدیت هر دو آپدیت میشوند و فقط از ساعت ۶ بعد از ظهر
+//   هرروز هدر برنامه اطلاعات را از باکس‌های فردا بر میدارد تا ۶ بعد از ظهر فردای
+//   آن. در این بین بعد از ساعت ۲۴ داده‌های باکس امروز میشود داده‌های روز جاری
+//   جدید که چند دقیقه پیش در باکس‌های زیری بوده و باکس‌های فردا داده‌های فردای
+//   جدید را نمایش میدهند»)
+//   ۱) fetchWeatherTemps: هم امروز و هم فردا دما (۶صبح + ۳بعدازظهر) را می‌گیرد.
+//      فیلدهای جدید: temp06Today/temp15Today/code06Today/code15Today و
+//      temp06Tomorrow/temp15Tomorrow/code06Tomorrow/code15Tomorrow. backward-compat
+//      با temp06/temp15 (بر اساس ساعت) حفظ شد.
+//   ۲) renderWeatherPanel: ۴ باکس در ۲ ردیف — ردیف ۱ = امروز (۶صبح + ۳بعدازظهر)،
+//      ردیف ۲ = فردا (۶صبح + ۳بعدازظهر). هر دو ردیف همزمان آپدیت می‌شوند.
+//   ۳) applyWeatherHeader: قبل از ۱۸:۰۰ از دما/کدهای today می‌خواند، از ۱۸:۰۰ تا
+//      ۲۴:۰۰ از tomorrow. activeCode06/activeCode15 بر اساس ساعت انتخاب می‌شوند.
+//   ۴) refreshWeatherHeader: هدر را از state کش‌شده بر اساس ساعت بازمی‌سازد.
+//   ۵) تایمر ۶۰s در bindWeatherAutoRefresh: هم نیمه‌شب (تغییر تاریخ) و هم مرز ۱۸:۰۰
+//      را چک می‌کند. در هر تغییر، fetch تازه + refreshWeatherHeader.
+//   ۶) refreshWeatherData: بعد از fetch، refreshWeatherHeader را صدا می‌زند (به‌جای
+//      applyWeatherHeader مستقیم) تا منطق بر اساس ساعت یکپارچه باشد.
+//   rollover نیمه‌شب: fetchWeatherTemps با تاریخ محلی جدید صدا زده می‌شود → «امروز»
+//   = داده‌های روز جاری جدید، «فردا» = فردای جدید. خودکار.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.39-2026-12-08 — رفع «failed to fetch» (timeout فاز discover):
 //   علت: v289.38 هر پک ۶ کوئری × ۶ صفحه = ۳۶ صفحه گوگل (~۳۶۰s) + DDG رسمی (~۲۴s)
 //   + scraping (~۱۸s) = ~۴۱۰s > ۱۲۰s timeout کلاینت → failed to fetch.
@@ -10001,7 +10024,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.39-2026-12-08-lightweight-packs-fix-timeout';
+const APP_VERSION = 'v289.40-2026-12-09-weather-4-boxes-today-tomorrow-header';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -33692,7 +33715,7 @@ function weatherCodeInfo(code) {
 async function fetchWeatherTemps(lat, lon) {
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat)
         + '&longitude=' + encodeURIComponent(lon)
-        // 🔧 v289.31: forecast_days=3 تا بعد از ۱۸:۰۰ فردا پوشش داده شود.
+        // 🔧 v289.40: forecast_days=3 تا امروز + فردا + پس‌فردا پوشش داده شود.
         + '&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=3';
     const res = await fetch(url);
     if (!res.ok) throw new Error('خطای Open-Meteo: ' + res.status);
@@ -33711,32 +33734,50 @@ async function fetchWeatherTemps(lat, lon) {
     // امروز محلی = اولین تاریخ در پاسخ (چون timezone=auto).
     const todayLocal = uniqueDates[0] || times[0].slice(0, 10);
     const tomorrowLocal = uniqueDates[1] || todayLocal;
-    // 🔧 v289.31 (الزام کاربر: «هنوز هواشناسی از ساعت ۶ بعد از ظهر آب و هوای
-    //   فردا را پیدا نمیکند و نمایش نمیدهد»): بعد از ساعت ۱۸:۰۰ محلی،
-    //   refDate = فردا و isTomorrow = true. قبل از ۱۸:۰۰، refDate = امروز.
-    //   این منطق «امروز/فردا» است که کاربر انتظار دارد.
+    const dayAfterLocal = uniqueDates[2] || tomorrowLocal;
+    // ═══ 🔧 v289.40 (الزام کاربر): ۴ باکس — هم امروز و هم فردا دما می‌گیریم.
+    //   پنل همیشه ۴ باکس نشان می‌دهد (۲ امروز + ۲ فردا). هدر فقط بر اساس ساعت
+    //   یکی از این دو را انتخاب می‌کند: <۱۸:۰۰ → امروز؛ ≥۱۸:۰۰ → فردا.
+    //   بعد از نیمه‌شب، «امروز» = تاریخ جدید (که قبلاً «فردا» بود) و «فردا» =
+    //   تاریخ پس‌فردا. چون fetchWeatherTemps هر بار با تاریخ محلی فعلی صدا
+    //   زده می‌شود، این rollover خودکار رخ می‌دهد. ═══
+    const i06t = times.indexOf(todayLocal + 'T06:00');
+    const i15t = times.indexOf(todayLocal + 'T15:00');
+    const i06tm = times.indexOf(tomorrowLocal + 'T06:00');
+    const i15tm = times.indexOf(tomorrowLocal + 'T15:00');
+    // 🔧 v289.31: refDate برای backward-compat با applyWeatherHeader قدیمی.
+    //   بعد از ۱۸:۰۰ محلی → refDate = فردا (هدر از فردا می‌خواند).
     const _now = new Date();
     const _localHour = parseInt((_now.getHours ? _now.getHours() : new Date(_now).getHours()), 10) || 0;
     let refDate, isTomorrow;
     if (_localHour >= 18) {
-        // بعد از ۶ بعدازظهر → فردا
         refDate = tomorrowLocal;
         isTomorrow = true;
     } else {
-        // قبل از ۶ بعدازظهر → امروز
         refDate = todayLocal;
         isTomorrow = false;
     }
-    const i06 = times.indexOf(refDate + 'T06:00');
-    const i15 = times.indexOf(refDate + 'T15:00');
     return {
-        temp06: i06 >= 0 ? temps[i06] : null,
-        temp15: i15 >= 0 ? temps[i15] : null,
-        // 🔧 v287.8-۲: کد وضعیت هوا (WMO) برای آیکون باران/برف/تگرگ/ابر/آفتاب
-        code06: (i06 >= 0 && codes) ? codes[i06] : null,
-        code15: (i15 >= 0 && codes) ? codes[i15] : null,
+        // 🔧 v289.40: دماهای امروز (برای پنل + هدر قبل از ۱۸:۰۰)
+        temp06Today: i06t >= 0 ? temps[i06t] : null,
+        temp15Today: i15t >= 0 ? temps[i15t] : null,
+        code06Today: (i06t >= 0 && codes) ? codes[i06t] : null,
+        code15Today: (i15t >= 0 && codes) ? codes[i15t] : null,
+        // دماهای فردا (برای پنل + هدر بعد از ۱۸:۰۰)
+        temp06Tomorrow: i06tm >= 0 ? temps[i06tm] : null,
+        temp15Tomorrow: i15tm >= 0 ? temps[i15tm] : null,
+        code06Tomorrow: (i06tm >= 0 && codes) ? codes[i06tm] : null,
+        code15Tomorrow: (i15tm >= 0 && codes) ? codes[i15tm] : null,
+        // backward-compat: temp06/temp15 = دمای فعال برای هدر (بر اساس ساعت)
+        temp06: (_localHour >= 18) ? (i06tm >= 0 ? temps[i06tm] : null) : (i06t >= 0 ? temps[i06t] : null),
+        temp15: (_localHour >= 18) ? (i15tm >= 0 ? temps[i15tm] : null) : (i15t >= 0 ? temps[i15t] : null),
+        code06: (_localHour >= 18) ? ((i06tm >= 0 && codes) ? codes[i06tm] : null) : ((i06t >= 0 && codes) ? codes[i06t] : null),
+        code15: (_localHour >= 18) ? ((i15tm >= 0 && codes) ? codes[i15tm] : null) : ((i15t >= 0 && codes) ? codes[i15t] : null),
         today: refDate,
-        isTomorrow: isTomorrow
+        isTomorrow: isTomorrow,
+        todayLocal: todayLocal,
+        tomorrowLocal: tomorrowLocal,
+        dayAfterLocal: dayAfterLocal
     };
 }
 
@@ -33759,8 +33800,21 @@ function applyWeatherHeader(temp06, temp15) {
     const c06 = weatherColorFor(temp06, s.table);
     const c15 = weatherColorFor(temp15, s.table);
     const ct = s.cachedTemps || {};
-    const w06 = weatherCodeInfo(ct.code06);
-    const w15 = weatherCodeInfo(ct.code15);
+    // 🔧 v289.40: کدهای فعال بر اساس ساعت از today/tomorrow انتخاب شوند.
+    //   applyWeatherHeader با temp06/temp15 صدا زده می‌شود که refreshWeatherHeader
+    //   بر اساس ساعت تنظیم کرده. کدها هم باید همان منطق را دنبال کنند.
+    const _now = new Date();
+    const _localHour = parseInt((_now.getHours ? _now.getHours() : new Date(_now).getHours()), 10) || 0;
+    let activeCode06, activeCode15;
+    if (_localHour >= 18) {
+        activeCode06 = (ct.code06Tomorrow != null) ? ct.code06Tomorrow : ct.code06;
+        activeCode15 = (ct.code15Tomorrow != null) ? ct.code15Tomorrow : ct.code15;
+    } else {
+        activeCode06 = (ct.code06Today != null) ? ct.code06Today : ct.code06;
+        activeCode15 = (ct.code15Today != null) ? ct.code15Today : ct.code15;
+    }
+    const w06 = weatherCodeInfo(activeCode06);
+    const w15 = weatherCodeInfo(activeCode15);
     const mode = s.headerMode || 'icon'; // 'icon' | 'gif' | 'none'
     let layer = document.getElementById('headerWeatherIcons');
     // اگر هیچ دمایی نیست → گرادیان پیش‌فرض + پاک‌کردن لایه
@@ -33788,8 +33842,8 @@ function applyWeatherHeader(temp06, temp15) {
         //   نشتی گیفِ بعدازظهر به ناحیهٔ صبر پیش نیاید و گیف صبح هم متحرک
         //   باشد. ناحیهٔ چپ (۶۶.۶۷٪) = بعدازظهر (کد ۱۵)، ناحیهٔ راست (۳۳.۳۳٪)
         //   = صبح (کد ۰۶).
-        const cond15 = weatherCondition(ct.code15);
-        const cond06 = weatherCondition(ct.code06);
+        const cond15 = weatherCondition(activeCode15);
+        const cond06 = weatherCondition(activeCode06);
         const la = document.createElement('div'); // لایهٔ بعدازظهر
         la.className = 'header-weather-gif hwg-afternoon gif-' + cond15;
         layer.appendChild(la);
@@ -33888,7 +33942,25 @@ function weatherCondition(code) {
 function refreshWeatherHeader() {
     const s = getWeatherState();
     if (s.lat != null && s.lon != null && s.cachedTemps) {
-        applyWeatherHeader(s.cachedTemps.temp06, s.cachedTemps.temp15);
+        // 🔧 v289.40: هدر بر اساس ساعت از امروز یا فردا می‌خواند.
+        //   <۱۸:۰۰ → دماهای امروز؛ ≥۱۸:۰۰ → دماهای فردا.
+        //   cachedTemps هم فیلدهای v289.40 (temp06Today/temp06Tomorrow) و هم
+        //   فیلدهای قدیمی (temp06) را دارد. اگر فیلدهای v289.40 موجودند، از
+        //   آن‌ها بر اساس ساعت انتخاب کن. وگرنه از فیلدهای قدیمی (backward-compat).
+        const ct = s.cachedTemps;
+        const _now = new Date();
+        const _localHour = parseInt((_now.getHours ? _now.getHours() : new Date(_now).getHours()), 10) || 0;
+        let t06, t15;
+        if (_localHour >= 18) {
+            // بعد از ۱۸:۰۰ → فردا
+            t06 = (ct.temp06Tomorrow != null) ? ct.temp06Tomorrow : ct.temp06;
+            t15 = (ct.temp15Tomorrow != null) ? ct.temp15Tomorrow : ct.temp15;
+        } else {
+            // قبل از ۱۸:۰۰ → امروز
+            t06 = (ct.temp06Today != null) ? ct.temp06Today : ct.temp06;
+            t15 = (ct.temp15Today != null) ? ct.temp15Today : ct.temp15;
+        }
+        applyWeatherHeader(t06, t15);
     } else {
         applyWeatherHeader(null, null);
     }
@@ -33952,26 +34024,66 @@ function renderWeatherPanel() {
         : '📍 هنوز موقعیتی انتخاب نشده است.') + '</div>';
     // دماهای کش‌شده + آیکون وضعیت هوا (v287.8-۲)
     if (s.cachedTemps) {
-        const c06 = weatherColorFor(s.cachedTemps.temp06, s.table);
-        const c15 = weatherColorFor(s.cachedTemps.temp15, s.table);
-        const w06 = weatherCodeInfo(s.cachedTemps.code06);
-        const w15 = weatherCodeInfo(s.cachedTemps.code15);
-        // 🔧 v289.31: برچسب «فردا» بر اساس isTomorrow (بعد از ۱۸:۰۰ محلی → فردا).
-        const tmr = (s.cachedTemps && s.cachedTemps.isTomorrow) ? 'فردا — ' : '';
+        const ct = s.cachedTemps;
+        // 🔧 v289.40: ۴ باکس — ۲ امروز (۶صبح + ۳بعدازظهر) + ۲ فردا (۶صبح + ۳بعدازظهر).
+        //   backward-compat: اگر فیلدهای v289.40 نیستند، از فیلدهای قدیمی استفاده کن.
+        const t06T = (ct.temp06Today != null) ? ct.temp06Today : ct.temp06;
+        const t15T = (ct.temp15Today != null) ? ct.temp15Today : ct.temp15;
+        const c06T = (ct.code06Today != null) ? ct.code06Today : ct.code06;
+        const c15T = (ct.code15Today != null) ? ct.code15Today : ct.code15;
+        const t06Tm = ct.temp06Tomorrow;
+        const t15Tm = ct.temp15Tomorrow;
+        const c06Tm = ct.code06Tomorrow;
+        const c15Tm = ct.code15Tomorrow;
+        const col06T = weatherColorFor(t06T, s.table);
+        const col15T = weatherColorFor(t15T, s.table);
+        const col06Tm = weatherColorFor(t06Tm, s.table);
+        const col15Tm = weatherColorFor(t15Tm, s.table);
+        const w06T = weatherCodeInfo(c06T);
+        const w15T = weatherCodeInfo(c15T);
+        const w06Tm = weatherCodeInfo(c06Tm);
+        const w15Tm = weatherCodeInfo(c15Tm);
+        // 🔧 v289.40: برچسب تاریخ — امروز و فردا.
+        const todayLabel = 'امروز';
+        const tmrLabel = 'فردا';
         html += '<div class="weather-temps">';
-        html += '<div class="weather-temp-card" style="background:' + (c06||'#888') + '">' +
-            '<div class="t-icon">' + (w06 ? w06.icon : '') + '</div>' +
-            '<div class="t-label">' + tmr + 'دمای ۶ صبح</div>' +
-            '<div class="t-val">' + (s.cachedTemps.temp06!=null ? toPersianDigits(_floorTemp(s.cachedTemps.temp06))+'°' : '—') + '</div>' +
-            (w06 ? '<div class="t-cond">' + escapeHtml(w06.label) + '</div>' : '') +
+        // ── باکس ۱: امروز ۶ صبح ──
+        html += '<div class="weather-temp-card" style="background:' + (col06T||'#888') + '">' +
+            '<div class="t-icon">' + (w06T ? w06T.icon : '') + '</div>' +
+            '<div class="t-label">' + todayLabel + ' — دمای ۶ صبح</div>' +
+            '<div class="t-val">' + (t06T!=null ? toPersianDigits(_floorTemp(t06T))+'°' : '—') + '</div>' +
+            (w06T ? '<div class="t-cond">' + escapeHtml(w06T.label) + '</div>' : '') +
             '</div>';
-        html += '<div class="weather-temp-card" style="background:' + (c15||'#888') + '">' +
-            '<div class="t-icon">' + (w15 ? w15.icon : '') + '</div>' +
-            '<div class="t-label">' + tmr + 'دمای ۳ بعدازظهر</div>' +
-            '<div class="t-val">' + (s.cachedTemps.temp15!=null ? toPersianDigits(_floorTemp(s.cachedTemps.temp15))+'°' : '—') + '</div>' +
-            (w15 ? '<div class="t-cond">' + escapeHtml(w15.label) + '</div>' : '') +
+        // ── باکس ۲: امروز ۳ بعدازظهر ──
+        html += '<div class="weather-temp-card" style="background:' + (col15T||'#888') + '">' +
+            '<div class="t-icon">' + (w15T ? w15T.icon : '') + '</div>' +
+            '<div class="t-label">' + todayLabel + ' — دمای ۳ بعدازظهر</div>' +
+            '<div class="t-val">' + (t15T!=null ? toPersianDigits(_floorTemp(t15T))+'°' : '—') + '</div>' +
+            (w15T ? '<div class="t-cond">' + escapeHtml(w15T.label) + '</div>' : '') +
             '</div>';
         html += '</div>';
+        // ── ردیف دوم: فردا ──
+        html += '<div class="weather-temps" style="margin-top:8px;">';
+        // ── باکس ۳: فردا ۶ صبح ──
+        html += '<div class="weather-temp-card" style="background:' + (col06Tm||'#888') + '">' +
+            '<div class="t-icon">' + (w06Tm ? w06Tm.icon : '') + '</div>' +
+            '<div class="t-label">' + tmrLabel + ' — دمای ۶ صبح</div>' +
+            '<div class="t-val">' + (t06Tm!=null ? toPersianDigits(_floorTemp(t06Tm))+'°' : '—') + '</div>' +
+            (w06Tm ? '<div class="t-cond">' + escapeHtml(w06Tm.label) + '</div>' : '') +
+            '</div>';
+        // ── باکس ۴: فردا ۳ بعدازظهر ──
+        html += '<div class="weather-temp-card" style="background:' + (col15Tm||'#888') + '">' +
+            '<div class="t-icon">' + (w15Tm ? w15Tm.icon : '') + '</div>' +
+            '<div class="t-label">' + tmrLabel + ' — دمای ۳ بعدازظهر</div>' +
+            '<div class="t-val">' + (t15Tm!=null ? toPersianDigits(_floorTemp(t15Tm))+'°' : '—') + '</div>' +
+            (w15Tm ? '<div class="t-cond">' + escapeHtml(w15Tm.label) + '</div>' : '') +
+            '</div>';
+        html += '</div>';
+        // 🔧 v289.40: راهنمای منطق امروز/فردا.
+        const _now = new Date();
+        const _localHour = parseInt((_now.getHours ? _now.getHours() : new Date(_now).getHours()), 10) || 0;
+        const headerUses = (_localHour >= 18) ? 'فردا' : 'امروز';
+        html += '<div class="weather-hint" style="margin-top:6px;">هر دو ردیف (امروز و فردا) در هر آپدیت همزمان به‌روزرسانی می‌شوند. هدرِ بالای برنامه: قبل از ۱۸:۰۰ از باکس‌های «امروز» می‌خواند، از ۱۸:۰۰ تا ۲۴:۰۰ از باکس‌های «فردا». اکنون هدر از «' + headerUses + '» می‌خواند.</div>';
     }
     html += '<button class="btn btn-primary" style="margin:4px 0;" onclick="saveWeatherLocation()">💾 ذخیرهٔ لوکیشن و گرفتن دما</button>';
     if (hasLoc) {
@@ -34182,7 +34294,10 @@ async function refreshWeatherData(manual) {
         const s2 = getWeatherState();
         s2.cachedTemps = temps; s2.fetchedAt = now;
         saveWeatherState(s2);
-        applyWeatherHeader(temps.temp06, temps.temp15);
+        // 🔧 v289.40: applyWeatherHeader از state کش‌شده می‌خواند تا بر اساس ساعت
+        //   از today/tomorrow انتخاب کند. temps.temp06/temp15 همچنان backward-compat
+        //   هستند (بر اساس ساعت)، ولی refreshWeatherHeader یکپارچه‌تر است.
+        refreshWeatherHeader();
         // اگر پنل باز است، رندر را به‌روز کن
         if (document.getElementById('weatherSettingsOverlay').classList.contains('active')) {
             // 🔧 v289.3-۳ (الزام کاربر): نقشه بعد از آپدیت سفید می‌شد چون
@@ -34245,18 +34360,27 @@ function bindWeatherAutoRefresh() {
     //   throttle نادیده گرفته شده و fetch تازه انجام می‌شود (در refreshWeatherData).
     // 🔧 v289.21 (الزام کاربر — «امروز را شناسایی»): تایمر دوره‌ای برای تشخیص
     //   عبور از نیمه‌شب (تغییر تاریخ). وقتی تاریخ محلی عوض شد، هواشناسی تازه
-    //   fetch می‌شود تا دمای «امروزِ جدید» نشان داده شود. مرز ساعت ۱۸ حذف شد
-    //   — دیگر «فردا» نشانه‌گذاری نمی‌کنیم.
+    //   fetch می‌شود تا دمای «امروزِ جدید» نشان داده شود.
+    // 🔧 v289.40 (الزام کاربر: «از ساعت ۶ بعد از ظهر هدر از باکس‌های فردا
+    //   می‌خواند»): تایمر حالا هم نیمه‌شب و هم مرز ۱۸:۰۰ را چک می‌کند. در هر
+    //   تغییر، refreshWeatherData فچ تازه می‌زند (که هم امروز و هم فردا را
+    //   می‌گیرد) و refreshWeatherHeader هدر را از باکس درست می‌سازد.
     let _lastDateStr = (function() {
         const d = new Date();
         return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
     })();
+    let _lastHourBucket = (new Date().getHours() >= 18) ? 'evening' : 'daytime';
     setInterval(() => {
         const d = new Date();
         const cur = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
-        if (cur !== _lastDateStr) {
+        const curBucket = (d.getHours() >= 18) ? 'evening' : 'daytime';
+        if (cur !== _lastDateStr || curBucket !== _lastHourBucket) {
             _lastDateStr = cur;
+            _lastHourBucket = curBucket;
+            // fetch تازه (هم امروز و هم فردا) + بازسازی هدر از باکس درست.
             refreshWeatherData(false);
+            // هدر را بلافاصله از دادهٔ کش‌شده باز بساز (قبل از اتمام fetch).
+            try { refreshWeatherHeader(); } catch(e) {}
         }
     }, 60 * 1000);
 }
