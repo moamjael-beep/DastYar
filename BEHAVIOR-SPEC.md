@@ -5956,6 +5956,12 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.41 (۱۴۰۵ آذر ۱۹) — رفع HTTP 500 جستجوی کالا + تیک رویدادها بلافاصله
+#   الف) جستجوی کالا HTTP 500: TDZ در siteCatalogQueries → منتقل شد بعد از تعریف.
+#      کاربر باید product-search-v2896 را redeploy کند.
+#   ب) رویدادها: evPrefsSave debounce ۲.۵s + evServerAll. purgeDisabled در ev-sync
+#      رویدادهای منبع غیرفعال را پاک می‌کند. هر دو edge function redeploy لازم.
+#
 ### v289.40 (۱۴۰۵ آذر ۱۹) — هواشناسی: ۴ باکس (۲ امروز + ۲ فردا) + هدر از ۶pm
 #   ۱) fetchWeatherTemps: هم today و هم tomorrow دما/کد می‌گیرد (۸ فیلد جدید + backward-compat).
 #   ۲) renderWeatherPanel: ۴ باکس در ۲ ردیف (امروز + فردا)، همزمان آپدیت.

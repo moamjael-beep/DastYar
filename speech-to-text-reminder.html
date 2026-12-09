@@ -9456,6 +9456,25 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.41-2026-12-09 — رفع HTTP 500 جستجوی کالا + تیک رویدادها بلافاصله:
+//   الف) جستجوی کالا «Failed to fetch» (HTTP 500 در edge function v2896):
+//      علت واقعی: ReferenceError (TDZ) — siteCatalogQueries و googleErrors.push
+//      قبل از تعریف officialDomain و googleErrors استفاده می‌شدند → تابع crash
+//      → HTTP 500 → کلاینت «Failed to fetch». رفع: siteCatalogQueries به بعد
+//      از تعریف officialDomain و googleErrors منتقل شد. تأیید با deno محلی:
+//      HTTP 200 با پاسخ معتبر. ⚠️ کاربر باید edge function v2896 را redeploy کند.
+//   ب) رویدادهای جهانی: تغییر تیک/نام بلافاصله در گروه «رویدادها» اعمال شود:
+//      ۱) evPrefsSave (تیک‌ها) حالا debounce ۲.۵s می‌زند و evServerAll را صدا
+//         می‌زند (مثل evNamesSave قبلی). تغییر تیک بلافاصله sync می‌کند.
+//      ۲) evNamesSave debounce جدا را حذف کردیم — حالا فقط evPrefsSave را صدا
+//         می‌زند که خودش debounce می‌زند. یک مسیر واحد برای نام و تیک.
+//      ۳) purgeDisabled جدید در edge function ev-sync: وقتی منبعی غیرفعال می‌شود،
+//         رویدادهای آن منبع از net_events پاک می‌شوند. سپس cleanupPastTasks/
+//         evSrvClientMirror تسک‌های آینهٔ یتیم را از گروه پاک می‌کنند.
+//         نگاشت: wst→wst.tv, f1→ergast(F1), tennis→tennis24.com, nba→espn.com/nba,
+//         football/national→espn.com/soccer (با query برای تمایز).
+//      ⚠️ هر دو edge function (product-search-v2896 و ev-sync) باید redeploy شوند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.40-2026-12-09 — هواشناسی: ۴ باکس (۲ امروز + ۲ فردا) + هدر از ۶pm:
 //   (الزام کاربر: «در منوی هواشناسی همزمان دو باکس هوای فردا زیر دو باکس هوای
 //   امروز میخواهم که در هر آپدیت هر دو آپدیت میشوند و فقط از ساعت ۶ بعد از ظهر
@@ -10024,7 +10043,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.40-2026-12-09-weather-4-boxes-today-tomorrow-header';
+const APP_VERSION = 'v289.41-2026-12-09-product-search-tdz-fix-ev-ticks-immediate';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -23154,6 +23173,7 @@ function openEventsPanel() {
 // تابع سمت سرور ردیف‌های بازیکن قبلی را از جدول پاک می‌کند (ستون query)
 // و تسک‌های آینهٔ یتیم را از گروه حذف می‌کند و با نام جدید پر می‌کند.
 let _evNamesT = 0;
+let _evPrefsT = 0;   // 🔧 v289.40: debounce برای تغییر تیک‌ها (مثل _evNamesT برای نام‌ها)
 function evNamesSave() {
     const wstInp = document.getElementById('evWstName');
     const tnInp = document.getElementById('evTennisName');
@@ -23167,16 +23187,13 @@ function evNamesSave() {
         if (fbInp) localStorage.setItem(EV_FOOTBALL_TEAM_KEY, String(fbInp.value || '').trim());
         if (natInp) localStorage.setItem(EV_NATIONAL_TEAM_KEY, String(natInp.value || '').trim());
     } catch(e) {}
+    // 🔧 v289.40 (الزام کاربر: «هر تیک از بخش جستجوی رویدادهای جهانی را کاربر
+    //   گذاشت یا برداشت یا اسامی را تغییر داد بلافاصله در تسک‌های اضافه شده در
+    //   گروه رویدادها به‌صورت شبکه‌ای اعمال شود»): evPrefsSave حالا خودش debounce
+    //   می‌زند و evServerAll را صدا می‌زند. پس evNamesSave فقط evPrefsSave را صدا
+    //   می‌زند (نه debounce جدا — که قبلاً اینجا بود). این کار باعث می‌شود هم
+    //   تغییر نام و هم تغییر تیک بلافاصله (بعد از ۲.۵s) sync شوند.
     evPrefsSave();
-    if (_evNamesT) { try { clearTimeout(_evNamesT); } catch(e2) {} }
-    _evNamesT = setTimeout(function() {
-        _evNamesT = 0;
-        if (typeof EV_FLOW !== 'undefined' && EV_FLOW) return;          // جریان دیگری در اجراست
-        if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) return;  // بدون شبکه — دکمهٔ دستی راهنما می‌دهد
-        const btn = document.getElementById('evSrvBtn');
-        if (btn && btn.disabled) return;
-        try { evServerAll(); } catch(e3) {}
-    }, 2500);
 }
 // 🔧 v289.21 (الزام کاربر): تیک فعال‌سازی هر بخش. فقط بخش‌های تیک‌دار در
 //   جستجوی سروری و کشف اتوماتیک شرکت می‌کنند. ترجیح‌ها در localStorage ذخیره
@@ -23205,6 +23222,23 @@ function evPrefsSave() {
         national: !!(document.getElementById('evEnableNational') || {}).checked   // 🔧 v289.37
     };
     try { localStorage.setItem(EV_PREFS_KEY, JSON.stringify(prefs)); } catch(e) {}
+    // 🔧 v289.40 (الزام کاربر: «هر تیک از بخش جستجوی رویدادهای جهانی را کاربر
+    //   گذاشت یا برداشت یا اسامی را تغییر داد بلافاصله در تسک‌های اضافه شده در
+    //   گروه رویدادها به‌صورت شبکه‌ای اعمال شود»): بعد از ذخیرهٔ تیک‌ها، یک
+    //   debounce ۲.۵s می‌زنیم و evServerAll را صدا می‌زنیم تا سرور تازه scrape
+    //   کند و evSrvClientMirror تسک‌های گروه «رویدادها» را به‌روز کند. این همان
+    //   الگویی است که قبلاً در evNamesSave بود — حالا در evPrefsSave هم هست تا
+    //   تغییر تیک هم بلافاصله اعمال شود (نه فقط تغییر نام). چون evNamesSave
+    //   هم evPrefsSave را صدا می‌زند، تغییر نام هم از همین مسیر عبور می‌کند.
+    if (typeof _evPrefsT !== 'undefined' && _evPrefsT) { try { clearTimeout(_evPrefsT); } catch(e2) {} }
+    _evPrefsT = setTimeout(function() {
+        _evPrefsT = 0;
+        if (typeof EV_FLOW !== 'undefined' && EV_FLOW) return;          // جریان دیگری در اجراست
+        if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) return;  // بدون شبکه — دکمهٔ دستی راهنما می‌دهد
+        const btn = document.getElementById('evSrvBtn');
+        if (btn && btn.disabled) return;
+        try { evServerAll(); } catch(e3) {}
+    }, 2500);
     return prefs;
 }
 function evPrefsApplyToUI() {
