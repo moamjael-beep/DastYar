@@ -5956,6 +5956,11 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.44 (۱۴۰۵ آذر ۱۹) — رفع Clippers + شروط حتمی + بازگرداندن همه پیش‌فرض‌ها
+#   الف) resolveNbaTeam: slug «los angeles clippers» + فارسی + تطبیق LA↔Los Angeles.
+#   ب) شروط حتمی (AND): evRequired() + required در evSrvInvoke + evMatchesServer.
+#   ج) evWordsReset: همه مقادیر (نام تیم‌ها + شروط حتمی + خواسته/ناخواسته) reset.
+#
 ### v289.43 (۱۴۰۵ آذر ۱۹) — آپدیت گروه زیر ۱ دقیقه + متئوگرام شمسی/منحنی
 #   الف) رویدادها: سرور موازی (Promise.all) + purgeStale برای NBA/Football/National
 #      + کلاینت autodiscover 5min/debounce 1.5s/force=true. تیک/نام زیر ۱ دقیقه.

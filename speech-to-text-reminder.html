@@ -9487,6 +9487,24 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.44-2026-12-09 — رفع Clippers + شروط حتمی + بازگرداندن همه پیش‌فرض‌ها:
+//   الف) رفع bug «اسم Clippers → نه جستجو نه نتیجه»:
+//      علت: resolveNbaTeam نام «Los Angeles Clippers» را پیدا نمی‌کرد چون displayName
+//      ESPN برای این تیم «LA Clippers» است و «la clippers» زیررشتهٔ «los angeles
+//      clippers» نیست. راه‌حل: ۱) slug‌های «los angeles clippers» + فارسی‌اش اضافه؛
+//      ۲) تطبیق با نرمالایز LA↔Los Angeles (برای Lakers هم مفید).
+//   ب) شروط حتمی (الزام کاربر: «گروه به نام شروط حتمی — همه با هم رعایت شوند»):
+//      گروه جدید در پنل جستجو با AND منطقی. مثال: خواسته=[استقلال، بارسلونا]
+//      (OR — هر بازی که یکی از این دو را داشته باشد)، شروط حتمی=[فوتبال] (AND —
+//      فقط فوتبال) → نتیجه: (استقلال OR بارسلونا) AND فوتبال — یعنی فقط
+//      بازی‌های فوتبالی که استقلال یا بارسلونا درشان باشند.
+//      پیاده‌سازی: evRequired() در کلاینت + پارامتر required در evSrvInvoke →
+//      evMatchesServer(r, wanted, unwanted, agere, required).
+//   ج) بازگرداندن همه پیش‌فرض‌ها (الزام کاربر: «طبق دو عکس تمام مقادیر پیش‌فرض»):
+//      evWordsReset حالا همه (اسنوکر/فرمول۱/تنیس/NBA/فوتبال/تیم ملی + شروط حتمی +
+//      خواسته/ناخواسته) را reset می‌کند، نه فقط خواسته/ناخواسته. مقادیر مطابق عکس:
+//      HOSSIN VAFAEI، Jannik Sinner، Los Angeles Lakers، FC Barcelona، Brazil.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.43-2026-12-09 — آپدیت گروه زیر ۱ دقیقه + متئوگرام شمسی/منحنی:
 //   الف) آپدیت گروه رویدادها زیر ۱ دقیقه (الزام کاربر: «۳۰ دقیقه بعد اعمال میشود»):
 //      ۱) سرور: ۶ منبع موازی (Promise.all) اجرا می‌شوند نه سریال → از ~۶۰s به ~۱۰-۱۵s.
@@ -10110,7 +10128,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.43-2026-12-09-fast-events-jalali-smooth-meteo';
+const APP_VERSION = 'v289.44-2026-12-09-clippers-required-words-reset';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -23019,10 +23037,24 @@ const EV_GROUP_NAME = 'رویدادها';
 // زیررشته‌ای) حذف شدند — تطبیق دست نخورده، فهرست تمیزتر.
 const EV_DEFAULTS_VER = 2;
 const EV_DEFAULTS_VER_KEY = 'event_search_defaults_ver';
+// 🔧 v289.44 (الزام کاربر: «وقتی کلید بازگرداندن کلمات پیش‌فرض را میزنم طبق دو
+//   عکس تمام مقادیر پیش‌فرض جستجو در هر بخش باشند»): لیست‌های پیش‌فرض مطابق عکس.
+//   عکس ۱: خواسته‌ها = رئال مادرید، استقلال ؛ ناخواسته‌ها = نوجوانان، جوانان،
+//   توهم‌وران، امیدها، تیم امید، بانوان، زنان، دختران، آکادمی، مدرسه فوتبال.
+//   عکس ۲: اسنوکر HOSSIN VAFAEI، فرمول ۱، Jannik Sinner، Los Angeles Lakers،
+//   FC Barcelona، Brazil.
 const EV_DEFAULT_WANTED_V1 = ['حسین وفایی', 'یانیک سانر', 'یانیک', 'فرمول یک', 'فرمول وان', 'فرمول ۱', 'فرمول 1', 'فرمول‌یک', 'فرمول‌وان', 'فوتبال استقلال', 'فوتبال برزیل'];
 const EV_DEFAULT_UNWANTED_V1 = ['نوجوانان', 'جوانان', 'نوآموزان', 'امیدها', 'تیم امید', 'بانوان', 'زنان', 'دختران', 'آکادمی', 'مدرسه فوتبال'];
-const EV_DEFAULT_WANTED = ['حسین وفایی', 'یانیک', 'فرمول یک', 'فرمول وان', 'فرمول ۱', 'فرمول 1', 'فوتبال استقلال', 'فوتبال برزیل'];
-const EV_DEFAULT_UNWANTED = EV_DEFAULT_UNWANTED_V1.slice();
+// 🔧 v289.44: لیست جدید مطابق عکس کاربر — خواسته‌ها شامل رئال مادرید + استقلال
+//   (نام تیم‌ها، نه فقط بازیکن). ناخواسته‌ها کامل‌تر (توهم‌وران هم اضافه).
+const EV_DEFAULT_WANTED = ['رئال مادرید', 'استقلال', 'حسین وفایی', 'یانیک', 'فرمول یک', 'فرمول وان', 'فرمول ۱', 'فرمول 1', 'فوتبال استقلال', 'فوتبال برزیل', 'لس آنجلس لیکرز', 'بارسلونا'];
+const EV_DEFAULT_UNWANTED = ['نوجوانان', 'جوانان', 'توهم‌وران', 'نوآموزان', 'امیدها', 'تیم امید', 'بانوان', 'زنان', 'دختران', 'آکادمی', 'مدرسه فوتبال'];
+// 🔧 v289.44: شروط حتمی (AND منطقی) — همهٔ کلمات باید همزمان در عنوان باشند.
+//   پیش‌فرض خالی (هیچ شرط حتمی). کاربر می‌تواند کلماتی مثل «استقلال» و
+//   «بارسلونا» اضافه کند → فقط رویدادهایی که هر دو را دارند می‌آیند.
+const EV_REQUIRED_KEY = 'event_search_required';
+const EV_DEFAULT_REQUIRED = [];
+function evRequired() { return evWordsRead(EV_REQUIRED_KEY, EV_DEFAULT_REQUIRED); }
 const EV_EXCLUDE_AGE_RE = /زیر\s*[۰-۹0-9]{1,2}/;
 const EV_WANTED_KEY = 'event_search_wanted';
 const EV_UNWANTED_KEY = 'event_search_unwanted';
@@ -23041,8 +23073,12 @@ function evWordsSave(key, arr) { try { localStorage.setItem(key, JSON.stringify(
 function evWordsAdd(kind, w) {
     w = evNorm(w || '');
     if (!w) return false;
-    const key = kind === 'un' ? EV_UNWANTED_KEY : EV_WANTED_KEY;
-    const arr = evWordsRead(key, kind === 'un' ? EV_DEFAULT_UNWANTED : EV_DEFAULT_WANTED);
+    // 🔧 v289.44: 'req' = شروط حتمی (AND منطقی).
+    let key, def;
+    if (kind === 'un') { key = EV_UNWANTED_KEY; def = EV_DEFAULT_UNWANTED; }
+    else if (kind === 'req') { key = EV_REQUIRED_KEY; def = EV_DEFAULT_REQUIRED; }
+    else { key = EV_WANTED_KEY; def = EV_DEFAULT_WANTED; }
+    const arr = evWordsRead(key, def);
     if (arr.some(function(x) { return evNorm(x) === w; })) return false;   // بدون تکرار
     arr.push(w);
     evWordsSave(key, arr);
@@ -23050,17 +23086,46 @@ function evWordsAdd(kind, w) {
     return true;
 }
 function evWordsRemove(kind, idx) {
-    const key = kind === 'un' ? EV_UNWANTED_KEY : EV_WANTED_KEY;
-    const arr = evWordsRead(key, kind === 'un' ? EV_DEFAULT_UNWANTED : EV_DEFAULT_WANTED);
+    let key, def;
+    if (kind === 'un') { key = EV_UNWANTED_KEY; def = EV_DEFAULT_UNWANTED; }
+    else if (kind === 'req') { key = EV_REQUIRED_KEY; def = EV_DEFAULT_REQUIRED; }
+    else { key = EV_WANTED_KEY; def = EV_DEFAULT_WANTED; }
+    const arr = evWordsRead(key, def);
     if (idx < 0 || idx >= arr.length) return;
     arr.splice(idx, 1);
     evWordsSave(key, arr);
     evRenderWords();
 }
 function evWordsReset() {
-    try { localStorage.removeItem(EV_WANTED_KEY); localStorage.removeItem(EV_UNWANTED_KEY); localStorage.removeItem(EV_AGERE_KEY); } catch(e) {}
+    // 🔧 v289.44 (الزام کاربر: «وقتی کلید بازگرداندن کلمات پیش‌فرض را میزنم طبق
+    //   دو عکس تمام مقادیر پیش‌فرض جستجو در هر بخش باشند»): قبلاً فقط خواسته/
+    //   ناخواسته reset می‌شد. حالا همهٔ مقادیر — اسنوکر، فرمول۱، تنیس، NBA،
+    //   فوتبال، تیم ملی + شروط حتمی + خواسته/ناخواسته — به پیش‌فرض برمی‌گردند.
+    try {
+        localStorage.removeItem(EV_WANTED_KEY);
+        localStorage.removeItem(EV_UNWANTED_KEY);
+        localStorage.removeItem(EV_REQUIRED_KEY);
+        localStorage.removeItem(EV_AGERE_KEY);
+        // نام‌های تیم/بازیکن به پیش‌فرض
+        localStorage.removeItem(EV_WST_NAME_KEY);
+        localStorage.removeItem(EV_TENNIS_NAME_KEY);
+        localStorage.removeItem(EV_NBA_TEAM_KEY);
+        localStorage.removeItem(EV_FOOTBALL_TEAM_KEY);
+        localStorage.removeItem(EV_NATIONAL_TEAM_KEY);
+        // F1 (اگر کلید جدا دارد)
+        if (typeof EV_F1_NAME_KEY !== 'undefined') localStorage.removeItem(EV_F1_NAME_KEY);
+    } catch(e) {}
+    // مقادیر inputها را در UI هم بنویس (اگر پنل باز است)
+    const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+    setVal('evWstName', EV_WST_DEFAULT_NAME);
+    setVal('evTennisName', EV_TENNIS_DEFAULT_NAME);
+    setVal('evNbaTeam', EV_NBA_DEFAULT_TEAM);
+    setVal('evFootballTeam', EV_FOOTBALL_DEFAULT_TEAM);
+    setVal('evNationalTeam', EV_NATIONAL_DEFAULT_TEAM);
     evRenderWords();
-    showToast('کلمات پیش‌فرض بازگردانده شد');
+    // 🔧 v289.44: چون نام‌ها هم عوض شدند → sync سرور را با force صدا بزن.
+    try { evNamesSave(); } catch(e) {}
+    showToast('همهٔ مقادیر پیش‌فرض بازگردانده شد');
 }
 function evToggleAgeRe(on) { try { localStorage.setItem(EV_AGERE_KEY, on ? '1' : '0'); } catch(e) {} evRenderWords(); }
 // 🔧 X (v271) — BA-268: همگام‌سازی پیش‌فرض‌های اصلاح‌شده — یک‌بار در هر
@@ -23113,9 +23178,15 @@ function evRenderWords() {
         + '<div style="font-size:12.5px;font-weight:800;color:#37474f;">⚙️ کلمات فیلتر شما (بی‌نهایت — آزادانه اضافه/حذف کنید)</div>'
         + '<div style="font-size:11px;color:#78909c;margin-top:4px;">رویداد فقط وقتی می‌آید که یکی از «خواسته‌ها» در عنوانش باشد و هیچ «ناخواسته‌ای» نداشته باشد. حتی کلمات پیش‌فرض قابل حذف‌اند.</div>'
         + '<div style="margin-top:8px;font-size:12px;font-weight:800;color:#2E7D32;">✔ خواسته‌ها (' + toPersianNumber(evWanted().length) + ')</div>'
+        + '<div style="font-size:10.5px;color:#78909c;margin-top:2px;">یکی از این کلمات در عنوان باشد (OR منطقی)</div>'
         + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">' + chip('in', evWanted(), '#E8F5E9') + '</div>'
         + inp('in', 'کلمهٔ خواستهٔ جدید…')
+        + '<div style="margin-top:10px;font-size:12px;font-weight:800;color:#1565C0;">🔗 شروط حتمی (' + toPersianNumber(evRequired().length) + ')</div>'
+        + '<div style="font-size:10.5px;color:#78909c;margin-top:2px;">همهٔ این کلمات باید همزمان باشند (AND منطقی) — مثلاً «فوتبال» → فقط بازی‌های فوتبالی که یکی از خواسته‌ها را دارند می‌آیند</div>'
+        + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">' + chip('req', evRequired(), '#E3F2FD') + '</div>'
+        + inp('req', 'شرط حتمی جدید…')
         + '<div style="margin-top:10px;font-size:12px;font-weight:800;color:#C62828;">✖ ناخواسته‌ها (' + toPersianNumber(evUnwanted().length) + ')</div>'
+        + '<div style="font-size:10.5px;color:#78909c;margin-top:2px;">هیچ‌کدام نباید در عنوان باشد</div>'
         + '<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;">' + chip('un', evUnwanted(), '#FFEBEE') + '</div>'
         + inp('un', 'کلمهٔ ناخواستهٔ جدید…')
         + '<label style="display:flex;align-items:center;gap:8px;margin-top:10px;font-size:12.5px;color:#37474f;cursor:pointer;">'
@@ -23126,13 +23197,24 @@ function evRenderWords() {
 }
 function evNorm(t) { return (t || '').replace(/\u200c/g, ' ').replace(/\s+/g, ' ').trim(); }
 // 🔧 T (v267) — BA-262: تطبیق فقط با دو لیست قابل ویرایش + کلید ردهٔ سنی
+// 🔧 v289.44 (الزام کاربر): شروط حتمی (req) = همه باید همزمان باشند (AND).
+//   منطق: ناخواسته → رد؛ شروط حتمی همه باید باشند؛ خواسته حداقل یکی (OR).
+//   مثال: خواسته=[استقلال، بارسلونا] (OR — هر بازی که یکی را داشته باشد) +
+//   شروط حتمی=[فوتبال] (AND — فقط فوتبال) → نتیجه: (استقلال OR بارسلونا) AND
+//   فوتبال — یعنی فقط بازی‌های فوتبالی که استقلال یا بارسلونا درشان باشند.
+//   بسکتبال استقلال-بارسلونا رد می‌شود چون «فوتبال» درش نیست.
 function evMatches(t) {
     const s2 = evNorm((t.title || '') + ' ' + (t.sub || ''));
     const un = evUnwanted();
     for (let i = 0; i < un.length; i++) if (s2.indexOf(evNorm(un[i])) >= 0) return false;
     if (evAgeReOn() && EV_EXCLUDE_AGE_RE.test(s2)) return false;
+    // 🔧 v289.44: شروط حتمی (AND) — همه باید باشند
+    const req = evRequired();
+    for (let k = 0; k < req.length; k++) if (s2.indexOf(evNorm(req[k])) < 0) return false;
     const wn = evWanted();
     for (let j = 0; j < wn.length; j++) if (s2.indexOf(evNorm(wn[j])) >= 0) return true;
+    // 🔧 v289.44: اگر شروط حتمی دارد ولی خواسته خالی است، با رعایت شروط حتمی کافی است
+    if (req.length && !wn.length) return true;
     return false;
 }
 // 🔧 W (v270) — BA-267: «در حال جستجو» بودن جریان — فقط در این حالت هر خط
@@ -24923,9 +25005,10 @@ async function evSrvInvoke(tennisQ, snookerQ) {
     const to = ctl ? setTimeout(function() { ctl.abort(); }, 25000) : null;
     // 🔧 v283.0: تنظیمات کاربر برای جستجوی دستی آنتن/آپارات در سرور —
     // کلمات خواسته/ناخواستهٔ مؤثر (با پیش‌فرض‌ها) + کلید ردهٔ سنی
-    let _wf = [], _un = [], _ag = '1';
+    let _wf = [], _un = [], _req = [], _ag = '1';
     try { _wf = evWanted(); } catch(e0) { _wf = []; }
     try { _un = evUnwanted(); } catch(e1) { _un = []; }
+    try { _req = evRequired(); } catch(e3) { _req = []; }   // 🔧 v289.44: شروط حتمی
     try { _ag = evAgeReOn() ? '1' : '0'; } catch(e2) {}
     // 🔧 v289.21: ترجیح‌های تیک‌دار + نام‌های NBA/فوتبال. فقط بخش‌های تیک‌دار
     //   در جستجوی سروری شرکت می‌کنند. اگر تیک یک بخش خاموش باشد، آن بخش در
@@ -24940,6 +25023,7 @@ async function evSrvInvoke(tennisQ, snookerQ) {
     const q = 'tennis=' + encodeURIComponent(tennisQ || '') + '&snooker=' + encodeURIComponent(snookerQ || '')
         + '&wanted=' + encodeURIComponent(JSON.stringify(_wf || []))
         + '&unwanted=' + encodeURIComponent(JSON.stringify(_un || []))
+        + '&required=' + encodeURIComponent(JSON.stringify(_req || []))   // 🔧 v289.44: شروط حتمی (AND)
         + '&agere=' + _ag
         // 🔧 v289.21: per-user — شناسهٔ کاربر برای گروه مجزا.
         + '&uid=' + encodeURIComponent((typeof netMyUid === 'function' ? netMyUid() : '') || '')
