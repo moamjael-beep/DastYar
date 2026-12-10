@@ -9551,6 +9551,26 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.50-2026-12-10 — ساده‌سازی نام Edge Functionها + نسخهٔ جامع SQL سرور:
+//   الزام کاربر: «اسامی functions سرور که عدد ورژن دارند را ساده و بدون شماره کن
+//   و ارجاع‌ها را اصلاح کن. نسخهٔ جامع SQL سرور (برای rebuild از صفر) در BEHAVIOR-SPEC
+//   اضافه کن. هر تغییر در آینده، نسخهٔ جامس فایل‌ها را عرضه کن نه patch یک‌خطی.»
+//   الف) نام Edge Functionها ساده شد (بدون شماره):
+//      app-backup-v2897 → app-backup، product-search-v2896 → product-search،
+//      proxy-v2897 → proxy، market-proxy-v2880 → market-proxy.
+//      (ev-sync و movies-sync از قبل ساده بودند.)
+//   ب) فایل‌های TS ساده ساخته شدند (edge-function-app-backup.ts و ...) + ارجاع‌های
+//      داخلی (deploy comment، self-reference، User-Agent) اصلاح شد.
+//   ج) همهٔ ارجاع‌های فعال در HTML به نام‌های ساده اصلاح شد:
+//      CONTACT_BACKUP_FN='app-backup'، PRODUCT_SEARCH_FN='product-search'،
+//      UNFILTER_FN='proxy'، GM_IR_FN='market-proxy'.
+//   د) DEPLOY.md کامل بازنویسی شد (نام‌های ساده + مهاجرت از نسخه‌دار).
+//   هـ) server-setup-comprehensive.sql ساخته شد — نسخهٔ جامع SQL سرور (۱۰۸۹ خط،
+//      ۶ بخش) برای rebuild از صفر. idempotent.
+//   و) بخش ۱۱ به BEHAVIOR-SPEC.md اضافه شد: فایل‌های اصلی برنامه + نسخهٔ جامع SQL
+//      + پروتکل به‌روزرسانی (نسخهٔ کامل نه patch).
+//   فایل‌های نسخه‌دار قدیمی به‌عنوان تاریخچه نگه‌داری می‌شوند ولی deploy نمی‌شوند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.49-2026-12-10 — امتیاز سریال از IMDB + ارتقای شناسایی تولیدکننده:
 //   الف) فیلم/سریال (الزام کاربر: «امتیاز را از خود IMDB بگرد»): EZTV امتیاز ندارد
 //      → امتیاز هر سریال از IMDB (scrape JSON-LD از imdb.com/title/{imdbId}/) گرفته
@@ -10269,7 +10289,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.49-2026-12-10-movies-imdb-manufacturer';
+const APP_VERSION = 'v289.50-2026-12-10-simple-fn-names';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -29087,7 +29107,7 @@ function netContactResponseIncoming(p) {
 // ══════════════════════════════════════════════════════════════════
 // 💾 v289.5-۳ (الزام کاربر): بک‌آپ اتوماتیک روزانه اشخاص روی سرور +
 //   بازیابی با نام + کد یکتا (سناریوی سوختن گوشی).
-//   • هر ۲۴ ساعت یک‌بار، کل اشخاص به تابع contact-backup-v2895 فرستاده
+//   • هر ۲۴ ساعت یک‌بار، کل اشخاص به تابع app-backup فرستاده
 //     می‌شود و در جدول net_contact_backups ذخیره می‌شود.
 //   • اولین بک‌آپ یک recovery_code ۸ رقمی تولید می‌کند که به کاربر نمایش
 //     داده می‌شود و باید آن را یاد بگیرد.
@@ -29107,7 +29127,7 @@ function netContactResponseIncoming(p) {
 //   f) «بازیابی اکانت یکتا» فقط هویت شبکه (net) را برمی‌گرداند؛
 //      «بازیابی اطلاعات برنامه» کل داده‌ها را.
 // ══════════════════════════════════════════════════════════════════
-const CONTACT_BACKUP_FN = 'app-backup-v2897';
+const CONTACT_BACKUP_FN = 'app-backup';
 const CONTACT_BACKUP_KEY = 'yadavar_app_backup_v1';
 const CONTACT_BACKUP_INTERVAL = 24 * 60 * 60 * 1000;       // ۲۴ ساعت
 const CHUNK_SIZE = 500 * 1024;                              // ~۵۱۲KB هر قطعه
@@ -29724,7 +29744,7 @@ async function backupNowFromSettings() {
 //   (list1 AND list2 NOT notList) + سورت قیمت + فقط موجود.
 //   Edge Function: product-search-v2895 (DuckDuckGo + استخراج قیمت/موجودی).
 // ══════════════════════════════════════════════════════════════════
-const PRODUCT_SEARCH_FN = 'product-search-v2896';
+const PRODUCT_SEARCH_FN = 'product-search';
 function productSearchEndpoint() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
@@ -35489,10 +35509,10 @@ async function moviesRestore(taskId) {
 //   پس هم سریع‌تر است و هم اجزا درست لود می‌شوند. viewport تزریق‌شده در
 //   تابع، نمایش موبایل درست می‌دهد (رفع «درشت»).
 //
-//   مسیر Edge Function: /proxy-v2897?url=<encoded> یا ?q=<search>
-//   استقرار: supabase functions deploy proxy-v2897 --no-verify-jwt
+//   مسیر Edge Function: /proxy?url=<encoded> یا ?q=<search>
+//   استقرار: supabase functions deploy proxy --no-verify-jwt
 // ══════════════════════════════════════════════════════════════════
-const UNFILTER_FN = 'proxy-v2897';
+const UNFILTER_FN = 'proxy';
 function unfilterProxyUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
@@ -35817,7 +35837,7 @@ function gmCatalogEntry(sym) {
 //   از تنظیمات شبکه (همان پروژهٔ Supabase کاربر) ساخته می‌شود.
 //   اگر تنظیمات شبکه نباشد، رشتهٔ خالی برمی‌گردد → fetch ایرانی شکست
 //   می‌خورد و کارت پیام خطا نشان می‌دهد.
-const GM_IR_FN = 'market-proxy-v2880';
+const GM_IR_FN = 'market-proxy';
 function gmIrProxyUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
@@ -35924,7 +35944,7 @@ async function refreshGlobalMarket(manual, silent) {
             };
         } else if (c.src === 'yahoo') {
             // نماد جهانی Yahoo (نفت/شاخص/سهام/فارکس) — فقط از طریق پروکسی
-            if (!irProxy) throw new Error('برای نمادهای جهانی Yahoo، ابتدا شبکه را وصل کنید تا پروکسی market-proxy-v2880 فعال شود');
+            if (!irProxy) throw new Error('برای نمادهای جهانی Yahoo، ابتدا شبکه را وصل کنید تا پروکسی market-proxy فعال شود');
             const [tickRes, klRes] = await Promise.all([
                 fetchWithTimeout(irProxy + '?yticker=' + encodeURIComponent(sym)),
                 fetchWithTimeout(irProxy + '?yklines=' + encodeURIComponent(sym) + '&limit=' + KL_LIMIT)
