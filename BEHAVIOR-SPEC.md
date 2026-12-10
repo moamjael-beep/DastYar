@@ -5956,6 +5956,11 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.47 (۱۴۰۵ آذر ۲۰) — انتخاب امروز + tile نقشه رایگان (OSM)
+#   الف) متئوگرام: selection به session variable (_meteoSelSession) — ورود به منو
+#      همیشه امروز (idx=0). کلید localStorage به _v2 (مقدار قدیمی RTL نادیده).
+#   ب) نقشه: CartoDB (API key لازم) → OpenStreetMap استاندارد (رایگان، بدون key).
+#
 ### v289.46 (۱۴۰۵ آذر ۱۹) — نقشه ثابت + متئوگرام LTR + فیلتر تیک فوتبال
 #   الف) نقشه: integrity حذف (ریشه reject) + یک شات ثابت (detach/attach، destroy نشود).
 #   ب) متئوگرام: .meteo-days direction:ltr — امروز چپ، آینده راست.

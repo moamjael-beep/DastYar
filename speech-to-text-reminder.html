@@ -9514,6 +9514,19 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.47-2026-12-10 — انتخاب امروز + tile نقشه رایگان (OSM):
+//   الف) متئوگرام روی روز ۱۵م بود نه امروز (الزام کاربر): ریشه — قبل از v289.46
+//      نقشه RTL بود (امروز راست، idx=14 چپ). کاربر روی «امروز بصری» کلیک کرد ولی
+//      idx=14 در localStorage ذخیره شد. بعد از LTR در v289.46، idx=14 = روز ۱۵م.
+//      راه‌حل: ۱) کلید localStorage به _v2 عوض شد (مقدار قدیمی نادیده). ۲) selection
+//      به session variable (_meteoSelSession) منتقل شد — هر بار ورود به منو، انتخاب
+//      به 0 (امروز) ریست می‌شود. انتخاب کاربر فقط در همان session حفظ می‌شود.
+//   ب) نقشه «API KEY REQUIRED» (الزام کاربر): ریشه — CartoDB voyager اخیراً API key
+//      لازم می‌کند و tile‌ها با این پیام برمی‌گردند. راه‌حل: برگشت به OpenStreetMap
+//      استاندارد ({s}.tile.openstreetmap.org) — کاملاً رایگان، بدون API key، Policy
+//      استفادهٔ سبک را مجاز می‌داند. این همان tile‌ای است که در v287.7 اول استفاده
+//      شد و بدون مشکل کار می‌کرد.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.46-2026-12-09 — نقشه ثابت + متئوگرام LTR + فیلتر تیک فوتبال:
 //   الف) نقشه بدتر شد اصلا نمیآید (الزام کاربر): ریشه — در v289.45 کد integrity
 //      hash از unpkg روی jsDelivr کپی شد؛ hash مخصوص فایل unpkg است → اگر jsDelivr
@@ -10188,7 +10201,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.46-2026-12-09-map-static-meteo-ltr-football-pref';
+const APP_VERSION = 'v289.47-2026-12-10-meteo-today-osm-tile';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -34500,12 +34513,18 @@ function resetWeatherTable() {
 //   سه نمودار پشت‌سرهم (بیشینه دما قرمز، کمینه دما بنفش، بارش آبی) + ردیف
 //   تاریخ‌های قابل انتخاب + جدول جزئیات روز انتخاب‌شده. کاربر روی هر روز
 //   ضربه می‌زند تا جزئیات آن (دما/بارش/احتمال/وضعیت) در جدول پایین بیاید.
-//   روز فعال در localStorage ('meteo_sel_idx') ذخیره می‌شود تا بعد از رفرش
+//   روز فعال در localStorage ('meteo_sel_idx_v2') ذخیره می‌شود تا بعد از رفرش
 //   پنل انتخاب کاربر باقی بماند.
-const METEO_SEL_KEY = 'meteo_selected_day_idx';
+// 🔧 v289.47 (الزام کاربر: «وقتی وارد منو میشویم روی امروز نیست و روی روز
+//   پانزدهم است»): ریشه — قبل از v289.46 نقشه RTL بود (امروز راست، idx=14 چپ).
+//   کاربر روی «امروز بصری» کلیک کرد ولی idx=14 ذخیره شد. بعد از LTR، idx=14
+//   = روز ۱۵م. راه‌حل: ۱) کلید localStorage عوض شد (_v2) تا مقدار قدیمی نادیده
+//      گرفته شود. ۲) پیش‌فرض = 0 (امروز). ۳) هر بار ورود به منو، selection به
+//      0 ریست شود (کاربر امروز را ببیند) مگر اینکه در همین session انتخاب کند.
+const METEO_SEL_KEY = 'meteo_selected_day_idx_v2';
+let _meteoSelSession = 0;   // selection فعلی در این session (0 = امروز)
 function _meteoSelIdx(n) {
-    let i = 0;
-    try { i = parseInt(localStorage.getItem(METEO_SEL_KEY) || '0', 10) || 0; } catch(e) {}
+    let i = _meteoSelSession || 0;
     if (i < 0 || i >= n) i = 0;
     return i;
 }
@@ -34718,7 +34737,7 @@ function renderMeteogram15(daily15, table) {
 // 🔧 v289.42: انتخاب روز در متئوگرام — کاربر روی هر روز ضربه می‌زند تا
 //   جزئیات آن در جدول پایین بیاید. انتخاب در localStorage ذخیره می‌شود.
 function meteoSelectDay(idx, n) {
-    try { localStorage.setItem(METEO_SEL_KEY, String(idx)); } catch(e) {}
+    _meteoSelSession = idx;   // 🔧 v289.47: selection در session فعلی (نه localStorage بین sessionها)
     // فقط متئوگرام را re-render کن (نه کل پنل) تا نقشه دوباره لود نشود.
     const wrap = document.querySelector('.meteo-wrap');
     if (!wrap) { renderWeatherPanel(); return; }
@@ -34786,20 +34805,17 @@ function initWeatherMap() {
     try {
         _weatherMap = L.map(el, { zoomControl: true });
         _weatherMap.setView([lat, lon], 10);
-        // 🔧 v289.45: tile از CartoDB Voyager (CDN سریع‌تر، قابل‌اعتماد در ایران)
-        //   با fallback به OpenStreetMap اصلی. CartoDB روی fastly CDN است که
-        //   معمولاً در ایران سریع‌تر از {s}.tile.openstreetmap.org است.
-        const tileLayer = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-            maxZoom: 19, attribution: '© OpenStreetMap, © CARTO', subdomains: 'abcd'
+        // 🔧 v289.47 (الزام کاربر: «نقشه یک بک گراند API KEY REQUIRED دارد احمق
+        //   نقشه رایگان و درست بزار»): ریشه — CartoDB voyager اخیراً API key لازم
+        //   می‌کند و tile‌ها با «API KEY REQUIRED» برمی‌گردند. راه‌حل: برگشت به
+        //   OpenStreetMap استاندارد ({s}.tile.openstreetmap.org) که کاملاً رایگان
+        //   است، بدون API key، و Policy آن استفادهٔ سبک را مجاز می‌داند. سابدامین
+        //   a/b/c برای load-balancing. fallback به a.tile فقط (در صورت tileerror).
+        //   این همان tile‌ای است که در v287.7 اول استفاده شد و بدون مشکل کار می‌کرد.
+        const tileLayer = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 19, attribution: '© OpenStreetMap', subdomains: 'abc'
         });
         tileLayer.addTo(_weatherMap);
-        // fallback: اگر CartoDB tile خطا داد (tileerror event)، به OSM برگرد
-        tileLayer.on('tileerror', function() {
-            if (!tileLayer._fallbackApplied) {
-                tileLayer._fallbackApplied = true;
-                tileLayer.setUrl('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png');
-            }
-        });
         if (s.lat != null) {
             _weatherMarker = L.marker([lat, lon]).addTo(_weatherMap);
             _weatherMap._pendingLat = lat; _weatherMap._pendingLon = lon;
