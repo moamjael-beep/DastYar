@@ -5956,6 +5956,17 @@
 #   پایه‌ها (تقویم، تکرار شمسی v13، جداکننده v16، شماره‌ها v18، TTS
 #   v116-v118 → حذف در v131، keepalive v132، ...).
 #
+### v289.49 (۱۴۰۵ آذر ۲۰) — امتیاز سریال از IMDB + ارتقای شناسایی تولیدکننده
+#   الف) فیلم/سریال: امتیاز سریال از IMDB (scrape JSON-LD) + فیلتر ≥۸ + موازی batch 5.
+#      فیلم از YTS مستقیم. timeout ۵ دقیقه. فیلتر تاریخ روی انتشار نسخهٔ باکیفیت.
+#   ب) جستجوی کالا: brand guess از list1+list2، دیکشنری ارک، fallback از نتایج جستجو.
+#
+### v289.48 (۱۴۰۵ آذر ۲۰) — منوی فیلم و سریال + Done/Restore رویدادها + persist
+#   الف) منوی فیلم/سریال: YTS.mx + EZTV.re + MyMemory → گروه MVSRV-<uid> + persist=true.
+#   ب) رویدادها: guard toggleDone برداشته → Done/Restore باز. evServerToggleDone.
+#   ج) persist=true: migration SQL (ستون persist+kind). ev-sync orphan/cleanup/dedupe
+#      برای persist=true رد می‌شود. کلاینت هم.
+#
 ### v289.47 (۱۴۰۵ آذر ۲۰) — انتخاب امروز + tile نقشه رایگان (OSM)
 #   الف) متئوگرام: selection به session variable (_meteoSelSession) — ورود به منو
 #      همیشه امروز (idx=0). کلید localStorage به _v2 (مقدار قدیمی RTL نادیده).
