@@ -9607,6 +9607,30 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.58-2026-12-11 — سال قابل‌تایپ در تمام تقویم‌های برنامه (الزام کاربر):
+//   الزام کاربر: «در تمام تقویم های برنامه روی سال کلیک میکنیم یشود تایپ کرد
+//   و سال عوض شود.»
+//   راه‌حل: تابع مشترک makeCalYearEditable که روی عنوان «ماه سال» هر تقویم نصب
+//   می‌شود و کلمهٔ سال را به یک span قابل‌کلیک تبدیل می‌کند. کلیک → input متنی
+//   (numeric) → تایپ عدد (فارسی یا انگلیسی) → Enter یا blur → سال عوض می‌شود و
+//   تقویم رندر مجدد. Esc = لغو.
+//   پوشش سه تقویم برنامه:
+//   ۱) تقویم اصلی (#calMonthYear، calState.year) — renderCalendar.
+//   ۲) انتخابگر تاریخ-زمان (#pickerMonthYear، pickerState.year) — renderPickerCalendar.
+//   ۳) تقویم حسابداری (accCalRender، cal.jy) — همهٔ pickerهای حسابداری (جستجو/
+//      گزارش × از/تا) چون از accCalRender مشترک استفاده می‌کنند.
+//   ویژگی‌ها:
+//   - تبدیل ارقام فارسی (۰-۹) و عربی (٠-٩) به انگلیسی.
+//   - فقط ارقام پذیرفته می‌شوند (بقیه کاراکترها حذف).
+//   - اعتبارسنجی: سال باید بین ۱۳۰۰ تا ۱۵۰۰ باشد؛ در غیر این صورت رد می‌شود
+//     و toast راهنما + برگشت به حالت نمایش.
+//   - idempotent: در هر رندر دوباره نصب می‌شود بدون اینکه خرابی ایجاد کند.
+//   تست در مرورگر واقعی (chromium):
+//   - تقویم اصلی: ۱۴۰۵→۱۴۰۰ ✓
+//   - انتخابگر تاریخ-زمان: ارقام فارسی «۱۳۹۹»→۱۳۹۹ ✓
+//   - تقویم حسابداری (accCalRender مستقیم): ۱۴۰۵→۱۴۱۰ ✓
+//   - اعتبارسنجی: سال نامعتبر ۹۹۹ رد شد + برگشت به span ✓
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.57.1-2026-12-11 — جابه‌جایی آیتم‌های منوی همبرگری (الزام کاربر):
 //   - «جستجوی تعطیلات رسمی» از اطلاعات و سرگرمی → ابزارها
 //   - «مرور بدون فیلتر» از ابزارها → اطلاعات و سرگرمی
@@ -10490,7 +10514,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.57.1-2026-12-11-hamburger-reorg';
+const APP_VERSION = 'v289.58-2026-12-11-editable-cal-year';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -14030,8 +14054,16 @@ function populateTimeSelects() {
 }
 
 function renderPickerCalendar() {
-    document.getElementById('pickerMonthYear').textContent =
+    // 🔧 v289.58: سال قابل‌تایپ در انتخابگر تاریخ‌-زمان.
+    const pickerMonthYearEl = document.getElementById('pickerMonthYear');
+    pickerMonthYearEl.textContent =
         `${jalaliMonths[pickerState.month - 1]} ${toPersianNumber(pickerState.year)}`;
+    makeCalYearEditable(
+        pickerMonthYearEl,
+        function() { return pickerState.year; },
+        function(newYear) { pickerState.year = newYear; renderPickerCalendar(); },
+        function() { return pickerState.month; }
+    );
 
     const grid = document.getElementById('pickerGrid');
     grid.innerHTML = '';
@@ -32754,6 +32786,18 @@ function accCalRender(containerId, cal, displayId) {
     const title = document.createElement('div');
     title.className = 'acc-cal-title';
     title.textContent = jalaliMonths[cal.jm - 1] + ' ' + toPersianNumber(cal.jy);
+    // 🔧 v289.58: سال قابل‌تایپ در تقویم حسابداری (و همهٔ تقویم‌های مبتنی بر accCalRender).
+    makeCalYearEditable(
+        title,
+        function() { return cal.jy; },
+        function(newYear) {
+            cal.jy = newYear;
+            const maxD = getDaysInJalaliMonth(cal.jy, cal.jm);
+            if (cal.jd > maxD) cal.jd = maxD;
+            accCalRender(containerId, cal, displayId);
+        },
+        function() { return cal.jm; }
+    );
     const next = document.createElement('button');
     next.type = 'button';
     next.textContent = '►';
@@ -39594,6 +39638,104 @@ function closeCalendar() {
     navBack();
 }
 
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.58: سال قابل‌تایپ در تمام تقویم‌های برنامه (الزام کاربر).
+//   کاربر روی سال کلیک می‌کند → تبدیل به input متنی می‌شود → تایپ عدد
+//   (فارسی یا انگلیسی) → Enter/blur → سال عوض می‌شود و تقویم رندر مجدد.
+//   این تابع یک‌بار روی عنصر عنوان نصب می‌شود و در هر رندر دوباره اجرا
+//   می‌شود (آیدیپوتنت — اگر input از قبل هست، فقط مقدارش را به‌روز می‌کند).
+//
+//   پارامترها:
+//     titleEl  : عنصری که متن «ماه سال» را نمایش می‌دهد (مثل #calMonthYear)
+//     getYear  : تابعی که سال فعلی را برمی‌گرداند
+//     setYear  : تابعی که سال جدید را می‌گیرد و تقویم را رندر می‌کند
+//     getMonth : (اختیاری) تابعی که ماه فعلی را برمی‌گرداند — برای نمایش
+// ════════════════════════════════════════════════════════════════════
+function makeCalYearEditable(titleEl, getYear, setYear, getMonth) {
+    if (!titleEl) return;
+    if (titleEl.dataset.yearEditable === '1') {
+        // قبلاً نصب شده — فقط نمایش را به‌روز کن
+        makeCalYearEditableRefresh(titleEl, getYear, setYear, getMonth);
+        return;
+    }
+    titleEl.dataset.yearEditable = '1';
+    titleEl.style.cursor = 'default';
+    makeCalYearEditableRefresh(titleEl, getYear, setYear, getMonth);
+}
+
+function makeCalYearEditableRefresh(titleEl, getYear, setYear, getMonth) {
+    if (!titleEl) return;
+    const year = getYear();
+    const month = getMonth ? getMonth() : 0;
+    const monthName = (month >= 1 && month <= 12) ? jalaliMonths[month - 1] : '';
+    // ساخت محتوا: «ماه » + span قابل‌کلیک سال
+    titleEl.innerHTML = '';
+    if (monthName) {
+        const mSpan = document.createElement('span');
+        mSpan.textContent = monthName + ' ';
+        titleEl.appendChild(mSpan);
+    }
+    const yearSpan = document.createElement('span');
+    yearSpan.className = 'cal-editable-year';
+    yearSpan.textContent = toPersianNumber(year);
+    yearSpan.title = 'برای تغییر سال کلیک کنید';
+    yearSpan.style.cssText = 'cursor:pointer;text-decoration:underline dotted #1976D2;padding:0 2px;border-radius:4px;';
+    yearSpan.onclick = function() { calYearStartEdit(titleEl, getYear, setYear, getMonth, monthName); };
+    titleEl.appendChild(yearSpan);
+}
+
+function calYearStartEdit(titleEl, getYear, setYear, getMonth, monthName) {
+    if (!titleEl) return;
+    const curYear = getYear();
+    titleEl.innerHTML = '';
+    if (monthName) {
+        const mSpan = document.createElement('span');
+        mSpan.textContent = monthName + ' ';
+        titleEl.appendChild(mSpan);
+    }
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.inputMode = 'numeric';
+    input.value = curYear;
+    input.className = 'cal-year-input';
+    input.style.cssText = 'width:70px;font-size:15px;font-weight:700;color:var(--text);border:1px solid #1976D2;border-radius:6px;padding:1px 5px;text-align:center;font-family:inherit;';
+    input.title = 'سال را تایپ کنید (Enter برای تأیید، Esc برای لغو)';
+    titleEl.appendChild(input);
+    input.focus();
+    input.select();
+
+    let committed = false;
+    function commit() {
+        if (committed) return;
+        committed = true;
+        // تبدیل ارقام فارسی/عربی به انگلیسی + فقط ارقام
+        let raw = input.value;
+        raw = raw.replace(/[۰-۹]/g, function(d) { return String(d.charCodeAt(0) - 0x06F0); })
+                 .replace(/[٠-٩]/g, function(d) { return String(d.charCodeAt(0) - 0x0660); });
+        raw = raw.replace(/[^\d]/g, '');
+        const newYear = parseInt(raw, 10);
+        if (!isNaN(newYear) && newYear >= 1300 && newYear <= 1500) {
+            setYear(newYear);
+        } else {
+            // نامعتبر — برگشت به حالت نمایش
+            makeCalYearEditableRefresh(titleEl, getYear, setYear, getMonth);
+            if (raw && !isNaN(newYear) && (newYear < 1300 || newYear > 1500)) {
+                showToast('سال باید بین ۱۳۰۰ تا ۱۵۰۰ باشد');
+            }
+        }
+    }
+    function cancel() {
+        if (committed) return;
+        committed = true;
+        makeCalYearEditableRefresh(titleEl, getYear, setYear, getMonth);
+    }
+    input.addEventListener('blur', commit);
+    input.addEventListener('keydown', function(e) {
+        if (e.key === 'Enter') { e.preventDefault(); commit(); }
+        else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
+    });
+}
+
 function changeMonth(delta) {
     // 🔧 BA-196: در نمای هفتگی، ◄ ► هفته را جابه‌جا می‌کنند (هفته به هفته)
     if (calState && calState.view === 'week') { calShiftWeek(delta); return; }
@@ -39621,8 +39763,16 @@ function goToToday() {
 }
 
 function renderCalendar() {
-    document.getElementById('calMonthYear').textContent =
+    // 🔧 v289.58: عنوان «ماه سال» ساخته می‌شود، سپس سال قابل‌تایپ می‌شود.
+    const calMonthYearEl = document.getElementById('calMonthYear');
+    calMonthYearEl.textContent =
         `${jalaliMonths[calState.month - 1]} ${toPersianNumber(calState.year)}`;
+    makeCalYearEditable(
+        calMonthYearEl,
+        function() { return calState.year; },
+        function(newYear) { calState.year = newYear; renderCalendar(); },
+        function() { return calState.month; }
+    );
 
     const grid = document.getElementById('calendarGrid');
     grid.innerHTML = '';
