@@ -9607,6 +9607,37 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.62-2026-12-12 — شش رفع بر اساس بازخورد کاربر (v289.61):
+//   ۱) ترجمه همهٔ اخبار انگلیسی به فارسی: قبلاً فقط ۲۰ خبر برتر ترجمه می‌شد.
+//      حالا ۶۰ خبر برتر انگلیسی موازی ۳ در ۳ ترجمه می‌شوند (عنوان + خلاصه).
+//   ۲) ترکیب دسته‌های خبر: وقتی کاربر «جهان + سینما» را انتخاب می‌کند، اخبار
+//      مرتب‌سازی می‌شوند — اول اخباری که در همهٔ دسته‌های انتخابی مشترکند
+//      (مهم و مشترک)، بعد تک‌دسته‌ای. در هر گروه، اهمیت و زمان تعیین‌کننده.
+//   ۳) لینک IMDB علاوه بر themoviedb: هر تسک فیلم شامل هر دو لینک است.
+//      برای این، از endpoint /external_ids در TMDB برای imdb_id استفاده می‌شود.
+//   ۴) عکس و لینک در متن تسک: متن تسک شامل پوستر (🖼️ URL)، لینک TMDB (🔗 URL)
+//      و لینک IMDB (🎬 URL) است. کلاینت این را parse و render می‌کند.
+//   ۵) جستجوی روزانه خودکار: Deno.cron فعال شد — هر ۲۴ ساعت همهٔ کاربران
+//      فعال (از net_members) را پیدا می‌کند و برای هرکدام sync می‌زند.
+//   ۶) متن کامل تسک فیلم/سریال: نوع (🎬 فیلم / 📺 سریال)، خلاصه داستان فارسی
+//      (📖 ترجمه overview)، سال، امتیاز، runtime، ژانر، و برای سریال: فصل/قسمت.
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.61-2026-12-12 — دو رفع بر اساس بازخورد کاربر (v289.60):
+//   ۱) منابع خبر: FEEDS سرور از ۵۷ به ۷۴ فید افزایش یافت (الزام کاربر: «حداقل
+//      ۵۰ تا مهم‌ترین سایت‌ها»). همه‌شان با curl واقعی تست شدند (HTTP 200 +
+//      RSS معتبر). منابع فارسی جدید: ILNA، اعتماد، دنیای اقتصاد، Zoomg،
+//      Digiato، Wikipedia FA. منابع جهانی جدید: NYT (۷ دسته)، BBC (۵ دسته)،
+//      Washington Post (۴ دسته)، ArsTechnica، CNET، Yahoo، NBC، Politico،
+//      Reuters، Nature، Economist (۲)، SkySports، TMZ، Billboard، RollingStone.
+//      batchSize ۸→۱۲ تا collect سریع‌تر. NEWS_CATEGORIES کلاینت هم گسترش یافت.
+//   ۲) حفاظت مطلق گروه فیلم/سریال (MVSRV-<uid>) — «هیچ وقت پاک نکن»:
+//      الف) startGroupDeleteFlow: دکمه 🗑 روی MVSRV/EVSRV مسدود + توست.
+//      ب) deleteGroup + deleteGroupRecord: محافظ عمیق با isSystemProtectedGroup.
+//      ج) netRemoveGroupEverywhere: سپر مطلق MVSRV (حتی با _forceEvsrvDelete هم
+//         پاک نمی‌شود — برخلاف EVSRV که با حذف دستی صاحب مجاز است).
+//      د) نظرسنجی شبکه (netLoadTasksAll): MVSRV-<uid> هم مثل EVSRV-<uid> هرگز
+//         با نظرسنجی حذف نمی‌شود (قبلش فقط EVSRV محافظت می‌شد).
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.60-2026-12-12 — سه رفع بر اساس بازخورد کاربر (v289.59):
 //   ۱) رویدادها: برگرداندن «اولویت‌بندی نمایش» (اشتباه بود) — به‌جایش در متن
 //      تسک نام حریف/تیم/بازیکن موردعلاقه اول نوشته شود (الزام کاربر: «در متن
@@ -10580,7 +10611,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.60-2026-12-12-news-movies-evfix';
+const APP_VERSION = 'v289.62-2026-12-12-news-translate-movies-imdb';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -12470,8 +12501,38 @@ function updateGroup(id, updates) {
     return true;
 }
 
+// 🔧 v289.60: کمک‌تابع — آیا این گروه سیستمی/شبکه‌ای غیرقابل‌حذف است؟
+//    EVSRV-<uid> (رویدادها) و MVSRV-<uid> (فیلم/سریال) هرگز نباید حذف شوند.
+function isSystemProtectedGroup(g) {
+    if (!g) return false;
+    // گروه پیش‌فرض
+    if (g.id === 'all') return true;
+    // گروه شبکه‌ای با کد سیستمی
+    const nc = g.netCode;
+    if (nc && typeof nc === 'string') {
+        if (nc.indexOf('EVSRV-') === 0 || nc === 'EVSRV') return true;
+        if (nc.indexOf('MVSRV-') === 0 || nc === 'MVSRV') return true;
+    }
+    // fallback: تشخیص از نام (در صورت نبود netCode)
+    const nm = String(g.name || '');
+    if (nm.indexOf('رویدادها (شبکه‌ای)') === 0 || nm === 'رویدادها') {
+        // فقط اگر netCode نداشت ولی id با net_ شروع می‌شود (گروه آینهٔ شبکه‌ای)
+        if (typeof g.id === 'string' && g.id.indexOf('net_') === 0) return true;
+    }
+    if (nm.indexOf('فیلم و سریال (شبکه‌ای)') === 0 || nm === 'فیلم و سریال') {
+        if (typeof g.id === 'string' && g.id.indexOf('net_') === 0) return true;
+    }
+    return false;
+}
+
 function deleteGroup(id) {
     if (id === 'all') return false; // can't delete default group
+    // 🔧 v289.60: محافظ عمیق — گروه‌های سیستمی هرگز حذف نمی‌شوند
+    const g = getGroupById(id);
+    if (isSystemProtectedGroup(g)) {
+        showToast('⛔ گروه سیستمی «' + (g.name || '') + '» قابل حذف نیست');
+        return false;
+    }
     let groups = getGroups();
     groups = groups.filter(g => g.id !== id);
     setGroups(groups);
@@ -14354,6 +14415,18 @@ let _groupDeleteStep = 0;
 function startGroupDeleteFlow(groupId) {
     const group = getGroupById(groupId);
     if (!group || group.id === 'all') return;  // safety: can't delete 'all'
+    // 🔧 v289.60 (الزام کاربر: «گروه فیلم و سریال (شبکه‌ای) را مثل رویدادها
+    //    پاک کردی احمق هیچ وقت پاک نکن»): گروه‌های سیستمی شبکه‌ای (EVSRV-<uid>
+    //    و MVSRV-<uid>) هرگز نباید حذف شوند — این‌ها گروه‌های کاربردی همیشگی
+    //    کاربرند. حذف آن‌ها فقط با بازنشانی کامل برنامه یا خروج از شبکه.
+    if (group.netCode && typeof group.netCode === 'string') {
+        const nc = group.netCode;
+        if (nc.indexOf('EVSRV-') === 0 || nc === 'EVSRV' ||
+            nc.indexOf('MVSRV-') === 0 || nc === 'MVSRV') {
+            showToast('⛔ گروه «' + (group.name || 'شبکه‌ای') + '» سیستمی است و قابل حذف نیست');
+            return;
+        }
+    }
     _groupDeleteTargetId = groupId;
     _groupDeleteStep = 1;
     showGroupDeleteStep();
@@ -14541,6 +14614,12 @@ function finishGroupDelete() {
 // handles task relocation separately).
 function deleteGroupRecord(id) {
     if (id === 'all') return false;  // safety: can't delete the default group
+    // 🔧 v289.60: محافظ عمیق — گروه‌های سیستمی هرگز حذف نمی‌شوند
+    const g = getGroupById(id);
+    if (isSystemProtectedGroup(g)) {
+        showToast('⛔ گروه سیستمی «' + (g.name || '') + '» قابل حذف نیست');
+        return false;
+    }
     let groups = getGroups();
     groups = groups.filter(g => g.id !== id);
     setGroups(groups);
@@ -27748,8 +27827,11 @@ async function netLoadTasksAll() {
                 //    گروه‌های EVSRV-<uid> هرگز با نظرسنجی حذف نمی‌شوند — فقط
                 //    evSrvAutoJoin صلاحیت چرخهٔ حیات آن‌ها را دارد. اگر gr نبود،
                 //    یعنی هنوز هم‌گام‌سازی کامل نشده؛ نادیده بگیر تا بازگردد.
+                // 🔧 v289.60 (الزام کاربر: «گروه فیلم و سریال (شبکه‌ای) را هم
+                //    مثل رویدادها پاک کردی احمق هیچ وقت پاک نکن»): همان محافظ
+                //    برای MVSRV-<uid> (فیلم/سریال) هم اعمال شد.
                 if (!gr) {
-                    if (gm.code && String(gm.code).indexOf('EVSRV-') === 0) return;
+                    if (gm.code && (String(gm.code).indexOf('EVSRV-') === 0 || String(gm.code).indexOf('MVSRV-') === 0)) return;
                     netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد');
                     return;
                 }
@@ -27947,9 +28029,22 @@ function netRemoveGroupEverywhere(code, name, msg) {
     //    گروه EVSRV-<uid> را به‌صورت محلی پاک کند. تنها مسیر مجاز حذف، دکمهٔ
     //    دستی «🗑 حذف گروه» توسط صاحب گروه است (که از netDeleteGroup می‌گذرد و
     //    اینجا با پرچم _forceEvsrvDelete همراه می‌شود).
-    if (code && String(code).indexOf('EVSRV-') === 0 && !window._forceEvsrvDelete) {
-        console.warn('[v289.59] جلوی حذف محلی EVSRV گرفته شد:', code);
-        return;
+    // 🔧 v289.60 (الزام کاربر: «گروه فیلم و سریال (شبکه‌ای) را هم مثل رویدادها
+    //    پاک کردی احمق هیچ وقت پاک نکن»): سپر مطلق برای MVSRV-<uid> (فیلم/سریال)
+    //    — حتی با پرچم force هم پاک نمی‌شود. تنها مسیر مجاز: خروج کامل از شبکه.
+    if (code) {
+        const sc = String(code);
+        // EVSRV: با force (حذف دستی صاحب) مجاز؛ بدون force مسدود
+        if ((sc.indexOf('EVSRV-') === 0 || sc === 'EVSRV') && !window._forceEvsrvDelete) {
+            console.warn('[v289.59] جلوی حذف محلی EVSRV گرفته شد:', code);
+            return;
+        }
+        // MVSRV: مطلقاً مسدود (حتی با force) — «هیچ وقت پاک نکن»
+        if (sc.indexOf('MVSRV-') === 0 || sc === 'MVSRV') {
+            console.warn('[v289.60] جلوی حذف محلی MVSRV (فیلم/سریال) مطلقاً گرفته شد:', code);
+            window._forceEvsrvDelete = false;
+            return;
+        }
     }
     window._forceEvsrvDelete = false;   // پرچم یک‌بارمصرف
     try {
@@ -36612,24 +36707,34 @@ const NEWS_MAG_CACHE_KEY = 'yadavar_news_mag_cache_v1';
 const NEWS_MAG_CACHE_MS = 30 * 60 * 1000; // ۳۰ دقیقه
 
 // دسته‌بندی‌های خبری — هر دسته چند منبع RSS فارسی دارد
+// 🔧 v289.61: منابع کلاینت fallback هم گسترش یافت (مثل FEEDS سرور).
 const NEWS_CATEGORIES = {
     political:   { label: 'سیاسی',          icon: '🏛️', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://www.farsnews.ir/rss', 'https://www.tasnimnews.com/rss'
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss/political',
+        'https://www.irna.ir/rss/political', 'https://feeds.bbci.co.uk/persian/rss.xml',
+        'https://feeds.bbci.co.uk/news/world/rss.xml', 'https://rss.politico.com/politics-news.xml'
     ]},
     economic:    { label: 'اقتصادی',         icon: '💰', feeds: [
         'https://www.mehrnews.com/rss/%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF',
         'https://www.isna.ir/rss/economy',
-        'https://financialtribune.com/rss'
+        'https://financialtribune.com/rss',
+        'https://www.donya-e-eqtesad.com/rss',
+        'https://feeds.bbci.co.uk/news/business/rss.xml',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
+        'https://www.economist.com/finance-and-economics/rss.xml'
     ]},
     sports:      { label: 'ورزشی',           icon: '⚽', feeds: [
         'https://www.mehrnews.com/rss/%D9%88%D8%B1%D8%B2%D8%B4',
         'https://www.isna.ir/rss/sport',
-        'https://www.varzesh3.com/rss'
+        'https://feeds.bbci.co.uk/sport/rss.xml',
+        'https://www.skysports.com/rss/12040',
+        'https://feeds.washingtonpost.com/rss/sports'
     ]},
     cinema:      { label: 'سینما',           icon: '🎬', feeds: [
         'https://www.mehrnews.com/rss/%D8%B3%DB%8C%D9%86%D9%85%D8%A7',
-        'https://www.isna.ir/rss/culture-art'
+        'https://www.isna.ir/rss/culture-art',
+        'https://www.variety.com/feed/', 'https://www.hollywoodreporter.com/feed/',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Movies.xml', 'https://www.tmz.com/rss.xml'
     ]},
     theater:     { label: 'تئاتر',           icon: '🎭', feeds: [
         'https://www.mehrnews.com/rss/%D9%81%D8%B1%D9%87%D9%86%DA%AF-%D9%88-%D9%87%D9%86%D8%B1',
@@ -36637,44 +36742,64 @@ const NEWS_CATEGORIES = {
     ]},
     music:       { label: 'موسیقی',          icon: '🎵', feeds: [
         'https://www.mehrnews.com/rss/%D9%85%D9%88%D8%B3%DB%8C%D9%82%DB%8C',
-        'https://www.isna.ir/rss/culture-art'
+        'https://www.isna.ir/rss/culture-art',
+        'https://www.billboard.com/feed/', 'https://www.rollingstone.com/feed/'
     ]},
     iran:        { label: 'ایران',           icon: '🇮🇷', feeds: [
         'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://www.irna.ir/rss'
+        'https://www.irna.ir/rss', 'https://www.khabaronline.ir/rss',
+        'https://www.mashreghnews.ir/rss', 'https://www.yjc.ir/rss',
+        'https://www.ilna.news/feeds', 'https://www.etemadonline.com/feed',
+        'https://www.tehrantimes.com/rss', 'https://feeds.bbci.co.uk/persian/rss.xml'
     ]},
     world:       { label: 'جهان',            icon: '🌍', feeds: [
-        'https://www.mehrnews.com/rss/%D8%AC%D9%87%D8%A7%D9%86',
-        'https://www.isna.ir/rss/world',
-        'https://www.bbc.com/persian/index.xml',
-        'https://www.dw.com/fa/top-stories/rss'
+        'https://feeds.bbci.co.uk/news/world/rss.xml',
+        'https://rss.nytimes.com/services/xml/rss/nyt/World.xml',
+        'https://feeds.washingtonpost.com/rss/world',
+        'https://www.aljazeera.com/xml/rss/all.xml',
+        'https://feeds.feedburner.com/Reuters/worldNews',
+        'https://news.yahoo.com/rss/', 'https://feeds.nbcnews.com/nbcnews/public/news',
+        'https://www.economist.com/the-world-this-week/rss.xml'
     ]},
     forex:       { label: 'فارکس',           icon: '💱', feeds: [
         'https://www.isna.ir/rss/economy',
         'https://financialtribune.com/rss',
-        'https://www.investing.com/rss/news_25.rss'
+        'https://www.investing.com/rss/news_25.rss',
+        'https://feeds.content.dowjones.io/public/rss/RDJMarketsMain'
     ]},
     us_economy:  { label: 'اقتصاد آمریکا',   icon: '🇺🇸', feeds: [
         'https://feeds.content.dowjones.io/public/rss/RDJMarketsMain',
         'https://feeds.bbci.co.uk/news/business/rss.xml',
-        'https://www.cnbc.com/id/10001147/device/rss/rss.html'
+        'https://www.cnbc.com/id/10001147/device/rss/rss.html',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
+        'https://feeds.washingtonpost.com/rss/business'
     ]},
     technology:  { label: 'تکنولوژی',        icon: '💻', feeds: [
         'https://www.mehrnews.com/rss/%D8%B9%D9%84%D9%85-%D9%88-%D9%81%D9%86%D8%A7%D9%88%D8%B1%DB%8C',
         'https://www.isna.ir/rss/science-tech',
-        'https://feeds.feedburner.com/TechCrunch/'
+        'https://www.zoomg.ir/feed/', 'https://www.digiato.com/feed/',
+        'https://feeds.feedburner.com/TechCrunch/', 'https://www.theverge.com/rss/index.xml',
+        'https://www.wired.com/feed/rss', 'https://www.engadget.com/rss.xml',
+        'https://feeds.arstechnica.com/arstechnica/index', 'https://www.cnet.com/rss/news/',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml',
+        'https://feeds.bbci.co.uk/news/technology/rss.xml'
     ]},
     health:      { label: 'سلامت',           icon: '⚕️', feeds: [
         'https://www.isna.ir/rss/health',
-        'https://www.mehrnews.com/rss/%D8%A8%D9%87%D8%AF%D8%A7%D8%B4%D8%AA'
+        'https://www.mehrnews.com/rss/%D8%A8%D9%87%D8%AF%D8%A7%D8%B4%D8%AA',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Health.xml',
+        'https://feeds.bbci.co.uk/news/health/rss.xml'
     ]},
     science:     { label: 'علم',             icon: '🔬', feeds: [
         'https://www.isna.ir/rss/science-tech',
-        'https://www.mehrnews.com/rss/%D8%B9%D9%84%D9%85-%D9%88-%D9%81%D9%86%D8%A7%D9%88%D8%B1%DB%8C'
+        'https://www.mehrnews.com/rss/%D8%B9%D9%84%D9%85-%D9%88-%D9%81%D9%86%D8%A7%D9%88%D8%B1%DB%8C',
+        'https://www.sciencedaily.com/rss/all.xml', 'https://www.nature.com/nature.rss',
+        'https://rss.nytimes.com/services/xml/rss/nyt/Science.xml'
     ]},
     culture:     { label: 'فرهنگ و ادبیات',  icon: '📚', feeds: [
         'https://www.mehrnews.com/rss/%D9%81%D8%B1%D9%87%D9%86%DA%AF-%D9%88-%D9%87%D9%86%D8%B1',
-        'https://www.isna.ir/rss/culture-art'
+        'https://www.isna.ir/rss/culture-art',
+        'https://feeds.washingtonpost.com/rss/lifestyle'
     ]},
     environment: { label: 'محیط زیست',      icon: '🌱', feeds: [
         'https://www.isna.ir/rss/environment',
@@ -37138,6 +37263,47 @@ async function moviesSyncNow(silent) {
     }
 }
 
+// 🔧 v289.62: parse متن چندخطی تسک فیلم به بخش‌های مجزا برای render.
+//   خط ۱: عنوان انگلیسی
+//   خط ۲: [ترجمه فارسی] (اگر هست)
+//   خط ۳: متادیتا (نوع · سال · امتیاز · runtime · ژانر · season/episode)
+//   خط ۴: 📖 خلاصه فارسی (اگر هست)
+//   خط ۵: 🖼️ URL پوستر
+//   خط ۶: 🔗 لینک TMDB
+//   خط ۷: 🎬 لینک IMDB (اگر هست)
+//   نکته: خط meta هم با «🎬 فیلم» یا «📺 سریال» شروع می‌شود، ولی خط imdbUrl با
+//   «🎬 https://» شروع می‌شود. پس برای تشخیص، اول چک می‌کنیم آیا بعد emoji یک
+//   URL است (http) یا متن.
+function parseMovieTaskTitle(titleStr) {
+    const out = { titleEn: '', titleFa: '', meta: '', overview: '', poster: '', tmdbUrl: '', imdbUrl: '' };
+    const lines = String(titleStr || '').split('\n');
+    for (const ln of lines) {
+        const t = ln.trim();
+        if (!t) continue;
+        if (t.indexOf('[') === 0 && t.indexOf(']') === t.length - 1) {
+            out.titleFa = t.replace(/^\[|\]$/g, '');
+        } else if (t.indexOf('📖 ') === 0) {
+            out.overview = t.slice(3).trim();
+        } else if (t.indexOf('🖼️ ') === 0) {
+            out.poster = t.slice(3).trim();
+        } else if (t.indexOf('🔗 ') === 0) {
+            out.tmdbUrl = t.slice(3).trim();
+        } else if (t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) {
+            // لینک IMDB (🎬 https://...)
+            out.imdbUrl = t.slice(3).trim();
+        } else if (t.indexOf('🎬 ') === 0 || t.indexOf('📺 ') === 0) {
+            // خط meta (🎬 فیلم ... یا 📺 سریال ...)
+            out.meta = t;
+        } else if (!out.titleEn) {
+            out.titleEn = t;
+        } else if (!out.meta && t.indexOf('·') >= 0) {
+            // fallback: خطی با · و بدون emoji ممکن است meta قدیمی باشد
+            out.meta = t;
+        }
+    }
+    return out;
+}
+
 // رندر لیست فیلم/سریال از سرور (خواندن تسک‌های owner_id=movies-sync)
 async function moviesRenderFromServer() {
     const body = document.getElementById('moviesBody');
@@ -37181,24 +37347,16 @@ async function moviesRenderFromServer() {
         for (const t of rows) {
             const isMovie = t.kind === 'movie';
             const icon = isMovie ? '🎬' : '📺';
-            // title شامل: خط اول = عنوان EN، خط دوم = [ترجمه FA]، خط سوم = متادیتا
-            const lines = String(t.title || '').split('\n');
-            const titleEn = lines[0] || '';
-            let titleFa = '';
-            let meta = '';
-            for (let i = 1; i < lines.length; i++) {
-                const ln = lines[i];
-                if (ln.indexOf('[') === 0) titleFa = ln.replace(/^\[|\]$/g, '');
-                else if (ln.trim()) meta = ln;
-            }
-            const doneCls = t.done ? ' style="opacity:0.55;text-decoration:line-through;"' : '';
+            // 🔧 v289.62: parse متن کامل تسک
+            const p = parseMovieTaskTitle(t.title);
+            const doneCls = t.done ? ' style="opacity:0.55;"' : '';
             html += '<div class="mv-card"' + doneCls + '>';
             html += '<div class="mv-card-head">';
             html += '<span class="mv-icon">' + icon + '</span>';
             html += '<div class="mv-titles">';
-            html += '<div class="mv-title-en">' + escapeHtml(titleEn) + '</div>';
-            if (titleFa) html += '<div class="mv-title-fa">' + escapeHtml(titleFa) + '</div>';
-            if (meta) html += '<div class="mv-meta">' + escapeHtml(meta) + '</div>';
+            html += '<div class="mv-title-en"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleEn) + '</div>';
+            if (p.titleFa) html += '<div class="mv-title-fa"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleFa) + '</div>';
+            if (p.meta) html += '<div class="mv-meta">' + escapeHtml(p.meta) + '</div>';
             html += '</div>';
             html += '<div class="mv-actions">';
             if (t.done) {
@@ -37208,6 +37366,21 @@ async function moviesRenderFromServer() {
             }
             html += '</div>';
             html += '</div>';
+            // 🔧 v289.62: خلاصه داستان فارسی
+            if (p.overview) {
+                html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-top:6px;padding:6px 8px;background:#f9f9f9;border-radius:6px;">' + escapeHtml(p.overview) + '</div>';
+            }
+            // 🔧 v289.62: پوستر
+            if (p.poster) {
+                html += '<div style="margin-top:6px;text-align:center;"><img src="' + escapeHtml(p.poster) + '" alt="" style="max-width:100%;max-height:200px;border-radius:6px;" loading="lazy"></div>';
+            }
+            // 🔧 v289.62: لینک‌های TMDB + IMDB
+            if (p.tmdbUrl || p.imdbUrl) {
+                html += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">';
+                if (p.tmdbUrl) html += '<a href="' + escapeHtml(p.tmdbUrl) + '" target="_blank" style="display:inline-block;padding:4px 10px;background:#01b4e4;color:#fff;border-radius:6px;font-size:11px;text-decoration:none;">🎬 TMDB</a>';
+                if (p.imdbUrl) html += '<a href="' + escapeHtml(p.imdbUrl) + '" target="_blank" style="display:inline-block;padding:4px 10px;background:#f5c518;color:#000;border-radius:6px;font-size:11px;text-decoration:none;">⭐ IMDB</a>';
+                html += '</div>';
+            }
             html += '</div>';
         }
         body.innerHTML = html;
@@ -37265,10 +37438,75 @@ async function moviesFetchFromTmdbClient() {
         }
         return [];
     };
+    // 🔧 v289.62: گرفتن imdb_id + overview + runtime برای یک آیتم (موازی)
+    const fetchDetails = async (kind, tmdbId) => {
+        if (!tmdbId) return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        const urls = [
+            'https://api.themoviedb.org/3/' + kind + '/' + tmdbId + '?api_key=' + TMDB_API_KEY + '&language=en-US&append_to_response=external_ids',
+        ];
+        if (typeof resolveFnNameSync === 'function') {
+            try {
+                const fn = resolveFnNameSync('proxy');
+                const st = (typeof netSettings === 'function' && netSettings()) || null;
+                const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+                if (fn && sbUrl) {
+                    urls.push(sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(urls[0]));
+                }
+            } catch(e) {}
+        }
+        for (const url of urls) {
+            try {
+                const res = await fetch(url, { method: 'GET' });
+                if (!res.ok) continue;
+                const d = await res.json();
+                const out = { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+                if (d.external_ids && d.external_ids.imdb_id) out.imdbId = String(d.external_ids.imdb_id);
+                if (d.overview) out.overview = String(d.overview).slice(0, 400);
+                if (d.runtime) out.runtime = Number(d.runtime);
+                if (kind === 'tv' && d.last_episode_to_air) {
+                    out.season = d.last_episode_to_air.season_number ? Number(d.last_episode_to_air.season_number) : null;
+                    out.episode = d.last_episode_to_air.episode_number ? Number(d.last_episode_to_air.episode_number) : null;
+                }
+                return out;
+            } catch (e) { /* مسیر بعدی */ }
+        }
+        return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+    };
     // موازی: فیلم صفحه ۱+۲، TV صفحه ۱+۲
     const [m1, m2, t1, t2] = await Promise.all([fetchPage('movie',1), fetchPage('movie',2), fetchPage('tv',1), fetchPage('tv',2)]);
-    // پردازش فیلم‌ها
+    // 🔧 v289.62: جمع‌آوری ۲۰ فیلم + ۲۰ سریال برتر برای details (محدودیت نرخ)
+    const movieItems = [];
     for (const m of m1.concat(m2)) {
+        const title = String(m.title || m.original_title || '');
+        if (!title) continue;
+        const rating = parseFloat(String(m.vote_average || 0));
+        if (!rating || rating < 6) continue;
+        movieItems.push({ m, kind: 'movie' });
+        if (movieItems.length >= 20) break;
+    }
+    const tvItems = [];
+    for (const t of t1.concat(t2)) {
+        const name = String(t.name || t.original_name || '');
+        if (!name) continue;
+        const rating = parseFloat(String(t.vote_average || 0));
+        if (!rating || rating < 6) continue;
+        tvItems.push({ m: t, kind: 'tv' });
+        if (tvItems.length >= 20) break;
+    }
+    // 🔧 v289.62: گرفتن details موازی ۵ در ۵ (برای imdb_id + overview)
+    const allItems = movieItems.concat(tvItems);
+    const detailBatch = 5;
+    for (let i = 0; i < allItems.length; i += detailBatch) {
+        const batch = allItems.slice(i, i + detailBatch);
+        await Promise.all(batch.map(async (it) => {
+            const id = it.m.id;
+            if (!id) return;
+            it.details = await fetchDetails(it.kind, String(id));
+        }));
+    }
+    // پردازش فیلم‌ها
+    for (const it of movieItems) {
+        const m = it.m;
         const title = String(m.title || m.original_title || '');
         if (!title) continue;
         const rating = parseFloat(String(m.vote_average || 0));
@@ -37277,10 +37515,20 @@ async function moviesFetchFromTmdbClient() {
         const genres = genreIds.map(id => TMDB_GENRE_MOVIE[id]).filter(g => g).slice(0, 3);
         const poster = m.poster_path ? (TMDB_IMG + m.poster_path) : (m.backdrop_path ? (TMDB_IMG + m.backdrop_path) : null);
         const year = m.release_date ? parseInt(String(m.release_date).slice(0, 4)) : null;
-        rows.push({ kind: 'movie', titleEn: title, titleFa: null, meta: (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1)) + (genres.length ? ' · ' + genres.join('، ') : ''), poster: poster, url: m.id ? ('https://www.themoviedb.org/movie/' + m.id) : null });
+        const d = it.details || { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        let meta = (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1));
+        if (genres.length) meta += ' · ' + genres.join('، ');
+        if (d.runtime) meta += ' · ' + toPersianNumber(String(d.runtime)) + ' دقیقه';
+        rows.push({
+            kind: 'movie', titleEn: title, titleFa: null, meta: '🎬 فیلم · ' + meta,
+            overview: d.overview || '', poster: poster,
+            tmdbUrl: m.id ? ('https://www.themoviedb.org/movie/' + m.id) : null,
+            imdbUrl: d.imdbId ? ('https://www.imdb.com/title/' + d.imdbId + '/') : null,
+        });
     }
     // پردازش سریال‌ها
-    for (const t of t1.concat(t2)) {
+    for (const it of tvItems) {
+        const t = it.m;
         const name = String(t.name || t.original_name || '');
         if (!name) continue;
         const rating = parseFloat(String(t.vote_average || 0));
@@ -37289,7 +37537,16 @@ async function moviesFetchFromTmdbClient() {
         const genres = genreIds.map(id => TMDB_GENRE_TV[id]).filter(g => g).slice(0, 3);
         const poster = t.poster_path ? (TMDB_IMG + t.poster_path) : (t.backdrop_path ? (TMDB_IMG + t.backdrop_path) : null);
         const year = t.first_air_date ? parseInt(String(t.first_air_date).slice(0, 4)) : null;
-        rows.push({ kind: 'tv', titleEn: name, titleFa: null, meta: (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1)) + (genres.length ? ' · ' + genres.join('، ') : ''), poster: poster, url: t.id ? ('https://www.themoviedb.org/tv/' + t.id) : null });
+        const d = it.details || { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        let meta = (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1));
+        if (genres.length) meta += ' · ' + genres.join('، ');
+        if (d.season && d.episode) meta += ' · فصل ' + toPersianNumber(String(d.season)) + ' قسمت ' + toPersianNumber(String(d.episode));
+        rows.push({
+            kind: 'tv', titleEn: name, titleFa: null, meta: '📺 سریال · ' + meta,
+            overview: d.overview || '', poster: poster,
+            tmdbUrl: t.id ? ('https://www.themoviedb.org/tv/' + t.id) : null,
+            imdbUrl: d.imdbId ? ('https://www.imdb.com/title/' + d.imdbId + '/') : null,
+        });
     }
     // 🔧 v289.59: cache فقط اگر حداقل یک صفحه موفق بود (anySuccess) و نتیجه خالی
     //    نبود. اگر همه شکست خوردند یا نتیجه خالی بود، cache قبلی را نگه دار
@@ -37328,7 +37585,7 @@ async function moviesRenderFromClientFallback() {
             return;
         }
         // رندر کارت‌ها (بدون done/restore چون کلاینت-only است)
-        let html = '<div style="font-size:10px;color:#999;padding:4px 8px 8px;">📡 حالت کلاینت: ' + toPersianNumber(rows.length) + ' آیتم از TMDB (سرور ۰ داده بود — تابع را deploy کنید برای ذخیره دائمی).</div>';
+        let html = '<div style="font-size:10px;color:#999;padding:4px 8px 8px;">📡 حالت کلاینت: ' + toPersianNumber(rows.length) + ' آیتم از TMDB (سرور ۰ داده داشت — تابع را deploy کنید برای ذخیره دائمی).</div>';
         for (const r of rows) {
             const icon = r.kind === 'movie' ? '🎬' : '📺';
             html += '<div class="mv-card">';
@@ -37340,11 +37597,17 @@ async function moviesRenderFromClientFallback() {
             if (r.meta) html += '<div class="mv-meta">' + escapeHtml(r.meta) + '</div>';
             html += '</div>';
             html += '<div class="mv-actions">';
-            if (r.url) html += '<a class="btn btn-secondary" style="padding:4px 10px;font-size:11px;" href="' + escapeHtml(r.url) + '" target="_blank">🔗</a>';
+            // 🔧 v289.62: دکمه‌های لینک TMDB + IMDB
+            if (r.tmdbUrl) html += '<a class="btn btn-secondary" style="padding:4px 8px;font-size:10px;margin-right:3px;" href="' + escapeHtml(r.tmdbUrl) + '" target="_blank" title="TMDB">🎬</a>';
+            if (r.imdbUrl) html += '<a class="btn btn-secondary" style="padding:4px 8px;font-size:10px;background:#f5c518;color:#000;" href="' + escapeHtml(r.imdbUrl) + '" target="_blank" title="IMDB">⭐</a>';
             html += '</div>';
             html += '</div>';
+            // 🔧 v289.62: خلاصه داستان
+            if (r.overview) {
+                html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-top:6px;padding:6px 8px;background:#f9f9f9;border-radius:6px;">' + escapeHtml(r.overview) + '</div>';
+            }
             if (r.poster) {
-                html += '<div style="margin-top:6px;"><img src="' + escapeHtml(r.poster) + '" alt="" style="max-width:100%;max-height:160px;border-radius:6px;display:block;margin:0 auto;" loading="lazy"></div>';
+                html += '<div style="margin-top:6px;text-align:center;"><img src="' + escapeHtml(r.poster) + '" alt="" style="max-width:100%;max-height:200px;border-radius:6px;display:inline-block;" loading="lazy"></div>';
             }
             html += '</div>';
         }
