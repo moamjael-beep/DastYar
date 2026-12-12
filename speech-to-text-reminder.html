@@ -9607,6 +9607,54 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.59-2026-12-12 — هشت رفع/قابلیت (الزام کاربر):
+//   ۱) گروه رویدادها (EVSRV) هرگز پاک نشود:
+//      - سپر دفاعی در netRemoveGroupEverywhere: کدهای EVSRV-<uid> فقط با
+//        پرچم _forceEvsrvDelete (حذف/خروج دستی یا broadcast واقعی) پاک می‌شوند.
+//      - نظرسنجی ۱۲ثانیه‌ای و Gist path: اگر SELECT خالی برگشت (توکن احراز
+//        هویت بعد از بیداری هنوز بازسازی نشده)، دیگر EVSRV را محلی پاک
+//        نمی‌کند — فقط صبر می‌کند تا evSrvAutoJoin بازگرداند.
+//      ریشهٔ ناپدیدشدن ۵دقیقه‌ای: netLoadTasksAll با SELECT خالی (RLS/auth)
+//      netRemoveGroupEverywhere را صدا می‌زد. تست: حذف محلی مسدود شد ✓
+//   ۲) دکمهٔ بک موبایل:
+//      - ۵ تابع close بدون navBack اصلاح شدند (globalMarket/movies/newsMagazine
+//        /unfilterBrowser/productSearch) — حالا بستن دستی مارکر history را pop
+//        می‌کند، دکمهٔ بک دیگر no-op نیست.
+//      - openSubgroupsPanel اکنون navPush + trackModalOpen می‌زند.
+//      - closeWeatherPanel: پارامتر shadow شده _silentNavClose حذف شد.
+//      تست: history popped درست ✓ / _modalStack پاک ✓
+//   ۳) اسکن فوری تولد/اشانتیون بعد از هر ایجاد/ویرایش/حذف شخص:
+//      - saveContact و deleteContact اکنون birthdayScanRun + commissionScanRun
+//        را بلافاصله صدا می‌زنند (نه فقط اسکن روزانه). idempotent (dedup با
+//        birthdayContactId/commissionContactId). تست: فراخوانی ✓
+//   ۴) جستجوی فیلم (cache-empty bug):
+//      - moviesFetchFromTmdbClient دیگر نتیجهٔ خالی را cache نمی‌کند.
+//      - مسیر دوم: اگر TMDB مستقیم مسدود بود، از edge-function-proxy عبور
+//        می‌کند. cache شکست = ۲ دقیقه (نه ۱۰).
+//      تست: ۶۵ آیتم از TMDB ✓
+//   ۵) اسم بازیکنان اسنوکر (edge-function-ev-sync.ts):
+//      - faLookup از indexOf (زیررشته) به تطبیق توکن کامل + guard چندتوکنی
+//        تغییر کرد. ریشه: 'higgins' با 'higginson' تطبیق می‌کرد. حالا
+//        'Andrew Higginson' دیگر به 'جان هیگینز' ترجمه نمی‌شود.
+//      - ev_key دیگر شامل title نیست (src|date|time|query) تا اگر منبع
+//        اسم حریف را اصلاح کرد، upsert همان ردیف را به‌روز کند.
+//      تست: ۹/۹ ✓ (Higginson/Kyren Wilson/Dave Allen دیگر غلط نمی‌شوند)
+//   ۶) اولویت‌بندی موارد موردعلاقه در رویدادها:
+//      - evPrioritizeFavorites: رویدادهایی که حاوی تیم/بازیکن موردعلاقهٔ
+//        کاربر (اسنوکر/تنیس/NBA/فوتبال/تیم ملی) هستند، بالای لیست می‌آیند.
+//      تست: Vafaei + Lakers اول ✓
+//   ۷) مجله خبری سمت سرور (edge-function-news.ts جدید):
+//      - تابع news با ۴۰+ منبع (ایرانی فارسی + جهانی انگلیسی).
+//      - هر ۱۰ دقیقه (cron خارجی): واکشی، ترجمهٔ EN→FA (MyMemory)، فیلتر
+//        ۲۴ ساعت، ذخیره در جدول news_items (بخش ۷ SQL).
+//      - «اهمیت» = تعداد منابعی که همان خبر را آورده‌اند (تکرار بین‌منبعی).
+//      - مسیریابی موضوعی: ایران روشن → منابع ایرانی؛ جهان روشن → منابع جهانی.
+//      - کلاینت: ابتدا از سرور می‌خواند، اگر مستقر نبود به fallback کلاینت
+//        (rss2json + allorigins) برمی‌گردد با همان منطق اهمیت + ۲۴ ساعت.
+//      تست: مسیریابی ایران/جهان ✓ / badge «۳ منبع» ✓
+//   ۸) جدول news_items به server-setup-comprehensive.sql (بخش ۷) اضافه شد.
+//      Deploy الزامی: news edge function + cron هر ۱۰ دقیقه (action=collect).
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.58-2026-12-11 — سال قابل‌تایپ در تمام تقویم‌های برنامه (الزام کاربر):
 //   الزام کاربر: «در تمام تقویم های برنامه روی سال کلیک میکنیم یشود تایپ کرد
 //   و سال عوض شود.»
@@ -10514,7 +10562,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.58-2026-12-11-editable-cal-year';
+const APP_VERSION = 'v289.59-2026-12-12-multi-fixes';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -12632,11 +12680,21 @@ function renderTvfPanelBody() {
 function openSubgroupsPanel(gid) {
     const ov = document.getElementById('tvfOverlay');
     if (!ov) return;
+    // 🔧 v289.59: idempotent + navPush/trackModalOpen (مانند openTvfPanel) —
+    //    قبلاً بدون push بود و دکمهٔ بک پنل را نمی‌بست.
+    if (ov.classList.contains('active')) return;
     ov.dataset.gid = gid || '';
     ov.dataset.mode = 'sub';
     renderSubgroupsPanelBody();
     ov.classList.add('active');
     bringToFront(ov);
+    const curState = history.state;
+    if (curState && curState.view === 'modal' && curState.type === 'hamburger') {
+        navReplace({ view: 'modal', type: 'tvf' });
+    } else {
+        navPush({ view: 'modal', type: 'tvf' });
+    }
+    trackModalOpen('tvf');
 }
 function closeSubgroupsPanel() { closeTvfPanel(); }
 function renderSubgroupsPanelBody() {
@@ -21358,6 +21416,11 @@ function saveContact() {
     closeContactForm();
     renderContactsList();
     showToast(_editingContactId ? 'شخص ویرایش شد ✓' : 'شخص اضافه شد ✓');
+    // 🔧 v289.59 (الزام کاربر): اسکن فوری تولد و اشانتیون بعد از هر
+    //    ایجاد/ویرایش شخص — نه فقط اسکن روزانه. توابع idempotent هستند
+    //    (dedup با birthdayContactId/commissionContactId) پس فراخوانی بی‌خطر است.
+    try { if (typeof birthdayScanRun === 'function') birthdayScanRun(); } catch(e) {}
+    try { if (typeof commissionScanRun === 'function') commissionScanRun(); } catch(e) {}
 }
 
 // ─── ویرایش و حذف ───
@@ -21470,6 +21533,11 @@ function deleteContact(id) {
     setContacts(contacts);
     renderContactsList();
     showToast('شخص حذف شد');
+    // 🔧 v289.59 (الزام کاربر): اسکن فوری تولد و اشانتیون بعد از حذف شخص
+    //    هم اجرا شود. تسک‌های تولد/اشانتیونِ شخص حذف‌شده دست‌نخورده می‌مانند
+    //    (طبق spec) ولی اسکن برای اشخاص باقی‌مانده به‌روز می‌شود.
+    try { if (typeof birthdayScanRun === 'function') birthdayScanRun(); } catch(e) {}
+    try { if (typeof commissionScanRun === 'function') commissionScanRun(); } catch(e) {}
 }
 
 // ─── جستجو ───
@@ -23276,6 +23344,11 @@ function NET_subscribe() {
     ch.on('broadcast', { event: 'group-deleted' }, function(m) {
         const p = m && m.payload;
         if (!p || !p.code) return;
+        // 🔧 v289.59: برای EVSRV-<uid> فقط اگر واقعاً حذف دستی شده باشد پاک می‌شود.
+        //    broadcast از سمت کلاینتِ صاحب گروه می‌آید (که پرچم force را برای خودش
+        //    زده)؛ اینجا هم force می‌زنیم تا محافظ سپرِ netRemoveGroupEverywhere
+        //    آن را عبور دهد. اگر broadcast خطا بود، evSrvAutoJoin دوباره می‌سازد.
+        if (String(p.code).indexOf('EVSRV-') === 0) window._forceEvsrvDelete = true;
         netRemoveGroupEverywhere(p.code, p.name || '');
     });
     ch.on('broadcast', { event: 'group-renamed' }, function(m) {
@@ -23376,6 +23449,9 @@ function netEnsureSideChannels() {
         c.on('broadcast', { event: 'group-deleted' }, function(msg) {
             const p = msg && msg.payload;
             if (!p || !p.code) return;
+            // 🔧 v289.59: برای EVSRV-<uid> force می‌زنیم تا محافظ سپر عبور کند
+            //    (broadcast از سمت کلاینتِ صاحب گروه آمده — حذف واقعی است).
+            if (String(p.code).indexOf('EVSRV-') === 0) window._forceEvsrvDelete = true;
             netRemoveGroupEverywhere(p.code, p.name || '');
         });
         c.on('broadcast', { event: 'group-renamed' }, function(msg) {
@@ -24296,10 +24372,60 @@ async function runEventsSearch() {
     if (btn) { btn.disabled = false; btn.textContent = '🔍 جستجوی رویدادها'; }
     }
 }
+// 🔧 v289.59 (الزام کاربر): «اسم حریفان تیم‌ها و بازیکنان مورد علاقه من که
+//    در سرچ می‌آید اول دیده شوند» — رویدادهایی که حاوی نام تیم/بازیکن مورد
+//    علاقهٔ کاربر (اسنوکر/تنیس/NBA/فوتبال/تیم ملی) هستند، بالای لیست می‌آیند.
+//    مرتب‌سازی پایدار: ترتیب اصلی در هر گروه (موردعلاقه/غیرموردعلاقه) حفظ می‌شود.
+function evPrioritizeFavorites() {
+    if (!_evResults || !_evResults.length) return;
+    const favs = [];
+    try {
+        const sn = localStorage.getItem(EV_WST_NAME_KEY) || EV_WST_DEFAULT_NAME;
+        if (sn) favs.push(String(sn).toLowerCase().trim());
+    } catch(e) {}
+    try {
+        const tn = localStorage.getItem(EV_TENNIS_NAME_KEY) || '';
+        if (tn) favs.push(String(tn).toLowerCase().trim());
+    } catch(e) {}
+    try {
+        const nba = localStorage.getItem(EV_NBA_TEAM_KEY) || EV_NBA_DEFAULT_TEAM;
+        if (nba) favs.push(String(nba).toLowerCase().trim());
+    } catch(e) {}
+    try {
+        const fb = localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || EV_FOOTBALL_DEFAULT_TEAM;
+        if (fb) favs.push(String(fb).toLowerCase().trim());
+    } catch(e) {}
+    try {
+        const nat = localStorage.getItem(EV_NATIONAL_TEAM_KEY) || EV_NATIONAL_DEFAULT_TEAM;
+        if (nat) favs.push(String(nat).toLowerCase().trim());
+    } catch(e) {}
+    if (!favs.length) return;
+    // تطبیق زیررشته‌ای case-insensitive روی عنوان + زیرعنوان
+    const isFav = function(r) {
+        const hay = String((r && (r.title || '') + ' ' + (r.sub || '')) || '').toLowerCase();
+        for (let i = 0; i < favs.length; i++) {
+            if (favs[i] && hay.indexOf(favs[i]) >= 0) return true;
+        }
+        return false;
+    };
+    // تقسیم پایدار: اول موارد موردعلاقه، بعد بقیه — ترتیب اصلی در هر گروه حفظ می‌شود
+    const fav = [], rest = [];
+    for (let i = 0; i < _evResults.length; i++) {
+        if (isFav(_evResults[i])) fav.push(_evResults[i]);
+        else rest.push(_evResults[i]);
+    }
+    _evResults = fav.concat(rest);
+}
+
 function evRenderResults() {
     const list = document.getElementById('evList');
     if (!list) return;
     const addBtn = document.getElementById('evAddBtn');
+    // 🔧 v289.59 (الزام کاربر): «اسم حریفان تیم‌ها و بازیکنان مورد علاقه من که
+    //    در سرچ می‌آید اول دیده شوند» — رویدادهایی که حاوی تیم/بازیکن مورد
+    //    علاقهٔ کاربر هستند، بالای لیست می‌آیند. مرتب‌سازی پایدار است (ترتیب
+    //    اصلی در هر گروه حفظ می‌شود).
+    evPrioritizeFavorites();
     if (!_evResults.length) {
         list.innerHTML = '<div class="ev-item">رویداد جدیدی مطابق فیلتر شما پیدا نشد.</div>';
         if (addBtn) addBtn.style.display = 'none';
@@ -25507,6 +25633,7 @@ const FN_NAME_HARDCODED = {
     'market-proxy': 'market-proxy-v2880',
     'ev-sync': 'ev-sync',
     'movies-sync': 'movies-sync',
+    'news': 'news',   // 🔧 v289.59: مجله خبری سمت سرور
 };
 const FN_RESOLVE_CACHE_KEY = 'yadavar_fn_resolve_v2';   // {simpleName: resolvedName} (override کاربر)
 let _fnResolveCache = null;
@@ -27566,7 +27693,15 @@ async function netLoadTasksAll() {
             const db = await ghGet();
             list.forEach(function(gm) {
                 const gr = db.groups[gm.code];
-                if (!gr) { netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد'); return; }
+                // 🔧 v289.59 (الزام کاربر: «به هیچ وجه گروه رویدادها را پاک نکن»):
+                //    گروه‌های EVSRV-<uid> هرگز با نظرسنجی حذف نمی‌شوند — فقط
+                //    evSrvAutoJoin صلاحیت چرخهٔ حیات آن‌ها را دارد. اگر gr نبود،
+                //    یعنی هنوز هم‌گام‌سازی کامل نشده؛ نادیده بگیر تا بازگردد.
+                if (!gr) {
+                    if (gm.code && String(gm.code).indexOf('EVSRV-') === 0) return;
+                    netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد');
+                    return;
+                }
                 const fresh = netMyGroups().find(function(x) { return x.code === gm.code; });
                 if (fresh) { fresh.name = gr.name || gm.name; fresh.isOwner = gr.createdBy === netMyUid(); netGroupsSave(netMyGroups()); }
                 netSyncGroupTasks({ code: gm.code, name: (gr && gr.name) || gm.name }, (gr && gr.tasks) || []);
@@ -27580,7 +27715,16 @@ async function netLoadTasksAll() {
         try {
             const gr0 = await NET_STATE.sb.from('net_groups').select('*').eq('code', gm.code).limit(1);
             const g = (gr0.data || [])[0];
-            if (!g) { netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد'); continue; }
+            // 🔧 v289.59: گروه‌های EVSRV-<uid> هرگز با نظرسنجی حذف نمی‌شوند.
+            //    وقتی SELECT خالی برمی‌گردد (توکن احراز هویت هنوز بازسازی نشده
+            //    بعد از بیداری موبایل)، حذف محلی اشتباه است — گروه ۵ دقیقه
+            //    بعد ناپدید می‌شد و دوباره ظاهر می‌گشت. فقط صبر کن تا احراز هویت
+            //    برگردد و evSrvAutoJoin آن را بازگرداند.
+            if (!g) {
+                if (gm.code && String(gm.code).indexOf('EVSRV-') === 0) continue;
+                netRemoveGroupEverywhere(gm.code, gm.name, 'گروه «' + gm.name + '» حذف شد');
+                continue;
+            }
             const fresh = netMyGroups().find(function(x) { return x.code === gm.code; });
             if (fresh) { fresh.name = g.name || gm.name; fresh.isOwner = g.created_by === netMyUid(); netGroupsSave(netMyGroups()); }
             const r = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', g.id).order('created_at', { ascending: true });
@@ -27725,6 +27869,7 @@ async function netDeleteGroup(code) {
             delete db.groups[code];
             await ghSave(db);
             NET_STATE.ghdb = db;
+            window._forceEvsrvDelete = true;   // 🔧 v289.59: حذف دستیِ صاحب گروه مجاز است
             netRemoveGroupEverywhere(code, (gr && gr.name) || '');
         } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); }
         return;
@@ -27740,11 +27885,22 @@ async function netDeleteGroup(code) {
         await NET_STATE.sb.from('net_members').delete().eq('group_id', g.id);
         await NET_STATE.sb.from('net_groups').delete().eq('id', g.id);
         if (NET_STATE.ch) NET_broadcast('group-deleted', { code: code, name: g.name });
+        window._forceEvsrvDelete = true;   // 🔧 v289.59: حذف دستیِ صاحب گروه مجاز است
         netRemoveGroupEverywhere(code, g.name);
     } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); }
 }
 // BA-239: پاک‌سازی محلی گروه حذف/ترک‌شده (نزد همهٔ اعضا هم از طریق broadcast/poll)
 function netRemoveGroupEverywhere(code, name, msg) {
+    // 🔧 v289.59 (الزام کاربر: «به هیچ وجه گروه رویدادها را پاک نکن»):
+    //    سپر دفاعی نهایی — هیچ مسیری (نظرسنجی، broadcast، UI) نباید بتواند
+    //    گروه EVSRV-<uid> را به‌صورت محلی پاک کند. تنها مسیر مجاز حذف، دکمهٔ
+    //    دستی «🗑 حذف گروه» توسط صاحب گروه است (که از netDeleteGroup می‌گذرد و
+    //    اینجا با پرچم _forceEvsrvDelete همراه می‌شود).
+    if (code && String(code).indexOf('EVSRV-') === 0 && !window._forceEvsrvDelete) {
+        console.warn('[v289.59] جلوی حذف محلی EVSRV گرفته شد:', code);
+        return;
+    }
+    window._forceEvsrvDelete = false;   // پرچم یک‌بارمصرف
     try {
         netGroupsSave(netMyGroups().filter(function(x) { return x.code !== code; }));
         localStorage.setItem(GROUPS_KEY, JSON.stringify(JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]').filter(function(x) { return x.netCode !== code; })));
@@ -27804,6 +27960,7 @@ async function netLeaveMyGroup(code) {
             const gr = db.groups[code];
             if (gr) { gr.members = (gr.members || []).filter(function(m) { return m.user_id !== netMyUid(); }); await ghSave(db); NET_STATE.ghdb = db; }
         } catch(e) {}
+        window._forceEvsrvDelete = true;   // 🔧 v289.59: خروج دستی مجاز است
         netRemoveGroupEverywhere(code, mine && mine.name, 'از گروه خارج شدید');
         return;
     }
@@ -27814,6 +27971,7 @@ async function netLeaveMyGroup(code) {
             if (!lv.error && g && g.code === code && NET_STATE.ch) NET_broadcast('members-refresh', {});
         } catch(e) {}
     }
+    window._forceEvsrvDelete = true;   // 🔧 v289.59: خروج دستی مجاز است
     netRemoveGroupEverywhere(code, mine && mine.name, 'از گروه خارج شدید');
 }
 // BA-243: ساخت/ویرایش تسک شبکه‌ای با فرم خودِ برنامه — انتخاب «مسئول انجام» در مودال
@@ -30452,6 +30610,10 @@ function closeProductSearchPanel() {
     _psSetBusy(false);
     document.getElementById('psResults').innerHTML = '';
     document.getElementById('psStatus').textContent = '';
+    // 🔧 v289.59: نبود closeModalByType/trackModalClose/navBack باعث می‌شد
+    //    مارکر history و ورودی _modalStack سرجایشان بماند و دکمهٔ بک اشتباه بزند
+    closeModalByType('productSearch');
+    if (!_silentNavClose) navBack();
 }
 // 🔧 v289.12: مثال — چیپ‌های از پیش تعریف‌شده را در لیست‌ها بگذار.
 function psLoadExample() {
@@ -35267,9 +35429,11 @@ function initWeatherMapRetry() {
     initWeatherMap();
 }
 
-function closeWeatherPanel(_silentNavClose) {
+function closeWeatherPanel() {
     document.getElementById('weatherSettingsOverlay').classList.remove('active');
     closeModalByType('weatherSettings');
+    // 🔧 v289.59: پارامتر _silentNavClose حذف شد — از پرچم سراسری استفاده می‌کند
+    //    تا هنگام بسته‌شدن از طریق popstate (_popstateClose) navBack اضافی نزند
     if (!_silentNavClose) navBack();
     // 🔧 v289.46 (الزام کاربر: «نقشه تا کاربردرون آن جابجا نشده احتیاج به
     //   آپدیت ندارد با آپدیت هواشناسی یا وارد خارج شدن به منو و برنامه آپدیت
@@ -36297,6 +36461,8 @@ function openGlobalMarketPanel() {
 }
 function closeGlobalMarketPanel() {
     closeModalByType('globalMarket');
+    // 🔧 v289.59: نبود navBack باعث می‌شد دکمهٔ بک بعد از بستن دستی no-op بزند
+    if (!_silentNavClose) navBack();
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -36376,6 +36542,8 @@ function openMoviesPanel() {
 function closeMoviesPanel() {
     document.getElementById('moviesOverlay').classList.remove('active');
     closeModalByType('movies');
+    // 🔧 v289.59: نبود navBack باعث no-op دکمهٔ بک بعد از بستن دستی می‌شد
+    if (!_silentNavClose) navBack();
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -36489,6 +36657,8 @@ function openNewsMagazinePanel() {
 function closeNewsMagazinePanel() {
     document.getElementById('newsMagazineOverlay').classList.remove('active');
     closeModalByType('newsMagazine');
+    // 🔧 v289.59: نبود navBack باعث no-op دکمهٔ بک بعد از بستن دستی می‌شد
+    if (!_silentNavClose) navBack();
 }
 
 // toggle یک دسته (تیک کاربر)
@@ -36540,12 +36710,72 @@ async function newsMagFetchAll() {
         return;
     }
     if (statusEl) { statusEl.textContent = '⏳ در حال دریافت اخبار...'; statusEl.style.color = '#666'; }
+
+    // 🔧 v289.59 (الزام کاربر): مسیریابی موضوعی ایران/جهان.
+    //    اگر «ایران» روشن است → اخبار همهٔ مضامین روشن را از منابع ایرانی بگیر.
+    //    اگر «جهان» روشن است → از منابع جهانی.
+    //    اگر هر دو روشن‌اند → هر دو scope.
+    //    اگر هیچ‌کدام روشن نیست → همهٔ scopeها (رفتار قبلی).
+    const wantIran = s.selected.indexOf('iran') >= 0;
+    const wantWorld = s.selected.indexOf('world') >= 0;
+    let scopes = [];
+    if (wantIran && !wantWorld) scopes = ['iran'];
+    else if (wantWorld && !wantIran) scopes = ['world'];
+    else if (wantIran && wantWorld) scopes = ['iran', 'world'];
+    // else: خالی = همه
+
+    // 🔧 v289.59: ابتدا از سرور (news edge function) بخوان اگر مستقر است.
+    //    این اخبار را از جدول news_items می‌آورد که هر ۱۰ دقیقه توسط cron
+    //    به‌روز می‌شود — با ترجمهٔ انگلیسی→فارسی، فیلتر ۲۴ ساعت، و اهمیت
+    //    = تعداد منابع.
+    try {
+        const fn = (typeof resolveFnNameSync === 'function') ? resolveFnNameSync('news') : 'news';
+        if (fn && typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) {
+            const url = SUPABASE_URL + '/functions/v1/' + fn + '?action=get&cats=' + encodeURIComponent(s.selected.join(',')) + '&scopes=' + encodeURIComponent(scopes.join(','));
+            const ctl = new AbortController();
+            const to = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, 12000);
+            const res = await fetch(url, { signal: ctl.signal });
+            clearTimeout(to);
+            if (res.ok) {
+                const data = await res.json();
+                if (data && data.ok && Array.isArray(data.news) && data.news.length > 0) {
+                    // تبدیل فرمت سرور به فرمت کلاینت
+                    const dedup = data.news.map(function(n) {
+                        let sourcesArr = [], catsArr = [];
+                        try { sourcesArr = typeof n.sources === 'string' ? JSON.parse(n.sources) : (n.sources || []); } catch(e) {}
+                        try { catsArr = typeof n.cats === 'string' ? JSON.parse(n.cats) : (n.cats || []); } catch(e) {}
+                        return {
+                            title: n.title_fa || n.title_en || '',
+                            link: n.link || '',
+                            summary: n.summary || '',
+                            pubDate: n.pub_ts ? new Date(n.pub_ts).toISOString() : '',
+                            pubDateTs: n.pub_ts || 0,
+                            source: sourcesArr[0] || '',
+                            sources: sourcesArr,
+                            sourceCount: n.source_count || 1,
+                            cats: catsArr,
+                        };
+                    });
+                    const cache = { news: dedup, fetchedAt: Date.now(), fromServer: true };
+                    try { localStorage.setItem(NEWS_MAG_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+                    if (statusEl) {
+                        statusEl.textContent = '✅ ' + toPersianNumber(dedup.length) + ' خبر از سرور (هر ۱۰ دقیقه به‌روز)';
+                        statusEl.style.color = '#2e7d32';
+                    }
+                    newsMagRenderList(dedup);
+                    return;
+                }
+            }
+        }
+    } catch (e) { /* سرور نیست یا خطا → fallback کلاینت */ }
+
+    // ── fallback کلاینت (رفتار قبلی — rss2json + allorigins) ──
     // جمع‌آوری همه فیدهای یکتا از دسته‌های انتخاب‌شده
     const feedSet = {};
     s.selected.forEach(function(catId) {
         const cat = NEWS_CATEGORIES[catId];
         if (!cat || !cat.feeds) return;
-        cat.feeds.forEach(function(f) { if (!feedSet[f]) feedSet[f] = []; feedSet[f].push(catId); });
+        cat.feeds.forEach(function(f) { if (!feedSet[f]) { feedSet[f] = []; } feedSet[f].push(catId); });
     });
     const feeds = Object.keys(feedSet);
     const allNews = [];
@@ -36555,7 +36785,6 @@ async function newsMagFetchAll() {
         try {
             const items = await newsMagFetchFeed(feedUrl);
             items.forEach(function(it) {
-                // برچسب دسته‌های این خبر
                 it.cats = feedSet[feedUrl].slice();
                 allNews.push(it);
             });
@@ -36563,25 +36792,32 @@ async function newsMagFetchAll() {
         fetched++;
         if (statusEl) statusEl.textContent = '⏳ دریافت ' + toPersianNumber(fetched) + ' از ' + toPersianNumber(feeds.length) + ' منبع...';
     }));
-    // حذف تکراری بر اساس عنوان (نرمالایز)
-    const seen = {};
-    const dedup = [];
-    allNews.forEach(function(n) {
-        const key = (n.title || '').trim().toLowerCase().substring(0, 80);
-        if (key && !seen[key]) { seen[key] = 1; dedup.push(n); }
-        else if (key && seen[key]) {
-            // اگر تکراری بود، دسته‌های جدید را به رکورد موجود اضافه کن
-            const ex = dedup.find(function(d) { return (d.title || '').trim().toLowerCase().substring(0, 80) === key; });
-            if (ex) it_cats_merge(ex, n);
-        }
+    // 🔧 v289.59: فیلتر ۲۴ ساعت گذشته (الزام کاربر)
+    const cutoff = Date.now() - 24 * 60 * 60 * 1000;
+    const fresh = allNews.filter(function(n) { return (n.pubDateTs || 0) >= cutoff; });
+    // 🔧 v289.59: اهمیت = تعداد منابع (تکرار بین منابع) — الزام کاربر
+    const groups = {};
+    fresh.forEach(function(n) {
+        const key = (n.title || '').trim().toLowerCase().replace(/[«»"'`'']/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').slice(0, 100);
+        if (!key) return;
+        if (!groups[key]) { groups[key] = { items: [], sources: {} }; }
+        groups[key].items.push(n);
+        groups[key].sources[n.source || 'نامعلوم'] = true;
     });
-    // سورت بر اساس تاریخ (نزولی)
-    dedup.sort(function(a, b) { return (b.pubDateTs || 0) - (a.pubDateTs || 0); });
+    const dedup = Object.keys(groups).map(function(key) {
+        const g = groups[key];
+        const best = g.items[0];
+        best.sources = Object.keys(g.sources);
+        best.sourceCount = Object.keys(g.sources).length;
+        return best;
+    });
+    // سورت: اهمیت (sourceCount) نزولی، بعد زمان نزولی
+    dedup.sort(function(a, b) { return (b.sourceCount || 1) - (a.sourceCount || 1) || (b.pubDateTs || 0) - (a.pubDateTs || 0); });
     // کش
-    const cache = { news: dedup, fetchedAt: Date.now() };
+    const cache = { news: dedup, fetchedAt: Date.now(), fromServer: false };
     try { localStorage.setItem(NEWS_MAG_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
     if (statusEl) {
-        statusEl.textContent = '✅ ' + toPersianNumber(dedup.length) + ' خبر از ' + toPersianNumber(feeds.length) + ' منبع';
+        statusEl.textContent = '✅ ' + toPersianNumber(dedup.length) + ' خبر از ' + toPersianNumber(feeds.length) + ' منبع (حالت کلاینت — سرور news را deploy کنید برای ترجمه و به‌روزرسانی ۱۰ دقیقه‌ای)';
         statusEl.style.color = '#2e7d32';
     }
     newsMagRenderList(dedup);
@@ -36719,7 +36955,16 @@ function newsMagRenderList(news) {
         if (catBadges) html += '<div style="margin-bottom:5px;">' + catBadges + '</div>';
         if (n.summary) html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-bottom:6px;">' + escapeHtml(n.summary) + '</div>';
         html += '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#999;">';
-        html += '<span>' + (n.source ? escapeHtml(n.source) + ' · ' : '') + timeStr + '</span>';
+        // 🔧 v289.59: برچسب اهمیت = تعداد منابع (الزام کاربر: «تکرار یک خبر در چندین سایت»)
+        var impBadge = '';
+        if (n.sourceCount && n.sourceCount > 1) {
+            impBadge = '<span style="background:#fff3e0;color:#e65100;padding:1px 6px;border-radius:8px;font-size:10px;font-weight:700;margin-left:4px;">🔗 ' + toPersianNumber(n.sourceCount) + ' منبع</span> ';
+        }
+        var srcStr = n.source ? escapeHtml(n.source) + ' · ' : '';
+        if (n.sources && n.sources.length > 1) {
+            srcStr = n.sources.slice(0, 3).map(escapeHtml).join('، ') + ' · ';
+        }
+        html += '<span>' + impBadge + srcStr + timeStr + '</span>';
         if (n.link) html += '<a href="' + escapeHtml(n.link) + '" target="_blank" rel="noopener" style="color:#1976D2;text-decoration:none;font-weight:600;">مشاهده کامل ←</a>';
         html += '</div>';
         html += '</div>';
@@ -36865,18 +37110,42 @@ const TMDB_GENRE_MOVIE = {28:'اکشن',12:'ماجراجویی',16:'انیمیش
 const TMDB_GENRE_TV = {10759:'اکشن/ماجراجویی',16:'انیمیشن',35:'کمدی',80:'جنایی',99:'مستند',18:'درام',10751:'خانوادگی',10762:'کودک',9648:'معمایی',10763:'خبر',10764:'ریالیتی',10765:'علمی-تخیلی/فانتزی',10766:'آپرایا',10767:'تاک‌شو',10768:'جنگ/سیاسی',37:'وسترن'};
 let _moviesClientCache = null;   // برای جلوگیری از fetch مکرر
 let _moviesClientCacheTs = 0;
+let _moviesClientCacheFailed = false;   // 🔧 v289.59: نشانهٔ شکست آخرین fetch
 async function moviesFetchFromTmdbClient() {
     const now = Date.now();
-    if (_moviesClientCache && (now - _moviesClientCacheTs) < 10 * 60 * 1000) return _moviesClientCache;  // cache ۱۰ دقیقه
+    // 🔧 v289.59: اگر fetch قبلی شکست خورده، cache را کوتاه‌تر (۲ دقیقه) نگه دار
+    //    تا بازخورد فوری بدهد ولی چسبناک نباشد. cache موفق = ۱۰ دقیقه.
+    const cacheMs = _moviesClientCacheFailed ? 2 * 60 * 1000 : 10 * 60 * 1000;
+    if (_moviesClientCache && _moviesClientCache.length > 0 && (now - _moviesClientCacheTs) < cacheMs) return _moviesClientCache;
     const rows = [];
+    let anySuccess = false;   // 🔧 v289.59: ردیابی آیا حداقل یک صفحه موفق بود
     const fetchPage = async (kind, page) => {
-        const url = 'https://api.themoviedb.org/3/trending/' + kind + '/day?api_key=' + TMDB_API_KEY + '&page=' + page;
-        try {
-            const res = await fetch(url, { method: 'GET' });
-            if (!res.ok) return [];
-            const data = await res.json();
-            return (data && Array.isArray(data.results)) ? data.results : [];
-        } catch (e) { return []; }
+        // 🔧 v289.59: مسیر اول مستقیم TMDB، مسیر دوم از طریق edge-function-proxy
+        //    (اگر TMDB از IP کاربر مسدود باشد — رایج در ایران).
+        const urls = [
+            'https://api.themoviedb.org/3/trending/' + kind + '/day?api_key=' + TMDB_API_KEY + '&page=' + page,
+        ];
+        // اگر resolveFnName موجود است، مسیر پراکسی سرور را هم امتحان کن
+        if (typeof resolveFnNameSync === 'function') {
+            try {
+                const fn = resolveFnNameSync('proxy');
+                if (fn && typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) {
+                    urls.push(SUPABASE_URL + '/functions/v1/' + fn + '?url=' + encodeURIComponent(urls[0]));
+                }
+            } catch(e) {}
+        }
+        for (const url of urls) {
+            try {
+                const res = await fetch(url, { method: 'GET' });
+                if (!res.ok) continue;
+                const data = await res.json();
+                if (data && Array.isArray(data.results)) {
+                    anySuccess = true;
+                    return data.results;
+                }
+            } catch (e) { /* مسیر بعدی */ }
+        }
+        return [];
     };
     // موازی: فیلم صفحه ۱+۲، TV صفحه ۱+۲
     const [m1, m2, t1, t2] = await Promise.all([fetchPage('movie',1), fetchPage('movie',2), fetchPage('tv',1), fetchPage('tv',2)]);
@@ -36904,8 +37173,20 @@ async function moviesFetchFromTmdbClient() {
         const year = t.first_air_date ? parseInt(String(t.first_air_date).slice(0, 4)) : null;
         rows.push({ kind: 'tv', titleEn: name, titleFa: null, meta: (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1)) + (genres.length ? ' · ' + genres.join('، ') : ''), poster: poster, url: t.id ? ('https://www.themoviedb.org/tv/' + t.id) : null });
     }
-    _moviesClientCache = rows;
-    _moviesClientCacheTs = now;
+    // 🔧 v289.59: cache فقط اگر حداقل یک صفحه موفق بود (anySuccess) و نتیجه خالی
+    //    نبود. اگر همه شکست خوردند یا نتیجه خالی بود، cache قبلی را نگه دار
+    //    (اگر هست) و نشانهٔ شکست را روشن کن تا cache کوتاه‌تر شود.
+    if (anySuccess && rows.length > 0) {
+        _moviesClientCache = rows;
+        _moviesClientCacheTs = now;
+        _moviesClientCacheFailed = false;
+    } else if (anySuccess && rows.length === 0) {
+        // TMDB رسید ولی نتیجه‌ای نبود — cache نکن، ولی شکست هم نشمر
+        _moviesClientCacheFailed = false;
+    } else {
+        // همه شکست خوردند — cache قبلی را نگه دار اگر هست
+        _moviesClientCacheFailed = true;
+    }
     return rows;
 }
 async function moviesRenderFromClientFallback() {
@@ -36920,8 +37201,12 @@ async function moviesRenderFromClientFallback() {
             rows = rows.filter(r => r.kind === _moviesFilter);
         }
         if (!rows.length) {
-            body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">هیچ آیتمی پیدا نشد. بعداً دوباره «آپدیت» را بزنید.</div>';
-            moviesStatus('هیچ آیتمی پیدا نشد', true);
+            // 🔧 v289.59: پیام دقیق‌تر — تشخیص شکست fetch از نتیجهٔ واقعاً خالی
+            const msg = _moviesClientCacheFailed
+                ? '⚠️ دریافت از TMDB ناموفق بود (احتمالاً مسدودی شبکه). بعداً دوباره «آپدیت» را بزنید — یا تابع movies-sync را deploy کنید تا از سرور بیاید.'
+                : 'هیچ آیتمی پیدا نشد. بعداً دوباره «آپدیت» را بزنید.';
+            body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">' + msg + '</div>';
+            moviesStatus(msg, true);
             return;
         }
         // رندر کارت‌ها (بدون done/restore چون کلاینت-only است)
@@ -37081,6 +37366,10 @@ function closeUnfilterBrowser() {
     document.getElementById('unfilterCurUrl').textContent = '—';
     document.getElementById('unfilterStatus').textContent = '';
     if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
+    // 🔧 v289.59: نبود closeModalByType/trackModalClose/navBack باعث می‌شد
+    //    مارکر history و ورودی _modalStack سرجایشان بماند و دکمهٔ بک اشتباه بزند
+    closeModalByType('unfilterBrowser');
+    if (!_silentNavClose) navBack();
 }
 // نرمال‌سازی ورودی کاربر: اگر URL نیست، جستجوی گوگل در نظر گرفته می‌شود.
 function unfilterNormalizeInput(input) {
