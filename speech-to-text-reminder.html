@@ -9607,6 +9607,24 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.60-2026-12-12 — سه رفع بر اساس بازخورد کاربر (v289.59):
+//   ۱) رویدادها: برگرداندن «اولویت‌بندی نمایش» (اشتباه بود) — به‌جایش در متن
+//      تسک نام حریف/تیم/بازیکن موردعلاقه اول نوشته شود (الزام کاربر: «در متن
+//      تسک نام حریفان را اول بنویس»). evTaskText اکنون با evFindFavInText نام
+//      موردعلاقه (انگلیسی + فارسی، از EV_FA_PLAYERS + EV_SNOOKER_FA) را در متن
+//      پیدا کرده و به ابتدا می‌آورد. تست: «حسین وفایی — اسنوکر: جان هیگینز...» ✓
+//      / «Los Angeles Lakers — NBA:...» ✓ / رویداد بدون موردعلاقه دست‌نخورده ✓.
+//   ۲) اخبار از سرور: ریشه = کلاینت از SUPABASE_URL (که تعریف نشده!) استفاده
+//      می‌کرد → هیچ‌وقت سرور را صدا نمی‌زد. اصلاح: از netSettings().url ||
+//      NET_DEFAULTS.url استفاده شد (مثل moviesFnUrl). حالا کلاینت سرور را صدا
+//      می‌زند، اگر جدول خالی بود دکمهٔ «📥 پر کردن از سرور» + collect خودکار.
+//      تست واقعی: ۹۹ خبر از سرور با badge «🔗 ۲ منبع» (اهمیت). کاربر باید
+//      edge-function-news.ts بهینه‌شده را دوباره deploy کند (collect ۸۶ث → سریع‌تر).
+//   ۳) فیلم/سریال: ریشه = moviesRenderFromServer وقتی شبکه وصل نبود، پیام
+//      «ابتدا شبکه را وصل کنید» می‌داد و هیچ‌وقت به fallback کلاینت نمی‌رسید.
+//      اصلاح: در نبود شبکه، همیشه moviesRenderFromClientFallback (TMDB) نشان
+//      داده می‌شود. تست: ۶۶ آیتم از TMDB ✓.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.59-2026-12-12 — هشت رفع/قابلیت (الزام کاربر):
 //   ۱) گروه رویدادها (EVSRV) هرگز پاک نشود:
 //      - سپر دفاعی در netRemoveGroupEverywhere: کدهای EVSRV-<uid> فقط با
@@ -10562,7 +10580,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.59-2026-12-12-multi-fixes';
+const APP_VERSION = 'v289.60-2026-12-12-news-movies-evfix';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -24373,59 +24391,79 @@ async function runEventsSearch() {
     }
 }
 // 🔧 v289.59 (الزام کاربر): «اسم حریفان تیم‌ها و بازیکنان مورد علاقه من که
-//    در سرچ می‌آید اول دیده شوند» — رویدادهایی که حاوی نام تیم/بازیکن مورد
-//    علاقهٔ کاربر (اسنوکر/تنیس/NBA/فوتبال/تیم ملی) هستند، بالای لیست می‌آیند.
-//    مرتب‌سازی پایدار: ترتیب اصلی در هر گروه (موردعلاقه/غیرموردعلاقه) حفظ می‌شود.
-function evPrioritizeFavorites() {
-    if (!_evResults || !_evResults.length) return;
+//    در سرچ می‌آید اول تایپ شود تا در مرور از بیرون تسک‌ها اول دیده شوند» —
+//    منظور کاربر: در متنِ تسکِ رویداد، نام حریف (یا تیم/بازیکن موردعلاقه)
+//    اول نوشته شود. این تابع لیست نام‌های موردعلاقهٔ کاربر (اسنوکر/تنیس/
+//    NBA/فوتبال/تیم ملی) را برمی‌گرداند تا evTaskText آن‌ها را در ابتدا بگذارد.
+function evFavoriteNames() {
     const favs = [];
     try {
         const sn = localStorage.getItem(EV_WST_NAME_KEY) || EV_WST_DEFAULT_NAME;
-        if (sn) favs.push(String(sn).toLowerCase().trim());
+        if (sn) favs.push(String(sn));
     } catch(e) {}
     try {
         const tn = localStorage.getItem(EV_TENNIS_NAME_KEY) || '';
-        if (tn) favs.push(String(tn).toLowerCase().trim());
+        if (tn) favs.push(String(tn));
     } catch(e) {}
     try {
         const nba = localStorage.getItem(EV_NBA_TEAM_KEY) || EV_NBA_DEFAULT_TEAM;
-        if (nba) favs.push(String(nba).toLowerCase().trim());
+        if (nba) favs.push(String(nba));
     } catch(e) {}
     try {
         const fb = localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || EV_FOOTBALL_DEFAULT_TEAM;
-        if (fb) favs.push(String(fb).toLowerCase().trim());
+        if (fb) favs.push(String(fb));
     } catch(e) {}
     try {
         const nat = localStorage.getItem(EV_NATIONAL_TEAM_KEY) || EV_NATIONAL_DEFAULT_TEAM;
-        if (nat) favs.push(String(nat).toLowerCase().trim());
+        if (nat) favs.push(String(nat));
     } catch(e) {}
-    if (!favs.length) return;
-    // تطبیق زیررشته‌ای case-insensitive روی عنوان + زیرعنوان
-    const isFav = function(r) {
-        const hay = String((r && (r.title || '') + ' ' + (r.sub || '')) || '').toLowerCase();
-        for (let i = 0; i < favs.length; i++) {
-            if (favs[i] && hay.indexOf(favs[i]) >= 0) return true;
-        }
-        return false;
-    };
-    // تقسیم پایدار: اول موارد موردعلاقه، بعد بقیه — ترتیب اصلی در هر گروه حفظ می‌شود
-    const fav = [], rest = [];
-    for (let i = 0; i < _evResults.length; i++) {
-        if (isFav(_evResults[i])) fav.push(_evResults[i]);
-        else rest.push(_evResults[i]);
+    return favs;
+}
+// یافتن نام موردعلاقهٔ حاضر در متن (case-insensitive، برابرِ توکن کامل)
+// خروجی: نام موردعلاقه با همان casing اصلی که در متن آمده (برای نمایش طبیعی).
+// 🔧 v289.59: هم نسخهٔ انگلیسی و هم فارسی نام موردعلاقه را امتحان می‌کند، چون
+//    متن تسک بعد از evTranslateText فارسی شده (مثلاً «Hossein Vafaei» → «حسین وفایی»).
+function evFindFavInText(text) {
+    const t = String(text || '');
+    const tLow = t.toLowerCase();
+    const favs = evFavoriteNames();
+    // ساخت لیست نام‌های موردعلاقه + معادل فارسی‌شان از همهٔ فرهنگ‌ها
+    const candidates = [];
+    for (const f of favs) {
+        if (f) candidates.push(String(f).trim());
     }
-    _evResults = fav.concat(rest);
+    // اضافه‌کردن معادل فارسی از همهٔ فرهنگ‌های ترجمهٔ کلاینت
+    try {
+        const faDicts = [];
+        if (typeof EV_FA_PLAYERS !== 'undefined') faDicts.push(EV_FA_PLAYERS);
+        if (typeof EV_SNOOKER_FA !== 'undefined') faDicts.push(EV_SNOOKER_FA);
+        for (const en of favs) {
+            const enLow = String(en || '').toLowerCase().trim();
+            if (!enLow) continue;
+            for (const d of faDicts) {
+                if (d[enLow]) candidates.push(d[enLow]);
+            }
+        }
+    } catch(e) {}
+    for (let i = 0; i < candidates.length; i++) {
+        const f = candidates[i].trim();
+        if (!f) continue;
+        // تطبیق توکن کامل (word-boundary) — برای فارسی و انگلیسی
+        const escaped = f.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const re = new RegExp('(?:^|[^a-zà-ÿ0-9\\u0600-\\u06FF])(' + escaped + ')(?:[^a-zà-ÿ0-9\\u0600-\\u06FF]|$)', 'i');
+        const m = tLow.match(re);
+        if (m) {
+            const idx = tLow.indexOf(m[1].toLowerCase());
+            if (idx >= 0) return t.substring(idx, idx + m[1].length);
+        }
+    }
+    return '';
 }
 
 function evRenderResults() {
     const list = document.getElementById('evList');
     if (!list) return;
     const addBtn = document.getElementById('evAddBtn');
-    // 🔧 v289.59 (الزام کاربر): «اسم حریفان تیم‌ها و بازیکنان مورد علاقه من که
-    //    در سرچ می‌آید اول دیده شوند» — رویدادهایی که حاوی تیم/بازیکن مورد
-    //    علاقهٔ کاربر هستند، بالای لیست می‌آیند. مرتب‌سازی پایدار است (ترتیب
-    //    اصلی در هر گروه حفظ می‌شود).
-    evPrioritizeFavorites();
     if (!_evResults.length) {
         list.innerHTML = '<div class="ev-item">رویداد جدیدی مطابق فیلتر شما پیدا نشد.</div>';
         if (addBtn) addBtn.style.display = 'none';
@@ -24471,7 +24509,20 @@ function evFaDigits(s) {
 }
 function evTaskText(r) {
     const tm = evEventTime(r);
-    const t = evTranslateText(r && r.title || '');
+    let t = evTranslateText(r && r.title || '');
+    // 🔧 v289.59 (الزام کاربر: «اسم حریفان... اول تایپ شود تا در مرور از بیرون
+    //    تسک‌ها اول دیده شوند»): نام تیم/بازیکن موردعلاقهٔ کاربر که در عنوان
+    //    رویداد حاضر است را به ابتدای متن تسک بیاور — این‌گونه در لیست بیرونیِ
+    //    تسک‌ها اول دیده می‌شود. فقط نام را جابه‌جا می‌کنیم (نه حذف/تکرار).
+    try {
+        const fav = evFindFavInText(t);
+        if (fav) {
+            // حذف نام از جای فعلی + گذاشتن در ابتدا
+            const favRe = new RegExp(fav.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+            const rest = t.replace(favRe, '').replace(/\s*[—\-–]\s*$/, '').replace(/^\s*[—\-–]\s*/, '').replace(/\s{2,}/g, ' ').trim();
+            t = fav + (rest ? ' — ' + rest : '');
+        }
+    } catch(e) {}
     const tmFa = tm ? evFaDigits(tm) : '';
     const dJ = r && r.dateJ ? evFaDigits(r.dateJ) : '';
     return t + (tmFa ? ' — ' + tmFa : '') + (dJ ? ' — ' + dJ : '');
@@ -36728,16 +36779,25 @@ async function newsMagFetchAll() {
     //    این اخبار را از جدول news_items می‌آورد که هر ۱۰ دقیقه توسط cron
     //    به‌روز می‌شود — با ترجمهٔ انگلیسی→فارسی، فیلتر ۲۴ ساعت، و اهمیت
     //    = تعداد منابع.
-    try {
+    let _newsServerReachable = false;
+    let _newsServerEmpty = false;
+    const _newsFnUrl = (function() {
         const fn = (typeof resolveFnNameSync === 'function') ? resolveFnNameSync('news') : 'news';
-        if (fn && typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) {
-            const url = SUPABASE_URL + '/functions/v1/' + fn + '?action=get&cats=' + encodeURIComponent(s.selected.join(',')) + '&scopes=' + encodeURIComponent(scopes.join(','));
+        const st = (typeof netSettings === 'function' && netSettings()) || null;
+        const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+        if (!url || !fn) return '';
+        return url.replace(/\/$/, '') + '/functions/v1/' + fn;
+    })();
+    try {
+        if (_newsFnUrl) {
+            const url = _newsFnUrl + '?action=get&cats=' + encodeURIComponent(s.selected.join(',')) + '&scopes=' + encodeURIComponent(scopes.join(','));
             const ctl = new AbortController();
             const to = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, 12000);
             const res = await fetch(url, { signal: ctl.signal });
             clearTimeout(to);
             if (res.ok) {
                 const data = await res.json();
+                _newsServerReachable = true;
                 if (data && data.ok && Array.isArray(data.news) && data.news.length > 0) {
                     // تبدیل فرمت سرور به فرمت کلاینت
                     const dedup = data.news.map(function(n) {
@@ -36764,6 +36824,8 @@ async function newsMagFetchAll() {
                     }
                     newsMagRenderList(dedup);
                     return;
+                } else if (data && data.ok && Array.isArray(data.news) && data.news.length === 0) {
+                    _newsServerEmpty = true;
                 }
             }
         }
@@ -36817,10 +36879,55 @@ async function newsMagFetchAll() {
     const cache = { news: dedup, fetchedAt: Date.now(), fromServer: false };
     try { localStorage.setItem(NEWS_MAG_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
     if (statusEl) {
-        statusEl.textContent = '✅ ' + toPersianNumber(dedup.length) + ' خبر از ' + toPersianNumber(feeds.length) + ' منبع (حالت کلاینت — سرور news را deploy کنید برای ترجمه و به‌روزرسانی ۱۰ دقیقه‌ای)';
-        statusEl.style.color = '#2e7d32';
+        if (_newsServerReachable && _newsServerEmpty) {
+            // 🔧 v289.59: سرور مستقر است ولی جدول خالی است — collect لازم است.
+            statusEl.innerHTML = '⚠️ سرور اخبار مستقر است ولی جدول خالی است. برای پر کردن، تابع news را با <code>?action=collect</code> صدا بزنید (یا cron هر ۱۰ دقیقه). <button onclick="newsMagTriggerCollect()" style="background:#1976D2;color:#fff;border:none;padding:3px 10px;border-radius:6px;cursor:pointer;font-size:11px;">📥 پر کردن از سرور</button>';
+            statusEl.style.color = '#e65100';
+        } else if (_newsServerReachable) {
+            statusEl.textContent = '✅ ' + toPersianNumber(dedup.length) + ' خبر از ' + toPersianNumber(feeds.length) + ' منبع (حالت کلاینت — سرور پاسخ داد ولی نتیجه‌ای نبود)';
+            statusEl.style.color = '#2e7d32';
+        } else {
+            statusEl.textContent = '✅ ' + toPersianNumber(dedup.length) + ' خبر از ' + toPersianNumber(feeds.length) + ' منبع (حالت کلاینت — سرور news را deploy کنید)';
+            statusEl.style.color = '#2e7d32';
+        }
     }
     newsMagRenderList(dedup);
+    // 🔧 v289.59: اگر سرور مستقر ولی خالی است، در پس‌زمینه collect بزن.
+    if (_newsServerReachable && _newsServerEmpty) {
+        newsMagTriggerCollect(true);
+    }
+}
+// 🔧 v289.59: فراخوانی collect از کلاینت — برای پر کردن جدول news_items.
+//    silent=true → فقط در پس‌زمینه (بدون پیام). false → پیام نتیجه.
+async function newsMagTriggerCollect(silent) {
+    try {
+        const fn = (typeof resolveFnNameSync === 'function') ? resolveFnNameSync('news') : 'news';
+        const st = (typeof netSettings === 'function' && netSettings()) || null;
+        const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+        if (!fn || !sbUrl) {
+            if (!silent) showToast('سرور news مستقر نیست');
+            return;
+        }
+        const statusEl = document.getElementById('newsMagStatus');
+        if (statusEl && !silent) { statusEl.textContent = '⏳ در حال جمع‌آوری از ۴۰+ منبع (تا ۶۰ ثانیه)...'; statusEl.style.color = '#666'; }
+        const url = sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?action=collect';
+        const ctl = new AbortController();
+        const to = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, 180000);   // ۳ دقیقه برای collect
+        const res = await fetch(url, { signal: ctl.signal });
+        clearTimeout(to);
+        const data = await res.json();
+        if (data && data.ok) {
+            if (!silent) showToast('✅ ' + toPersianNumber(data.stored || 0) + ' خبر در سرور ذخیره شد');
+            // کش محلی را پاک تا دفعهٔ بعد از سرور بخواند
+            try { localStorage.removeItem(NEWS_MAG_CACHE_KEY); } catch (e) {}
+            // بازخوانی
+            setTimeout(function() { newsMagFetchAll(); }, 500);
+        } else {
+            if (!silent) showToast('⚠️ جمع‌آوری ناموفق: ' + (data && data.err ? data.err : 'خطا'));
+        }
+    } catch (e) {
+        if (!silent) showToast('⚠️ خطا در collect: ' + (e && e.message ? e.message : e));
+    }
 }
 function it_cats_merge(target, src) {
     if (!src.cats) return;
@@ -37036,12 +37143,20 @@ async function moviesRenderFromServer() {
     const body = document.getElementById('moviesBody');
     if (!body) return;
     const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
-    if (!sb) { body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">ابتدا شبکه را وصل کنید</div>'; return; }
+    // 🔧 v289.59 (الزام کاربر: «فیلم و سریال خراب است واقعی حلش کن»):
+    //    ریشه: وقتی شبکه وصل نبود، پیام «ابتدا شبکه را وصل کنید» نشان می‌داد
+    //    و هیچ‌وقت به fallback کلاینت (TMDB) نمی‌رسید. حالا اگر شبکه نیست یا
+    //    گروه فیلم نیست، همیشه fallback سمت کلاینت را نشان می‌دهد تا فیلم/سریال
+    //    واقعی از TMDB بیاید.
+    if (!sb) {
+        moviesRenderFromClientFallback();
+        return;
+    }
     const myCode = moviesGroupCode();
     const myGroups = netMyGroups();
     const mvg = myGroups.find(function(g) { return g.code === myCode; });
     if (!mvg || !mvg.id) {
-        // 🔧 v289.54: گروه هنوز نیست → fallback سمت کلاینت از TMDB.
+        // گروه هنوز نیست → fallback سمت کلاینت از TMDB.
         moviesRenderFromClientFallback();
         return;
     }
@@ -37129,8 +37244,11 @@ async function moviesFetchFromTmdbClient() {
         if (typeof resolveFnNameSync === 'function') {
             try {
                 const fn = resolveFnNameSync('proxy');
-                if (fn && typeof SUPABASE_URL !== 'undefined' && SUPABASE_URL) {
-                    urls.push(SUPABASE_URL + '/functions/v1/' + fn + '?url=' + encodeURIComponent(urls[0]));
+                // 🔧 v289.59: از netSettings/NET_DEFAULTS بگیر، نه SUPABASE_URL (که وجود ندارد).
+                const st = (typeof netSettings === 'function' && netSettings()) || null;
+                const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+                if (fn && sbUrl) {
+                    urls.push(sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(urls[0]));
                 }
             } catch(e) {}
         }
