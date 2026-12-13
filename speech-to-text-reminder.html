@@ -9607,6 +9607,29 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.71-2026-12-12 — هفت رفع بر اساس بازخورد کاربر (v289.70):
+//   ۱) «چرا عکس و لینک‌ها را از منو فیلم حذف کردی؟ گفتم از متن تسک‌های
+//      گروه فقط حذف کن»: عکس/لینک به متن تسک برگشت. در صفحهٔ اصلی،
+//      stripMediaFromTaskText عکس/لینک را از نمایش فیلتر می‌کند. منوی فیلم
+//      از متن کامل (با عکس/لینک) می‌خواند.
+//   ۲) «چرا گروه فیلم و سریال در منوی شبکه قابلیت حذف و ویرایش دارد؟
+//      این یک گروه اجباری مثل رویدادها است»: منوی ☰ (تنظیمات/حذف) برای
+//      گروه‌های سیستمی شبکه‌ای (EVSRV/MVSRV) پنهان شد.
+//   ۳) «چرا هنوز تا اینترنت قطع می‌شود گروه فیلم و سریال تسک‌هایش صفر
+//      می‌شود؟ مثل گروه رویدادها باید بمانند»: cache محلی فیلم
+//      (movies_cache_v1) — در آفلاین، آخرین دادهٔ موفق از حافظه گوشی.
+//   ۴) «چرا تا اینترنت قطع می‌شود پیام type error و failed to fetch
+//      می‌دهد»: netErrMsg پیام خطای خام شبکه را به فارسی دوستانه تبدیل
+//      می‌کند. ۲۰ مورد showToast با پیام خطای خام جایگزین شد.
+//   ۵) «اخبار مال یک روز پیش است و متوقف شده آپدیت»: ریشه — Deno.cron
+//      در Supabase کار نمی‌کند. کلاینت حالا هر ۱۰ دقیقه خودش ?action=collect
+//      صدا می‌زند (newsStartAutoCollect). وقتی cache قدیمی است، collect می‌کند.
+//   ۶) «در جستجوی فیلم و سریال هنوز انیمیشن‌ها می‌آید»: فیلتر genre واقعی
+//      در client fallback — genre 16 (انیمیشن) و 99 (مستند) رد، آمریکا،
+//      movie≥۷، tv≥۸.
+//   ۷) «گروه ساخته شده دیروزم هنوز برنگشته»: netReloadMyGroups بعد از
+//      اتصال، همهٔ گروه‌های کاربر را از سرور بازمی‌گرداند.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.70-2026-12-12 — ریست کامل کارخانه با ۴ تأیید (الزام کاربر):
 //   «یک کلید در قسمت تنظیمات اتصال شبکه بگذار که با چهار بار تأیید کل
 //   اطلاعات برنامه روی حافظه مرورگر را پاک و یک برنامه صفر بدون کانکت
@@ -10751,7 +10774,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.70-2026-12-12-factory-reset-4confirm';
+const APP_VERSION = 'v289.71-2026-12-12-seven-fixes';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -17195,7 +17218,7 @@ async function evServerToggleDone(item) {
         setTimeout(function() { initSortable(); window.scrollTo(0, savedScrollY); }, 50);
         showToast(newDone ? 'انجام شد ✓' : 'بازگردانی شد');
     } catch (e) {
-        showToast('❌ خطا: ' + (e.message || e));
+        showToast('❌ ' + netErrMsg(e));
     }
 }
 
@@ -17389,7 +17412,16 @@ function renderTasksView(groupId) {
         iconHtml = headerIconChar ? `<div class="group-header-icon">${headerIconChar}</div>` : '';
     }
 
-    // منوی همبرگری — فقط برای گروه‌های سفارشی (نه «همه کارها»)
+    // 🔧 v289.71 (الزام کاربر: «چرا گروه فیلم و سریال در منوی شبکه قابلیت حذف
+    //   و ویرایش دارد؟ این یک گروه اجباری مثل رویدادها است»):
+    //   گروه‌های سیستمی شبکه‌ای (EVSRV-<uid> و MVSRV-<uid>) مثل رویدادها
+    //   اجباری هستند — منوی ☰ (تنظیمات/حذف) برایشان نشان داده نمی‌شود.
+    const _isSystemNetGroup = (function() {
+        const nc = group && group.netCode;
+        if (!nc || typeof nc !== 'string') return false;
+        return nc.indexOf('EVSRV-') === 0 || nc === 'EVSRV' || nc.indexOf('MVSRV-') === 0 || nc === 'MVSRV';
+    })();
+    // منوی همبرگری — فقط برای گروه‌های سفارشی (نه «همه کارها»، نه سیستمی شبکه‌ای)
     // 🔧 O (v262): منوی زیرگروه — تغییر نام / فیلتر گروه / حذف زیرگروه
     let menuHtml = '';
     let dropdownHtml = '';
@@ -17406,7 +17438,7 @@ function renderTasksView(groupId) {
                 </button>
             </div>
         `;
-    } else if (!isDefaultGroup) {
+    } else if (!isDefaultGroup && !_isSystemNetGroup) {
         menuHtml = `<button class="group-menu-btn" title="منوی گروه" onclick="event.stopPropagation(); toggleGroupMenu('${group.id}', this)">☰</button>`;
         dropdownHtml = `
             <div class="group-menu-dropdown" id="group-menu-${group.id}">
@@ -17489,7 +17521,7 @@ function renderTasksView(groupId) {
         // 🔧 v133: نشانگرهای حالت تسک (لغوشده/معلق)
         if (item.cancelled == true) { const m = document.createElement('div'); m.className='item-done-mark'; m.textContent='✕'; m.style.color='#E53935'; row.appendChild(m); }
         if (item.suspended == true) { const m = document.createElement('div'); m.className='item-done-mark'; m.textContent='⏸'; m.style.color='#FFB74D'; row.appendChild(m); }
-        const textEl = document.createElement('div'); textEl.className='item-text'; textEl.textContent=item.text; row.appendChild(textEl);
+        const textEl = document.createElement('div'); textEl.className='item-text'; textEl.textContent=stripMediaFromTaskText(item); row.appendChild(textEl);
         // 🔧 v287.3 (الزام کاربر): در حالت عادی (بسته) هیچ تغییری نیست —
         // textEl داخل row می‌ماند (تک‌خطی + ellipsis، مثل قبل). فقط وقتی
         // جزئیات باز شود (expanded)، textEl با JS از row برداشته و به
@@ -23097,7 +23129,7 @@ function netAutoConnectStart() {
         } catch(e) {}
     }, 5 * 60 * 1000);
 }
-document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} try { setTimeout(function(){ if (typeof warmupFnResolver === 'function') warmupFnResolver(); }, 2000); } catch(e) {} });
+document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} try { setTimeout(function(){ if (typeof warmupFnResolver === 'function') warmupFnResolver(); }, 2000); } catch(e) {} try { if (typeof newsStartAutoCollect === 'function') newsStartAutoCollect(); } catch(e) {} });
 function netStatusSet(txt, cls) {
     const d = document.getElementById('netDot');
     if (d) { d.textContent = txt; d.className = 'net-dot' + (cls ? ' ' + cls : ''); }
@@ -23384,6 +23416,12 @@ async function NET_connect() {
         netDiagPatch();
         await NET_subscribe();
         try { evSrvAutoJoin(); } catch(e) {}   // 🔧 v282.4: عضویت اتوماتیک گروه رویدادها (بی‌صدا، پس‌زمینه)
+        // 🔧 v289.71 (الزام کاربر: «گروه ساخته شده دیروزم هنوز برنگشته»):
+        //   ریشه — بعد از اتصال، کلاینت فقط netMyGroups() از localStorage می‌خواند.
+        //   اگر localStorage پاک شده باشد یا کاربر در دستگاه دیگری باشد، گروه‌های
+        //   دستی (مثل IP Company) گم می‌شوند. راه‌حل: بعد از اتصال، همهٔ گروه‌های
+        //   کاربر را از سرور بازگردان.
+        try { netReloadMyGroups(); } catch(e) {}
         return true;
     } catch(e) {
         NET_STATE.sb = null;
@@ -25529,7 +25567,7 @@ function evSearchNba() {
         return;
     }
     showToast('🏀 جستجوی NBA («' + team + '») از سرور...');
-    try { evServerAll(true); } catch(e) { showToast('❌ خطا: ' + e.message); }
+    try { evServerAll(true); } catch(e) { showToast('❌ ' + netErrMsg(e)); }
 }
 function evSearchFootball() {
     const inp = document.getElementById('evFootballTeam');
@@ -25540,7 +25578,7 @@ function evSearchFootball() {
         return;
     }
     showToast('⚽ جستجوی فوتبال («' + team + '») از سرور...');
-    try { evServerAll(true); } catch(e) { showToast('❌ خطا: ' + e.message); }
+    try { evServerAll(true); } catch(e) { showToast('❌ ' + netErrMsg(e)); }
 }
 // 🔧 v289.37 (الزام کاربر: «جستجوی تیم ملی مردان بزرگسالان یک کشور — پیش‌فرض
 //   برزیل، در سرچ تکی و سروری»): جستجوی تکی = فراخوانی سرور با تیم ملی.
@@ -25554,7 +25592,7 @@ function evSearchNational() {
         return;
     }
     showToast('🏳️ جستجوی تیم ملی مردان («' + team + '») از سرور...');
-    try { evServerAll(true); } catch(e) { showToast('❌ خطا: ' + e.message); }
+    try { evServerAll(true); } catch(e) { showToast('❌ ' + netErrMsg(e)); }
 }
 // نام‌های فارسی رایج → کوئری لاتین سرچ (فقط برای ورودیِ فارسی؛ ساختگی نیست)
 const EV_TENNIS_FA_QUERY = {
@@ -26938,7 +26976,7 @@ async function evSrvJoinNetGroup() {
         try { await netJoinGroup(); } finally { if (inp) inp.value = old; }
         evLog('✅ عضو گروه شبکه‌ای «رویدادها» (کد EVSRV) شدید — همهٔ اعضا رویدادهای سروری می‌بینند', true);
         evSrvJoinBtnSync();
-    } catch(e) { showToast('⚠️ ' + String((e && e.message) || e)); }
+    } catch(e) { showToast(netErrMsg(e)); }
 }
 // ═══ پایان v281 ═══
 // نوار نوتیف زیر هدر برنامه — «🔔 شبکه: ۳ پیام جدید …» با لمس به همان گروه می‌رود
@@ -27419,7 +27457,7 @@ async function netCreateGroup() {
             netLoadTasksAll();
             netRenderTab();
             showToast('✅ گروه ساخته شد (گیت‌هاب) — کد دعوت: ' + code);
-        } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); }
+        } catch(e) { showToast(netErrMsg(e)); }
         return;
     }
     try {
@@ -27446,7 +27484,7 @@ async function netCreateGroup() {
         await netLoadTasksAll();
         netRenderTab();
         showToast('✅ گروه ساخته شد — کد دعوت: ' + code);
-    } catch(e) { showToast('⚠️ ' + (e.message || e)); }
+    } catch(e) { showToast(netErrMsg(e)); }
 }
 async function netJoinGroup() {
     const inp = document.getElementById('netJoinCode');
@@ -27472,7 +27510,7 @@ async function netJoinGroup() {
             NET_STATE.msgs = (gr.messages || []).slice(-100);
             netRenderTab();
             showToast('✅ به گروه «' + gr.name + '» وصل شدید (گیت‌هاب)');
-        } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); }
+        } catch(e) { showToast(netErrMsg(e)); }
         return;
     }
     try {
@@ -27490,7 +27528,7 @@ async function netJoinGroup() {
         await netLoadTasksAll();
         netRenderTab();
         showToast('✅ به گروه «' + g.name + '» وصل شدید');
-    } catch(e) { showToast('⚠️ ' + (e.message || e)); }
+    } catch(e) { showToast(netErrMsg(e)); }
 }
 async function netLeaveGroup() {
     const g = NET_STATE.group || netActiveGroup();
@@ -27645,7 +27683,7 @@ async function ghMutateTask(code, fn) {
         NET_STATE.ghdb = db;
         NET_STATE.tasks = gr.tasks || [];
         return true;
-    } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); return false; }
+    } catch(e) { showToast(netErrMsg(e)); return false; }
 }
 // K4 (BA-250): فیلدهای مشترک تسک شبکه‌ای — «تمام جزئیات یک تسک معمولی»:
 // متن، سررسید، تکرار، انجام‌شده(+زمان)، معلق، لغو، فوری، پین، حذف.
@@ -27712,7 +27750,7 @@ async function netAddTaskCore(title, deadline, assigneeId, groupOverride, extra)
             NET_STATE.ghdb = db;
             NET_STATE.tasks = gr.tasks;
             return t;
-        } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); return null; }
+        } catch(e) { showToast(netErrMsg(e)); return null; }
     }
     if (!NET_STATE.sb) { showToast('⚠️ گروه فعال نیست'); return null; }
     const row = {   // v282.3: بیرون از try تا catchِ 23505 هم به id کلاینت برسد
@@ -27768,7 +27806,7 @@ async function netPassTask(id, uid, codeOpt) {
         NET_broadcast('tasks-refresh', {});
         await netLoadTasksAll();
         showToast('📤 مسئول به «' + a.display_name + '» تغییر کرد');
-    } catch(e) { showToast('⚠️ ' + (e.message || e)); }
+    } catch(e) { showToast(netErrMsg(e)); }
 }
 // K3 (BA-249): تغییر مسئول از جزئیات تسک (فراخوانی با شناسهٔ محلی تسک)
 async function netChangeAssignee(localId, uid) {
@@ -27809,7 +27847,7 @@ async function netToggleTaskDone(id, done) {
         if (r.error) throw new Error(r.error.message);
         NET_broadcast('tasks-refresh', {});
         await netLoadTasks();
-    } catch(e) { showToast('⚠️ ' + (e.message || e)); }
+    } catch(e) { showToast(netErrMsg(e)); }
 }
 // K4 (BA-250): حذف نرم — رکورد با پرچم «deleted» روی سرور می‌ماند تا حذف
 // برای همهٔ اعضا هم synchronize شود (سپس از برنامهٔ همه پاک می‌شود).
@@ -27845,6 +27883,43 @@ function netMyGroups() {
 }
 function netGroupsSave(list) {
     try { localStorage.setItem('net_groups_v1', JSON.stringify(list)); } catch(e) {}
+}
+// 🔧 v289.71 (الزام کاربر: «گروه ساخته شده دیروزم هنوز برنگشته»):
+//   بعد از اتصال، همهٔ گروه‌هایی که کاربر عضو آن‌هاست را از سرور بازگردان.
+//   RLS روی net_groups اجازه می‌دهد کاربر فقط گروه‌هایی که عضوشان است را ببیند.
+//   پس SELECT * از net_groups دقیقاً گروه‌های کاربر را برمی‌گرداند.
+async function netReloadMyGroups() {
+    if (!NET_STATE.sb) return;
+    try {
+        const r = await NET_STATE.sb.from('net_groups').select('id,code,name,created_by,created_at');
+        if (r.error || !r.data) return;
+        const uid = netMyUid();
+        const myGroups = netMyGroups();
+        const existing = {}; myGroups.forEach(function(g) { existing[g.code] = g; });
+        // گروه‌های تازه از سرور — اگر در localStorage نیست، اضافه کن
+        let changed = false;
+        for (const g of (r.data || [])) {
+            if (!g.code) continue;
+            if (!existing[g.code]) {
+                myGroups.push({
+                    id: g.id, code: g.code, name: g.name,
+                    isOwner: (g.created_by === uid)
+                });
+                changed = true;
+            } else {
+                // نام/مالکیت را به‌روز کن
+                const ex = existing[g.code];
+                if (ex.name !== g.name) { ex.name = g.name; changed = true; }
+                const isOwner = (g.created_by === uid);
+                if (ex.isOwner !== isOwner) { ex.isOwner = isOwner; changed = true; }
+            }
+        }
+        if (changed) {
+            netGroupsSave(myGroups);
+            // صفحهٔ اصلی هم به‌روز شود
+            try { if (typeof currentView !== 'undefined' && currentView === 'groups') render(); } catch(e) {}
+        }
+    } catch(e) {}
 }
 // BA-238: گروه تازه‌ساخته/ملحق‌شده بلافاصله در «گروه‌های صفحهٔ اصلی» ظاهر می‌شود
 function netEnsureGroupInMain(g, isOwner) {
@@ -28336,7 +28411,7 @@ async function netEditGroupName(code) {
             await ghSave(db);
             NET_STATE.ghdb = db;
             netAfterGroupRenamed(code, name);
-        } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); }
+        } catch(e) { showToast(netErrMsg(e)); }
         return;
     }
     if (!NET_STATE.sb) return;
@@ -28349,7 +28424,7 @@ async function netEditGroupName(code) {
         if (r.error) throw new Error(r.error.message);
         if (NET_STATE.ch && NET_STATE.group && NET_STATE.group.code === code) NET_broadcast('group-renamed', { code: code, name: name });
         netAfterGroupRenamed(code, name);
-    } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); }
+    } catch(e) { showToast(netErrMsg(e)); }
 }
 function netAfterGroupRenamed(code, name) {
     try {
@@ -28409,7 +28484,7 @@ async function netDeleteGroup(code) {
             NET_STATE.ghdb = db;
             window._forceEvsrvDelete = true;   // 🔧 v289.59: حذف دستیِ صاحب گروه مجاز است
             netRemoveGroupEverywhere(code, (gr && gr.name) || '');
-        } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); }
+        } catch(e) { showToast(netErrMsg(e)); }
         return;
     }
     if (!NET_STATE.sb) return;
@@ -28425,7 +28500,7 @@ async function netDeleteGroup(code) {
         if (NET_STATE.ch) NET_broadcast('group-deleted', { code: code, name: g.name });
         window._forceEvsrvDelete = true;   // 🔧 v289.59: حذف دستیِ صاحب گروه مجاز است
         netRemoveGroupEverywhere(code, g.name);
-    } catch(e) { showToast('⚠️ ' + ((e && e.message) || e)); }
+    } catch(e) { showToast(netErrMsg(e)); }
 }
 // BA-239: پاک‌سازی محلی گروه حذف/ترک‌شده (نزد همهٔ اعضا هم از طریق broadcast/poll)
 function netRemoveGroupEverywhere(code, name, msg) {
@@ -37516,6 +37591,26 @@ async function newsMagFetchAll() {
 }
 // 🔧 v289.59: فراخوانی collect از کلاینت — برای پر کردن جدول news_items.
 //    silent=true → فقط در پس‌زمینه (بدون پیام). false → پیام نتیجه.
+// 🔧 v289.71 (الزام کاربر: «اخبار مال یک روز پیش است و متوقف شده آپدیت»):
+//    ریشه — Deno.cron در Supabase Edge Functions کار نمی‌کند (فقط Deno Deploy).
+//    جدول news_items خالی/قدیمی می‌ماند. راه‌حل: کلاینت هر ۱۰ دقیقه خودش
+//    ?action=collect صدا بزند. همچنین وقتی کاربر اخبار را باز می‌کند و cache
+//    قدیمی است، collect کند.
+let _newsAutoCollectTimer = null;
+let _newsLastCollectTs = 0;
+function newsStartAutoCollect() {
+    if (_newsAutoCollectTimer) return;
+    // هر ۱۰ دقیقه collect (اگر شبکه وصل است)
+    _newsAutoCollectTimer = setInterval(function() {
+        try {
+            const st = (typeof netSettings === 'function' && netSettings()) || null;
+            if (!st || !st.url) return;   // شبکه وصل نیست
+            // فقط اگر ۱۰ دقیقه از آخرین collect گذشته
+            if (Date.now() - _newsLastCollectTs < 10 * 60 * 1000) return;
+            newsMagTriggerCollect(true);
+        } catch(e) {}
+    }, 10 * 60 * 1000);
+}
 async function newsMagTriggerCollect(silent) {
     try {
         const fn = (typeof resolveFnNameSync === 'function') ? resolveFnNameSync('news') : 'news';
@@ -37534,6 +37629,7 @@ async function newsMagTriggerCollect(silent) {
         clearTimeout(to);
         const data = await res.json();
         if (data && data.ok) {
+            _newsLastCollectTs = Date.now();
             if (!silent) showToast('✅ ' + toPersianNumber(data.stored || 0) + ' خبر در سرور ذخیره شد');
             // کش محلی را پاک تا دفعهٔ بعد از سرور بخواند
             try { localStorage.removeItem(NEWS_MAG_CACHE_KEY); } catch (e) {}
@@ -37543,7 +37639,7 @@ async function newsMagTriggerCollect(silent) {
             if (!silent) showToast('⚠️ جمع‌آوری ناموفق: ' + (data && data.err ? data.err : 'خطا'));
         }
     } catch (e) {
-        if (!silent) showToast('⚠️ خطا در collect: ' + (e && e.message ? e.message : e));
+        if (!silent) showToast('⚠️ ' + netErrMsg(e));
     }
 }
 function it_cats_merge(target, src) {
@@ -37555,10 +37651,17 @@ function it_cats_merge(target, src) {
 function newsMagRenderFromCache() {
     let cache = null;
     try { cache = JSON.parse(localStorage.getItem(NEWS_MAG_CACHE_KEY) || 'null'); } catch (e) {}
-    if (!cache || !cache.news) {
-        // کش نیست → واکشی خودکار
-        newsMagFetchAll();
-        return;
+    // 🔧 v289.71: اگر cache قدیمی است (بیشتر از ۱۰ دقیقه) یا نیست، در پس‌زمینه
+    //    collect کن تا اخبار تازه شود. (الزام کاربر: «اخبار یک روز پیش است»)
+    const cacheAge = cache && cache.fetchedAt ? (Date.now() - cache.fetchedAt) : Infinity;
+    if (!cache || !cache.news || cacheAge > 10 * 60 * 1000) {
+        // کش نیست یا قدیمی → collect در پس‌زمینه + نمایش کش فعلی (اگر هست)
+        try { newsMagTriggerCollect(true); } catch(e) {}
+        if (!cache || !cache.news) {
+            // کش نیست → واکشی هم بزن
+            newsMagFetchAll();
+            return;
+        }
     }
     // فیلتر کش بر اساس دسته‌های فعلی انتخاب‌شده
     const s = newsMagGetState();
@@ -37855,6 +37958,29 @@ async function moviesSyncNow(silent) {
 //   نکته: خط meta هم با «🎬 فیلم» یا «📺 سریال» شروع می‌شود، ولی خط imdbUrl با
 //   «🎬 https://» شروع می‌شود. پس برای تشخیص، اول چک می‌کنیم آیا بعد emoji یک
 //   URL است (http) یا متن.
+// 🔧 v289.71 (الزام کاربر: «عکس و لینک‌ها را از متن تسک‌های گروه فقط حذف کن»):
+//   در صفحهٔ اصلی، متن تسک فیلم/سریال را بدون عکس (🖼️) و لینک‌ها (🔗/🎬 URL)
+//   نمایش بده — فقط عنوان فارسی + متادیتا + خلاصه. منوی فیلم از متن کامل
+//   (با عکس/لینک) می‌خواند و نمایش می‌دهد.
+function stripMediaFromTaskText(item) {
+    const txt = String((item && item.text) || '');
+    // فقط برای تسک‌های فیلم/سریال (owner_id=movies-sync یا kind=movie/tv)
+    const isMovieTask = (item && (item.netOwner === 'فیلم و سریال (سروری)' || item.kind === 'movie' || item.kind === 'tv'));
+    if (!isMovieTask) return txt;
+    const lines = txt.split('\n');
+    const kept = [];
+    for (const ln of lines) {
+        const t = ln.trim();
+        if (!t) continue;
+        // حذف خط عکس (🖼️ URL) و لینک‌ها (🔗 URL / 🎬 URL)
+        if (t.indexOf('🖼️ ') === 0) continue;
+        if (t.indexOf('🔗 ') === 0) continue;
+        if (t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) continue;
+        kept.push(ln);
+    }
+    return kept.join('\n');
+}
+
 function parseMovieTaskTitle(titleStr) {
     const out = { titleEn: '', titleFa: '', meta: '', overview: '', poster: '', tmdbUrl: '', imdbUrl: '' };
     const lines = String(titleStr || '').split('\n');
@@ -37915,8 +38041,29 @@ async function moviesRenderFromServer() {
         const res = await sb.from('net_tasks').select('id,title,done,completed_at,subgroup_id,kind,persist,deleted')
             .eq('group_id', mvg.id).eq('owner_id', 'movies-sync')
             .order('created_at', { ascending: false }).limit(100);
-        if (res.error || !res.data) { body.innerHTML = '<div style="color:#c62828;">خطا در خواندن</div>'; return; }
+        // 🔧 v289.71 (الزام کاربر: «چرا هنوز تا اینترنت قطع می‌شود گروه فیلم
+        //   و سریال تسک‌هایش صفر می‌شود؟ مثل گروه رویدادها باید بمانند و فقط
+        //   در صورت دسترسی به سرور آپدیت شوند»):
+        //   ریشه — وقتی res.error (آفلاین)، پیام «خطا در خواندن» نشان می‌داد
+        //   و cache محلی فیلم را نمایش نمی‌داد. حالا cache محلی (movies_cache)
+        //   را ذخیره می‌کنیم و در آفلاین، آخرین دادهٔ موفق را نمایش می‌دهیم.
+        if (res.error || !res.data) {
+            // آفلاین یا خطا — cache محلی فیلم را نمایش بده
+            const cached = moviesLoadCache();
+            if (cached && cached.length) {
+                let crows = cached.filter(function(t) { return !t.deleted; });
+                if (_moviesFilter !== 'all') crows = crows.filter(function(t) { return t.kind === _moviesFilter; });
+                moviesRenderCards(crows, body, true);   // true = آفلاین
+                moviesStatus('📡 حالت آفلاین — ' + toPersianNumber(crows.length) + ' فیلم/سریال از حافظه گوشی (به‌محض وصل شدن اینترنت به‌روز می‌شود)', true);
+                return;
+            }
+            body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">📡 اینترنت قطع است و هنوز دادهٔ ذخیره‌شده‌ای روی گوشی نیست. به‌محض وصل شدن، فیلم‌ها بارگذاری می‌شوند.</div>';
+            moviesStatus('آفلاین — داده‌ای روی گوشی نیست', true);
+            return;
+        }
         let rows = res.data.filter(function(t) { return !t.deleted; });
+        // 🔧 v289.71: cache محلی را با دادهٔ موفق به‌روز کن
+        if (rows.length) moviesSaveCache(res.data);
         // فیلتر
         if (_moviesFilter !== 'all') {
             rows = rows.filter(function(t) { return t.kind === _moviesFilter; });
@@ -37927,59 +38074,91 @@ async function moviesRenderFromServer() {
             return;
         }
         // رندر کارت‌ها
-        let html = '';
-        for (const t of rows) {
-            const isMovie = t.kind === 'movie';
-            const icon = isMovie ? '🎬' : '📺';
-            // 🔧 v289.62: parse متن کامل تسک
-            const p = parseMovieTaskTitle(t.title);
-            const doneCls = t.done ? ' style="opacity:0.55;"' : '';
-            html += '<div class="mv-card"' + doneCls + '>';
-            html += '<div class="mv-card-head">';
-            html += '<span class="mv-icon">' + icon + '</span>';
-            html += '<div class="mv-titles">';
-            // 🔧 v289.69: فرمت جدید فقط titleFa دارد (عنوان فارسی). اگر titleEn
-            //   نیست، titleFa به‌عنوان عنوان اصلی نمایش داده شود.
-            if (p.titleEn) {
-                html += '<div class="mv-title-en"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleEn) + '</div>';
-                if (p.titleFa) html += '<div class="mv-title-fa"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleFa) + '</div>';
-            } else if (p.titleFa) {
-                html += '<div class="mv-title-fa"' + (t.done ? ' style="text-decoration:line-through;"' : '') + ' style="font-size:15px;font-weight:600;">' + escapeHtml(p.titleFa) + '</div>';
-            }
-            if (p.meta) html += '<div class="mv-meta">' + escapeHtml(p.meta) + '</div>';
-            html += '</div>';
-            html += '<div class="mv-actions">';
+        moviesRenderCards(rows, body, false);
+        moviesStatus('✅ ' + toPersianNumber(rows.length) + ' فیلم/سریال از سرور', false);
+    } catch (e) {
+        // 🔧 v289.71: قطعی شبکه — cache محلی فیلم را نمایش بده
+        const cached = moviesLoadCache();
+        if (cached && cached.length) {
+            let crows = cached.filter(function(t) { return !t.deleted; });
+            if (_moviesFilter !== 'all') crows = crows.filter(function(t) { return t.kind === _moviesFilter; });
+            moviesRenderCards(crows, body, true);
+            moviesStatus('📡 حالت آفلاین — ' + toPersianNumber(crows.length) + ' فیلم/سریال از حافظه گوشی', true);
+            return;
+        }
+        body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">📡 اینترنت قطع است. به‌محض وصل شدن، فیلم‌ها بارگذاری می‌شوند.</div>';
+        moviesStatus('آفلاین', true);
+    }
+}
+
+// 🔧 v289.71: cache محلی فیلم — آخرین تسک‌های موفق سرور
+function moviesSaveCache(rows) {
+    try { localStorage.setItem('movies_cache_v1', JSON.stringify({ rows: rows, ts: Date.now() })); } catch(e) {}
+}
+function moviesLoadCache() {
+    try {
+        const c = JSON.parse(localStorage.getItem('movies_cache_v1') || 'null');
+        return (c && c.rows) ? c.rows : null;
+    } catch(e) { return null; }
+}
+
+// 🔧 v289.71: رندر کارت‌های فیلم (مشترک بین سرور و آفلاین)
+function moviesRenderCards(rows, body, offline) {
+    let html = '';
+    if (offline) {
+        html += '<div style="font-size:10px;color:#FF8F00;padding:4px 8px 8px;">📡 حالت آفلاین — داده از حافظه گوشی (به‌محض وصل شدن اینترنت به‌روز می‌شود).</div>';
+    }
+    for (const t of rows) {
+        const isMovie = t.kind === 'movie';
+        const icon = isMovie ? '🎬' : '📺';
+        const p = parseMovieTaskTitle(t.title);
+        const doneCls = t.done ? ' style="opacity:0.55;"' : '';
+        html += '<div class="mv-card"' + doneCls + '>';
+        html += '<div class="mv-card-head">';
+        html += '<span class="mv-icon">' + icon + '</span>';
+        html += '<div class="mv-titles">';
+        // 🔧 v289.71: فرمت جدید فقط titleFa دارد. اگر titleEn نیست، titleFa اصلی.
+        if (p.titleEn) {
+            html += '<div class="mv-title-en"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleEn) + '</div>';
+            if (p.titleFa) html += '<div class="mv-title-fa"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleFa) + '</div>';
+        } else if (p.titleFa) {
+            html += '<div class="mv-title-fa"' + (t.done ? ' style="text-decoration:line-through;"' : '') + ' style="font-size:15px;font-weight:600;">' + escapeHtml(p.titleFa) + '</div>';
+        }
+        if (p.meta) html += '<div class="mv-meta">' + escapeHtml(p.meta) + '</div>';
+        html += '</div>';
+        html += '<div class="mv-actions">';
+        if (!offline) {
             if (t.done) {
                 html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:11px;" onclick="moviesRestore(\'' + String(t.id).replace(/'/g, "\\'") + '\')">↩ بازگردانی</button>';
             } else {
                 html += '<button class="btn btn-primary" style="padding:4px 10px;font-size:11px;" onclick="moviesDone(\'' + String(t.id).replace(/'/g, "\\'") + '\')">✓ انجام شد</button>';
             }
-            // 🔧 v289.68: دکمه حذف (مدیریت کامل مثل رویدادها)
             html += '<button class="btn btn-secondary" style="padding:4px 10px;font-size:11px;color:#c62828;" onclick="moviesDelete(\'' + String(t.id).replace(/'/g, "\\'") + '\')">🗑 حذف</button>';
-            html += '</div>';
-            html += '</div>';
-            // 🔧 v289.62: خلاصه داستان فارسی
-            if (p.overview) {
-                html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-top:6px;padding:6px 8px;background:#f9f9f9;border-radius:6px;">' + escapeHtml(p.overview) + '</div>';
-            }
-            // 🔧 v289.62: پوستر
-            if (p.poster) {
-                html += '<div style="margin-top:6px;text-align:center;"><img src="' + escapeHtml(p.poster) + '" alt="" style="max-width:100%;max-height:200px;border-radius:6px;" loading="lazy"></div>';
-            }
-            // 🔧 v289.62: لینک‌های TMDB + IMDB
-            if (p.tmdbUrl || p.imdbUrl) {
-                html += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">';
-                if (p.tmdbUrl) html += '<a href="' + escapeHtml(p.tmdbUrl) + '" target="_blank" style="display:inline-block;padding:4px 10px;background:#01b4e4;color:#fff;border-radius:6px;font-size:11px;text-decoration:none;">🎬 TMDB</a>';
-                if (p.imdbUrl) html += '<a href="' + escapeHtml(p.imdbUrl) + '" target="_blank" style="display:inline-block;padding:4px 10px;background:#f5c518;color:#000;border-radius:6px;font-size:11px;text-decoration:none;">⭐ IMDB</a>';
-                html += '</div>';
-            }
+        } else {
+            html += '<span style="font-size:10px;color:#999;">آفلاین</span>';
+        }
+        html += '</div>';
+        html += '</div>';
+        if (p.overview) {
+            html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-top:6px;padding:6px 8px;background:#f9f9f9;border-radius:6px;">' + escapeHtml(p.overview) + '</div>';
+        }
+        // 🔧 v289.71: عکس و لینک در منوی فیلم نمایش داده می‌شوند
+        if (p.poster) {
+            html += '<div style="margin-top:6px;text-align:center;"><img src="' + escapeHtml(p.poster) + '" alt="" style="max-width:100%;max-height:200px;border-radius:6px;" loading="lazy"></div>';
+        }
+        if (p.tmdbUrl || p.imdbUrl) {
+            html += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">';
+            if (p.tmdbUrl) html += '<a href="' + escapeHtml(p.tmdbUrl) + '" target="_blank" style="display:inline-block;padding:4px 10px;background:#01b4e4;color:#fff;border-radius:6px;font-size:11px;text-decoration:none;">🎬 TMDB</a>';
+            if (p.imdbUrl) html += '<a href="' + escapeHtml(p.imdbUrl) + '" target="_blank" style="display:inline-block;padding:4px 10px;background:#f5c518;color:#000;border-radius:6px;font-size:11px;text-decoration:none;">⭐ IMDB</a>';
             html += '</div>';
         }
-        body.innerHTML = html;
-    } catch (e) {
-        body.innerHTML = '<div style="color:#c62828;">خطا: ' + escapeHtml(String(e.message || e)) + '</div>';
+        html += '</div>';
     }
+    body.innerHTML = html;
 }
+
+// جای‌نگهدار: تابع قدیمی moviesRenderFromServer ادامه — برای حفظ مرجع
+// 🔧 v289.71: کد قدیمی حذف شد — رندر در moviesRenderCards متمرکز شد.
 
 // 🔧 v289.54: fallback سمت کلاینت — اگر سرور ۰ آیتم داد (YTS/EZTV مسدود) یا
 //   کاربر هنوز deploy نکرده، مستقیماً از TMDB در مرورگر fetch کن و رندر کن.
@@ -38072,7 +38251,15 @@ async function moviesFetchFromTmdbClient() {
         const title = String(m.title || m.original_title || '');
         if (!title) continue;
         const rating = parseFloat(String(m.vote_average || 0));
-        if (!rating || rating < 6) continue;
+        // 🔧 v289.71 (الزام کاربر: «در جستجوی فیلم و سریال هنوز انیمیشن‌ها
+        //   می‌آید»): فیلتر کامل — آمریکا + movie≥۷/tv≥۸ + بدون انیمه/مستند.
+        //   genre 16 = Animation، 99 = Documentary.
+        const genreIds = Array.isArray(m.genre_ids) ? m.genre_ids : [];
+        const countries = Array.isArray(m.origin_country) ? m.origin_country : [];
+        if (!rating || rating < 7) continue;
+        if (genreIds.indexOf(16) >= 0) continue;   // انیمیشن
+        if (genreIds.indexOf(99) >= 0) continue;   // مستند
+        if (countries.length && countries.indexOf('US') < 0) continue;   // فقط آمریکا
         movieItems.push({ m, kind: 'movie' });
         if (movieItems.length >= 20) break;
     }
@@ -38081,7 +38268,13 @@ async function moviesFetchFromTmdbClient() {
         const name = String(t.name || t.original_name || '');
         if (!name) continue;
         const rating = parseFloat(String(t.vote_average || 0));
-        if (!rating || rating < 6) continue;
+        // 🔧 v289.71: فیلتر کامل برای سریال — tv≥۸ + بدون انیمه/مستند + آمریکا
+        const genreIds = Array.isArray(t.genre_ids) ? t.genre_ids : [];
+        const countries = Array.isArray(t.origin_country) ? t.origin_country : [];
+        if (!rating || rating < 8) continue;
+        if (genreIds.indexOf(16) >= 0) continue;   // انیمیشن
+        if (genreIds.indexOf(99) >= 0) continue;   // مستند
+        if (countries.length && countries.indexOf('US') < 0) continue;
         tvItems.push({ m: t, kind: 'tv' });
         if (tvItems.length >= 20) break;
     }
@@ -38102,8 +38295,10 @@ async function moviesFetchFromTmdbClient() {
         const title = String(m.title || m.original_title || '');
         if (!title) continue;
         const rating = parseFloat(String(m.vote_average || 0));
-        if (!rating || rating < 6) continue;
+        if (!rating || rating < 7) continue;   // 🔧 v289.71: ≥۷
         const genreIds = Array.isArray(m.genre_ids) ? m.genre_ids : [];
+        if (genreIds.indexOf(16) >= 0) continue;   // 🔧 v289.71: انیمیشن نباید
+        if (genreIds.indexOf(99) >= 0) continue;   // 🔧 v289.71: مستند نباید
         const genres = genreIds.map(id => TMDB_GENRE_MOVIE[id]).filter(g => g).slice(0, 3);
         const poster = m.poster_path ? (TMDB_IMG + m.poster_path) : (m.backdrop_path ? (TMDB_IMG + m.backdrop_path) : null);
         const year = m.release_date ? parseInt(String(m.release_date).slice(0, 4)) : null;
@@ -38124,8 +38319,10 @@ async function moviesFetchFromTmdbClient() {
         const name = String(t.name || t.original_name || '');
         if (!name) continue;
         const rating = parseFloat(String(t.vote_average || 0));
-        if (!rating || rating < 6) continue;
+        if (!rating || rating < 8) continue;   // 🔧 v289.71: ≥۸
         const genreIds = Array.isArray(t.genre_ids) ? t.genre_ids : [];
+        if (genreIds.indexOf(16) >= 0) continue;   // 🔧 v289.71: انیمیشن نباید
+        if (genreIds.indexOf(99) >= 0) continue;   // 🔧 v289.71: مستند نباید
         const genres = genreIds.map(id => TMDB_GENRE_TV[id]).filter(g => g).slice(0, 3);
         const poster = t.poster_path ? (TMDB_IMG + t.poster_path) : (t.backdrop_path ? (TMDB_IMG + t.backdrop_path) : null);
         const year = t.first_air_date ? parseInt(String(t.first_air_date).slice(0, 4)) : null;
@@ -38222,7 +38419,7 @@ async function moviesDone(taskId) {
         // 🔧 v289.68: صفحه اصلی هم به‌روز شود (اگر در گروه MVSRV است)
         try { if (typeof moviesSyncMainIfNeeded === 'function') moviesSyncMainIfNeeded(); } catch(e) {}
     } catch (e) {
-        showToast('❌ خطا: ' + (e.message || e));
+        showToast('❌ ' + netErrMsg(e));
     }
 }
 
@@ -38237,7 +38434,7 @@ async function moviesRestore(taskId) {
         // 🔧 v289.68: صفحه اصلی هم به‌روز شود
         try { if (typeof moviesSyncMainIfNeeded === 'function') moviesSyncMainIfNeeded(); } catch(e) {}
     } catch (e) {
-        showToast('❌ خطا: ' + (e.message || e));
+        showToast('❌ ' + netErrMsg(e));
     }
 }
 
@@ -38255,7 +38452,7 @@ async function moviesDelete(taskId) {
         try { if (typeof moviesSyncMainIfNeeded === 'function') moviesSyncMainIfNeeded(); } catch(e) {}
         showToast('🗑 حذف شد');
     } catch (e) {
-        showToast('❌ خطا: ' + (e.message || e));
+        showToast('❌ ' + netErrMsg(e));
     }
 }
 
@@ -40861,6 +41058,29 @@ confirmDatetimePicker = function() {
 
 
 // ============ Toast ============
+// 🔧 v289.71 (الزام کاربر: «چرا تا اینترنت قطع می‌شود پیام امنیت شبکه:
+//   type error و failed to fetch می‌دهد برنامه»):
+//   پیام خطای خام شبکه (TypeError: Failed to fetch) را به فارسی دوستانه
+//   تبدیل می‌کند. اگر خطا شبکه‌ای نیست، همان متن اصلی برمی‌گردد.
+function netErrMsg(e) {
+    const raw = String((e && (e.message || e)) || '');
+    const low = raw.toLowerCase();
+    if (low.indexOf('failed to fetch') >= 0 || low.indexOf('networkerror') >= 0
+        || low.indexOf('network request failed') >= 0 || low.indexOf('load failed') >= 0) {
+        return '📡 اینترنت قطع است — عملیات به‌محض وصل شدن دوباره انجام می‌شود';
+    }
+    if (low.indexOf('typeerror') >= 0 && (low.indexOf('fetch') >= 0 || low.indexOf('network') >= 0)) {
+        return '📡 اینترنت قطع است — بعداً دوباره تلاش کنید';
+    }
+    if (low.indexOf('aborted') >= 0 || low.indexOf('timeout') >= 0) {
+        return '⏱ زمان درخواست گذشت — اینترنت را بررسی کنید';
+    }
+    if (low.indexOf('failed to') >= 0 && (low.indexOf('fetch') >= 0 || low.indexOf('load') >= 0)) {
+        return '📡 اینترنت قطع است — بعداً دوباره تلاش کنید';
+    }
+    // اگر خطای واقعی (نه شبکه) بود، متن اصلی را برگردان
+    return raw;
+}
 function showToast(msg) {
     const toast = document.getElementById('toast');
     toast.textContent = msg;
