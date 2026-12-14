@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.83-2026-12-14-date-bug-fix-no-skip-members-news';
+const APP_VERSION = 'v289.84-2026-12-14-current-year-tv-new-eps-fa-overview-no-wiki';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -38230,7 +38230,22 @@ async function newsMagFetchAll() {
                 _newsServerReachable = true;
                 if (data && data.ok && Array.isArray(data.news) && data.news.length > 0) {
                     // تبدیل فرمت سرور به فرمت کلاینت
-                    const dedup = data.news.map(function(n) {
+                    // 🔧 v289.84 (الزام کاربر: «چرا هنوز سایت fa.wikipedia.org
+                    //   اخبار می‌آورد»): ریشه — ردیف‌های قدیمیِ جمع‌آوری‌شده از
+                    //   ویکی‌پدیا هنوز در جدول news_items هستند (قبل از حذف فید).
+                    //   رفع: کلاینت هم هر موردی که link یا source آن ویکی‌پدیا است
+                    //   را فیلتر می‌کند. این تا زمانی که edge function جدید deploy
+                    //   شود و ردیف‌های قدیمی پاک شوند، حفاظت است.
+                    const dedup = data.news
+                        .filter(function(n) {
+                            const link = String(n.link || '');
+                            const src = String(n.sources || '') + String(n.source || '');
+                            if (link.indexOf('wikipedia.org') >= 0) return false;
+                            if (src.indexOf('wikipedia.org') >= 0) return false;
+                            if (link.indexOf('fa.wikipedia') >= 0) return false;
+                            return true;
+                        })
+                        .map(function(n) {
                         let sourcesArr = [], catsArr = [];
                         try { sourcesArr = typeof n.sources === 'string' ? JSON.parse(n.sources) : (n.sources || []); } catch(e) {}
                         try { catsArr = typeof n.cats === 'string' ? JSON.parse(n.cats) : (n.cats || []); } catch(e) {}
@@ -38285,11 +38300,22 @@ async function newsMagFetchAll() {
         if (statusEl) statusEl.textContent = '⏳ دریافت ' + toPersianNumber(fetched) + ' از ' + toPersianNumber(feeds.length) + ' منبع...';
     }));
     // 🔧 v289.59: فیلتر ۲۴ ساعت گذشته (الزام کاربر)
+    // 🔧 v289.84: فیلتر ویکی‌پدیا (دفاع، اگر فید محلی هم ویکی‌پدیا داشت)
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-    const fresh = allNews.filter(function(n) { return (n.pubDateTs || 0) >= cutoff; });
+    const noWiki = allNews.filter(function(n) {
+        const link = String(n.link || '');
+        const src = String(n.source || '');
+        if (link.indexOf('wikipedia.org') >= 0) return false;
+        if (src.indexOf('wikipedia.org') >= 0) return false;
+        if (link.indexOf('fa.wikipedia') >= 0) return false;
+        return true;
+    });
+    const fresh = noWiki.filter(function(n) { return (n.pubDateTs || 0) >= cutoff; });
+    // اگر هیچ چیز تازه‌ای نبود، کل noWiki را نگه دار
+    const pool = fresh.length > 0 ? fresh : noWiki;
     // 🔧 v289.59: اهمیت = تعداد منابع (تکرار بین منابع) — الزام کاربر
     const groups = {};
-    fresh.forEach(function(n) {
+    pool.forEach(function(n) {
         const key = (n.title || '').trim().toLowerCase().replace(/[«»"'`'']/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').slice(0, 100);
         if (!key) return;
         if (!groups[key]) { groups[key] = { items: [], sources: {} }; }
@@ -38906,12 +38932,13 @@ function moviesRenderCards(rows, body, offline) {
         html += '<div class="mv-card-head">';
         html += '<span class="mv-icon">' + icon + '</span>';
         html += '<div class="mv-titles">';
-        // 🔧 v289.71: فرمت جدید فقط titleFa دارد. اگر titleEn نیست، titleFa اصلی.
-        if (p.titleEn) {
-            html += '<div class="mv-title-en"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleEn) + '</div>';
-            if (p.titleFa) html += '<div class="mv-title-fa"' + (t.done ? ' style="text-decoration:line-through;"' : '') + '>' + escapeHtml(p.titleFa) + '</div>';
-        } else if (p.titleFa) {
+        // 🔧 v289.84 (الزام کاربر: «ترجمه فارسی نام فیلم قبل از اسم انگلیسی
+        //   آن بیاید»): فارسی اول (بزرگ‌تر)، انگلیسی زیر آن (کوچک‌تر).
+        if (p.titleFa) {
             html += '<div class="mv-title-fa"' + (t.done ? ' style="text-decoration:line-through;"' : '') + ' style="font-size:15px;font-weight:600;">' + escapeHtml(p.titleFa) + '</div>';
+        }
+        if (p.titleEn && p.titleEn !== p.titleFa) {
+            html += '<div class="mv-title-en"' + (t.done ? ' style="text-decoration:line-through;"' : '') + ' style="font-size:12px;color:#555;margin-top:2px;">' + escapeHtml(p.titleEn) + '</div>';
         }
         if (p.meta) html += '<div class="mv-meta">' + escapeHtml(p.meta) + '</div>';
         html += '</div>';
@@ -39170,8 +39197,9 @@ async function moviesRenderFromClientFallback() {
             html += '<div class="mv-card-head">';
             html += '<span class="mv-icon">' + icon + '</span>';
             html += '<div class="mv-titles">';
-            html += '<div class="mv-title-en">' + escapeHtml(r.titleEn) + '</div>';
-            if (r.titleFa) html += '<div class="mv-title-fa">' + escapeHtml(r.titleFa) + '</div>';
+            // 🔧 v289.84: فارسی اول، انگلیسی زیر آن
+            if (r.titleFa) html += '<div class="mv-title-fa" style="font-size:15px;font-weight:600;">' + escapeHtml(r.titleFa) + '</div>';
+            if (r.titleEn && r.titleEn !== r.titleFa) html += '<div class="mv-title-en" style="font-size:12px;color:#555;margin-top:2px;">' + escapeHtml(r.titleEn) + '</div>';
             if (r.meta) html += '<div class="mv-meta">' + escapeHtml(r.meta) + '</div>';
             html += '</div>';
             html += '<div class="mv-actions">';
