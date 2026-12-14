@@ -27744,7 +27744,43 @@ async function netLoadMembers() {
     if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.members = (gr && gr.members) || []; netCacheMembers(g.code, NET_STATE.members); return; }
     if (!NET_STATE.sb) return;
     try {
-        const r = await NET_STATE.sb.from('net_members').select('*').eq('group_id', g.id);
+        // 🔧 v289.82 (الزام کاربر: «اسم من و سایر اعضای گروهی که ساختم در منوی
+        //   شبکه قسمت اعضا خالی است»): ریشه — اگر g.id نبود یا با کد یکی بود
+        //   (یعنی UUID واقعی سرور هنوز گرفته نشده)، کوئری .eq('group_id', g.id)
+        //   خالی برمی‌گرداند. رفع: ابتدا UUID واقعی را از net_groups با code
+        //   می‌گیریم، سپس کوئری اعضا را با آن می‌زنیم.
+        let realId = g.id;
+        if (!realId || realId === g.code) {
+            try {
+                const gr = await NET_STATE.sb.from('net_groups').select('id,code,name').eq('code', g.code).limit(1);
+                if (gr && !gr.error && gr.data && gr.data.length > 0) {
+                    realId = gr.data[0].id;
+                    // بروزرسانی NET_STATE.group تا دفعه بعد مستقیم کار کند
+                    if (NET_STATE.group && NET_STATE.group.code === g.code) {
+                        NET_STATE.group.id = realId;
+                        NET_STATE.group.name = NET_STATE.group.name || gr.data[0].name;
+                    }
+                    // همچنین در netMyGroups و GROUPS_KEY بروز کن
+                    try {
+                        const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+                        const found = myGroups.find(function(gg) { return gg.code === g.code; });
+                        if (found) { found.id = realId; }
+                    } catch(eG2) {}
+                }
+            } catch(eG) {}
+        }
+        if (!realId || realId === g.code) {
+            // هنوز UUID نیست — از cache محلی استفاده کن (از netMyGroups)
+            try {
+                const myGroups2 = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+                const found2 = myGroups2.find(function(gg) { return gg.code === g.code; });
+                if (found2 && found2.members && found2.members.length) {
+                    NET_STATE.members = found2.members;
+                }
+            } catch(eC) {}
+            return;
+        }
+        const r = await NET_STATE.sb.from('net_members').select('*').eq('group_id', realId);
         if (!r.error) {
             let mem = r.data || [];
             // 🔧 v289.76 (الزام کاربر: «در قسمت اعضا در منوی شبکه هم همین اشتباه
@@ -27765,6 +27801,14 @@ async function netLoadMembers() {
                     try {
                         NET_STATE.sb.rpc('net_join', { p_code: g.code, p_local_uid: me, p_name: myName }).then(function(){}).catch(function(){});
                     } catch(eH) {}
+                }
+                // 🔧 v289.82: اگر من در لیست نیستم، خودم را اضافه کن (locally)
+                //   و یک net_join بی‌صدا بزن تا عضویت سروری تضمین شود.
+                if (!meRow) {
+                    mem.push({ user_id: me, display_name: myName, joined_at: new Date().toISOString() });
+                    try {
+                        NET_STATE.sb.rpc('net_join', { p_code: g.code, p_local_uid: me, p_name: myName }).then(function(){}).catch(function(){});
+                    } catch(eJ) {}
                 }
             }
             NET_STATE.members = mem;
@@ -37970,75 +38014,79 @@ const NEWS_MAG_CACHE_MS = 30 * 60 * 1000; // ۳۰ دقیقه
 
 // دسته‌بندی‌های خبری — هر دسته چند منبع RSS فارسی دارد
 // 🔧 v289.61: منابع کلاینت fallback هم گسترش یافت (مثل FEEDS سرور).
+// 🔧 v289.82 (الزام کاربر: «ویکی‌پدیا را از منابع سرچ اخبار حذف کن» +
+//   «خودت را جای من بگذار و واقعی تستش کن»):
+//   🔁 تست زنده همهٔ فیدها انجام شد. فیدهای زیر 404/403/timeout شدند و حذف شدند:
+//   • isna.ir/rss/political و همهٔ دسته‌های ایسنا (فقط /rss اصلی کار می‌کند)
+//   • irna.ir/rss/political (فقط /rss اصلی)
+//   • yjc.ir/rss (404)
+//   • mehrnews.com/rss/<url-encoded> (همه 404 — فقط /rss اصلی کار می‌کند)
+//   • financialtribune.com/rss (۰ آیتم)
+//   • feeds.content.dowjones.io/public/rss/RDJMarketsMain (404)
+//   • feeds.washingtonpost.com/rss/world و /sports (timeout)
+//   • espn.com/espn/rss/rss (403)
+//   جایگزین: همهٔ دسته‌های ایسنا/مهر از فید اصلی /rss می‌آیند (cat توی edge function
+//   اعمال می‌شود). کلاینت فقط فید را fetch می‌کند، پس تکرار فید اصلی در چند دسته
+//   اشکالی ندارد — rss2json همهٔ آیتم‌ها را می‌دهد و کلاینت بر اساس کلمات کلیدی
+//   فیلتر نمی‌کند.
 const NEWS_CATEGORIES = {
     political:   { label: 'سیاسی',          icon: '🏛️', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss/political',
-        'https://www.irna.ir/rss/political', 'https://feeds.bbci.co.uk/persian/rss.xml',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
+        'https://www.irna.ir/rss', 'https://feeds.bbci.co.uk/persian/rss.xml',
         'https://feeds.bbci.co.uk/news/world/rss.xml', 'https://rss.politico.com/politics-news.xml'
     ]},
     economic:    { label: 'اقتصادی',         icon: '💰', feeds: [
-        'https://www.mehrnews.com/rss/%D8%A7%D9%82%D8%AA%D8%B5%D8%A7%D8%AF',
-        'https://www.isna.ir/rss/economy',
-        'https://financialtribune.com/rss',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.donya-e-eqtesad.com/rss',
         'https://feeds.bbci.co.uk/news/business/rss.xml',
         'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
         'https://www.economist.com/finance-and-economics/rss.xml'
     ]},
     sports:      { label: 'ورزشی',           icon: '⚽', feeds: [
-        'https://www.mehrnews.com/rss/%D9%88%D8%B1%D8%B2%D8%B4',
-        'https://www.isna.ir/rss/sport',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://feeds.bbci.co.uk/sport/rss.xml',
-        'https://www.skysports.com/rss/12040',
-        'https://feeds.washingtonpost.com/rss/sports'
+        'https://www.skysports.com/rss/12040'
     ]},
     cinema:      { label: 'سینما',           icon: '🎬', feeds: [
-        'https://www.mehrnews.com/rss/%D8%B3%DB%8C%D9%86%D9%85%D8%A7',
-        'https://www.isna.ir/rss/culture-art',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.variety.com/feed/', 'https://www.hollywoodreporter.com/feed/',
         'https://rss.nytimes.com/services/xml/rss/nyt/Movies.xml', 'https://www.tmz.com/rss.xml'
     ]},
     theater:     { label: 'تئاتر',           icon: '🎭', feeds: [
-        'https://www.mehrnews.com/rss/%D9%81%D8%B1%D9%87%D9%86%DA%AF-%D9%88-%D9%87%D9%86%D8%B1',
-        'https://www.isna.ir/rss/culture-art'
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss'
     ]},
     music:       { label: 'موسیقی',          icon: '🎵', feeds: [
-        'https://www.mehrnews.com/rss/%D9%85%D9%88%D8%B3%DB%8C%D9%82%DB%8C',
-        'https://www.isna.ir/rss/culture-art',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.billboard.com/feed/', 'https://www.rollingstone.com/feed/'
     ]},
     iran:        { label: 'ایران',           icon: '🇮🇷', feeds: [
         'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.irna.ir/rss', 'https://www.khabaronline.ir/rss',
-        'https://www.mashreghnews.ir/rss', 'https://www.yjc.ir/rss',
+        'https://www.mashreghnews.ir/rss',
         'https://www.ilna.news/feeds', 'https://www.etemadonline.com/feed',
         'https://www.tehrantimes.com/rss', 'https://feeds.bbci.co.uk/persian/rss.xml'
     ]},
     world:       { label: 'جهان',            icon: '🌍', feeds: [
         'https://feeds.bbci.co.uk/news/world/rss.xml',
         'https://rss.nytimes.com/services/xml/rss/nyt/World.xml',
-        'https://feeds.washingtonpost.com/rss/world',
         'https://www.aljazeera.com/xml/rss/all.xml',
         'https://feeds.feedburner.com/Reuters/worldNews',
         'https://news.yahoo.com/rss/', 'https://feeds.nbcnews.com/nbcnews/public/news',
         'https://www.economist.com/the-world-this-week/rss.xml'
     ]},
     forex:       { label: 'فارکس',           icon: '💱', feeds: [
-        'https://www.isna.ir/rss/economy',
-        'https://financialtribune.com/rss',
+        'https://www.isna.ir/rss',
         'https://www.investing.com/rss/news_25.rss',
-        'https://feeds.content.dowjones.io/public/rss/RDJMarketsMain'
+        'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml'
     ]},
     us_economy:  { label: 'اقتصاد آمریکا',   icon: '🇺🇸', feeds: [
-        'https://feeds.content.dowjones.io/public/rss/RDJMarketsMain',
-        'https://feeds.bbci.co.uk/news/business/rss.xml',
         'https://www.cnbc.com/id/10001147/device/rss/rss.html',
+        'https://feeds.bbci.co.uk/news/business/rss.xml',
         'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
         'https://feeds.washingtonpost.com/rss/business'
     ]},
     technology:  { label: 'تکنولوژی',        icon: '💻', feeds: [
-        'https://www.mehrnews.com/rss/%D8%B9%D9%84%D9%85-%D9%88-%D9%81%D9%86%D8%A7%D9%88%D8%B1%DB%8C',
-        'https://www.isna.ir/rss/science-tech',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.zoomg.ir/feed/', 'https://www.digiato.com/feed/',
         'https://feeds.feedburner.com/TechCrunch/', 'https://www.theverge.com/rss/index.xml',
         'https://www.wired.com/feed/rss', 'https://www.engadget.com/rss.xml',
@@ -38047,29 +38095,24 @@ const NEWS_CATEGORIES = {
         'https://feeds.bbci.co.uk/news/technology/rss.xml'
     ]},
     health:      { label: 'سلامت',           icon: '⚕️', feeds: [
-        'https://www.isna.ir/rss/health',
-        'https://www.mehrnews.com/rss/%D8%A8%D9%87%D8%AF%D8%A7%D8%B4%D8%AA',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://rss.nytimes.com/services/xml/rss/nyt/Health.xml',
         'https://feeds.bbci.co.uk/news/health/rss.xml'
     ]},
     science:     { label: 'علم',             icon: '🔬', feeds: [
-        'https://www.isna.ir/rss/science-tech',
-        'https://www.mehrnews.com/rss/%D8%B9%D9%84%D9%85-%D9%88-%D9%81%D9%86%D8%A7%D9%88%D8%B1%DB%8C',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://www.sciencedaily.com/rss/all.xml', 'https://www.nature.com/nature.rss',
         'https://rss.nytimes.com/services/xml/rss/nyt/Science.xml'
     ]},
     culture:     { label: 'فرهنگ و ادبیات',  icon: '📚', feeds: [
-        'https://www.mehrnews.com/rss/%D9%81%D8%B1%D9%87%D9%86%DA%AF-%D9%88-%D9%87%D9%86%D8%B1',
-        'https://www.isna.ir/rss/culture-art',
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
         'https://feeds.washingtonpost.com/rss/lifestyle'
     ]},
     environment: { label: 'محیط زیست',      icon: '🌱', feeds: [
-        'https://www.isna.ir/rss/environment',
-        'https://www.mehrnews.com/rss/%D9%85%D8%AD%DB%8C%D8%B7-%D8%B2%DB%8C%D8%B3%D8%AA'
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss'
     ]},
     education:   { label: 'آموزش',           icon: '🎓', feeds: [
-        'https://www.isna.ir/rss/social',
-        'https://www.mehrnews.com/rss/%D8%A2%D9%85%D9%88%D8%B2%D8%B4'
+        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss'
     ]}
 };
 
@@ -38260,8 +38303,9 @@ async function newsMagFetchAll() {
         best.sourceCount = Object.keys(g.sources).length;
         return best;
     });
-    // سورت: اهمیت (sourceCount) نزولی، بعد زمان نزولی
-    dedup.sort(function(a, b) { return (b.sourceCount || 1) - (a.sourceCount || 1) || (b.pubDateTs || 0) - (a.pubDateTs || 0); });
+    // 🔧 v289.82 (الزام کاربر: «اخبار جدیدتر در بالا قرار گیرند»):
+    //   سورت: زمان نزولی (جدیدترین اول)، بعد اهمیت (sourceCount) نزولی.
+    dedup.sort(function(a, b) { return (b.pubDateTs || 0) - (a.pubDateTs || 0) || (b.sourceCount || 1) - (a.sourceCount || 1); });
     // 🔧 v289.66 (الزام کاربر: «اخبار انگلیسی ترجمه نمی‌شوند»): ترجمهٔ سمت
     //   کلاینت با MyMemory — ۳۰ خبر برتر (برای نرخ‌محدود). بقیه همان انگلیسی
     //   می‌مانند (یا بعد از scroll کاربر ترجمه می‌شوند).
@@ -38689,33 +38733,59 @@ function stripMediaFromTaskText(item) {
 }
 
 function parseMovieTaskTitle(titleStr) {
-    const out = { titleEn: '', titleFa: '', meta: '', overview: '', poster: '', tmdbUrl: '', imdbUrl: '' };
+    const out = { titleEn: '', titleFa: '', meta: '', overview: '', poster: '', tmdbUrl: '', imdbUrl: '', kind: '' };
     const lines = String(titleStr || '').split('\n');
+    let firstNonIcon = true;
     for (const ln of lines) {
         const t = ln.trim();
         if (!t) continue;
-        if (t.indexOf('[') === 0 && t.indexOf(']') === t.length - 1) {
-            out.titleFa = t.replace(/^\[|\]$/g, '');
-        } else if (t.indexOf('📖 ') === 0) {
+        // 🔧 v289.82: خط اول حالا با آیکن 🎬 یا 📺 شروع می‌شود.
+        //   «🎬 عنوان فارسی (English Title)» یا «📺 عنوان فارسی (English Title)»
+        //   ابتدا آیکن را تشخیص بده و kind را تنظیم کن.
+        let body = t;
+        if (firstNonIcon) {
+            if (t.indexOf('🎬 ') === 0) { out.kind = 'movie'; body = t.slice(2).trim(); }
+            else if (t.indexOf('📺 ') === 0) { out.kind = 'tv'; body = t.slice(2).trim(); }
+        }
+        firstNonIcon = false;
+        if (t.indexOf('📖 ') === 0) {
             out.overview = t.slice(3).trim();
-        } else if (t.indexOf('🖼️ ') === 0) {
+            continue;
+        }
+        if (t.indexOf('🖼️ ') === 0) {
             out.poster = t.slice(3).trim();
-        } else if (t.indexOf('🔗 ') === 0) {
+            continue;
+        }
+        if (t.indexOf('🔗 ') === 0) {
             out.tmdbUrl = t.slice(3).trim();
-        } else if (t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) {
+            continue;
+        }
+        if (t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) {
             out.imdbUrl = t.slice(3).trim();
-        } else if (t.indexOf('🎬 ') === 0 || t.indexOf('📺 ') === 0) {
+            continue;
+        }
+        if (t.indexOf('·') >= 0 && (t.indexOf('🎬 ') === 0 || t.indexOf('📺 ') === 0 || t.indexOf('فیلم') >= 0 || t.indexOf('سریال') >= 0)) {
             out.meta = t;
-        } else if (!out.titleEn && !out.titleFa) {
-            // 🔧 v289.69: فرمت جدید — خط اول = عنوان فارسی (تنها)
-            out.titleFa = t;
-        } else if (!out.titleEn) {
-            out.titleEn = t;
+            continue;
+        }
+        // 🔧 v289.81/v289.82: فرمت جدید — خط اول = «[🎬/📺 ] عنوان فارسی (English)»
+        //   یا فقط «عنوان فارسی». عنوان انگلیسی داخل پرانتز است.
+        if (!out.titleFa && !out.titleEn) {
+            // تشخیص پرانتز انگلیسی
+            const m = body.match(/^(.*?)\s*\(([^)]+)\)\s*$/);
+            if (m && m[1] && m[2]) {
+                out.titleFa = m[1].trim();
+                out.titleEn = m[2].trim();
+            } else if (body.indexOf('[') === 0 && body.indexOf(']') === body.length - 1) {
+                // فرمت قدیمی [titleFa]
+                out.titleFa = body.replace(/^\[|\]$/g, '');
+            } else {
+                out.titleFa = body;
+            }
         } else if (!out.meta && t.indexOf('·') >= 0) {
             out.meta = t;
         } else if (!out.overview) {
-            // 🔧 v289.69: خط آخر = خلاصه فارسی (بدون پیشوند 📖)
-            out.overview = t;
+            out.overview = body;
         }
     }
     return out;
@@ -38826,9 +38896,11 @@ function moviesRenderCards(rows, body, offline) {
         html += '<div style="font-size:10px;color:#FF8F00;padding:4px 8px 8px;">📡 حالت آفلاین — داده از حافظه گوشی (به‌محض وصل شدن اینترنت به‌روز می‌شود).</div>';
     }
     for (const t of rows) {
-        const isMovie = t.kind === 'movie';
-        const icon = isMovie ? '🎬' : '📺';
         const p = parseMovieTaskTitle(t.title);
+        // 🔧 v289.82: kind را از تسک یا از parse بگیر (parse آیکن 🎬/📺 را تشخیص می‌دهد)
+        const _kind = t.kind || p.kind || '';
+        const isMovie = (_kind === 'movie') || (!_kind && (t.title || '').indexOf('🎬') === 0);
+        const icon = isMovie ? '🎬' : '📺';
         const doneCls = t.done ? ' style="opacity:0.55;"' : '';
         html += '<div class="mv-card"' + doneCls + '>';
         html += '<div class="mv-card-head">';
