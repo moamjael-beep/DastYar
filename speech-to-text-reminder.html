@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.86-2026-12-14-client-fallback-fa-ir-discover-filter-all';
+const APP_VERSION = 'v289.87-2026-12-14-allorigins-proxy-fallback-sync-now';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -38667,18 +38667,22 @@ function moviesStatus(msg, isError) {
 async function moviesSyncNow(silent) {
     const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
     if (!sb) {
-        if (!silent) showToast('❌ ابتدا شبکه را وصل کنید');
-        moviesStatus('شبکه وصل نیست', true);
+        // 🔧 v289.87: حتی بدون شبکه، fallback کلاینت از TMDB را نشان بده.
+        if (!silent) showToast('📡 شبکه وصل نیست — حالت کلاینت از TMDB');
+        moviesRenderFromClientFallback();
         return;
     }
     const uid = (typeof netMyUid === 'function') ? netMyUid() : '';
     if (!uid) {
-        if (!silent) showToast('❌ uid نیست — ابتدا وارد شوید');
+        // 🔧 v289.87: بدون ورود هم fallback کلاینت را نشان بده.
+        if (!silent) showToast('📡 ورود نشده — حالت کلاینت از TMDB');
+        moviesRenderFromClientFallback();
         return;
     }
     const fnUrl = moviesFnUrl();
     if (!fnUrl) {
-        if (!silent) showToast('❌ تنظیمات شبکه نیست');
+        if (!silent) showToast('📡 تنظیمات شبکه نیست — حالت کلاینت از TMDB');
+        moviesRenderFromClientFallback();
         return;
     }
     // 🔧 v289.67 (الزام کاربر: «آپدیت دستی خراب + گروه خالی»):
@@ -38743,8 +38747,13 @@ async function moviesSyncNow(silent) {
             }
         } catch(e) {}
     } catch (e) {
-        if (!silent) showToast('❌ خطا در آپدیت');
-        moviesStatus('خطا: ' + (e.message || e), true);
+        if (!silent) showToast('❌ خطا در آپدیت سرور — fallback کلاینت از TMDB');
+        moviesStatus('خطای سرور — حالت کلاینت از TMDB: ' + (e.message || e), true);
+        // 🔧 v289.87 (الزام کاربر: «خراب است آپدیت فیلم و سریال هیچ چیزی نمی‌آورد»):
+        //   ریشه — اگر edge function خطا می‌داد یا timeout می‌خورد، کلاینت هیچ‌چیز
+        //   نشان نمی‌داد. حالا در صورت شکست سرور، مستقیم از TMDB (با پراکسی‌های
+        //   عمومی CORS) fetch می‌کنیم تا کاربر چیزی ببیند.
+        try { moviesRenderFromClientFallback(); } catch(e2) {}
     }
 }
 
@@ -39032,66 +39041,78 @@ async function moviesFetchFromTmdbClient() {
         if (kind === 'movie') return base + '&primary_release_year=' + yearNow;
         return base + '&air_date.gte=' + yearNow + '-01-01&air_date.lte=' + yearNow + '-12-31';
     };
-    const fetchPage = async (kind, lang, page) => {
-        const directUrl = buildDiscoverUrls(kind, lang, page);
-        const urls = [directUrl];
-        // اگر resolveFnName موجود است، مسیر پراکسی سرور را هم امتحان کن
+    // 🔧 v289.87 (الزام کاربر: «خراب است آپدیت فیلم و سریال هیچ چیزی نمی‌آورد»):
+    //   ریشه — از ایران، TMDB مستقیم (api.themoviedb.org) اغلب مسدود/قطع است و
+    //   edge-function-proxy ممکن است هنوز deploy نشده باشد. پس چند مسیر پراکسی
+    //   عمومی (CORS) را هم امتحان می‌کنیم. ترتیب: مستقیم → edge proxy →
+    //   allorigins/win/get (JSON unwrapped) → allorigins/win/raw → codetabs.
+    //   allorigins/win/get یک wrapper JSON است: { contents: "<body>", status: {...} }
+    //   پس باید d.contents را JSON.parse کنیم.
+    const buildProxiedUrls = (directUrl) => {
+        const urls = [{ url: directUrl, wrap: false }];
         if (typeof resolveFnNameSync === 'function') {
             try {
                 const fn = resolveFnNameSync('proxy');
                 const st = (typeof netSettings === 'function' && netSettings()) || null;
                 const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
                 if (fn && sbUrl) {
-                    urls.push(sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(directUrl));
+                    urls.push({ url: sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(directUrl), wrap: false });
                 }
             } catch(e) {}
         }
-        for (const url of urls) {
+        // پراکسی‌های عمومی (CORS-friendly). allorigins/win/get یک wrapper JSON است.
+        urls.push({ url: 'https://api.allorigins.win/get?url=' + encodeURIComponent(directUrl), wrap: true });
+        urls.push({ url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(directUrl), wrap: false });
+        urls.push({ url: 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(directUrl), wrap: false });
+        return urls;
+    };
+    const fetchJsonViaProxy = async (directUrl) => {
+        const paths = buildProxiedUrls(directUrl);
+        for (const p of paths) {
             try {
-                const res = await fetch(url, { method: 'GET' });
+                const res = await fetch(p.url, { method: 'GET' });
                 if (!res.ok) continue;
-                const data = await res.json();
-                if (data && Array.isArray(data.results)) {
-                    anySuccess = true;
-                    return data.results;
+                if (p.wrap) {
+                    const wrapper = await res.json();
+                    if (wrapper && typeof wrapper.contents === 'string') {
+                        try {
+                            const inner = JSON.parse(wrapper.contents);
+                            return inner;
+                        } catch(e) { continue; }
+                    }
+                    continue;
+                } else {
+                    const data = await res.json();
+                    return data;
                 }
             } catch (e) { /* مسیر بعدی */ }
+        }
+        return null;
+    };
+    const fetchPage = async (kind, lang, page) => {
+        const directUrl = buildDiscoverUrls(kind, lang, page);
+        const data = await fetchJsonViaProxy(directUrl);
+        if (data && Array.isArray(data.results)) {
+            anySuccess = true;
+            return data.results;
         }
         return [];
     };
     // 🔧 v289.62: گرفتن imdb_id + overview + runtime برای یک آیتم (موازی)
     const fetchDetails = async (kind, tmdbId) => {
         if (!tmdbId) return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
-        const urls = [
-            'https://api.themoviedb.org/3/' + kind + '/' + tmdbId + '?api_key=' + TMDB_API_KEY + '&language=en-US&append_to_response=external_ids',
-        ];
-        if (typeof resolveFnNameSync === 'function') {
-            try {
-                const fn = resolveFnNameSync('proxy');
-                const st = (typeof netSettings === 'function' && netSettings()) || null;
-                const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
-                if (fn && sbUrl) {
-                    urls.push(sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(urls[0]));
-                }
-            } catch(e) {}
+        const directUrl = 'https://api.themoviedb.org/3/' + kind + '/' + tmdbId + '?api_key=' + TMDB_API_KEY + '&language=en-US&append_to_response=external_ids';
+        const d = await fetchJsonViaProxy(directUrl);
+        if (!d) return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        const out = { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        if (d.external_ids && d.external_ids.imdb_id) out.imdbId = String(d.external_ids.imdb_id);
+        if (d.overview) out.overview = String(d.overview).slice(0, 400);
+        if (d.runtime) out.runtime = Number(d.runtime);
+        if (kind === 'tv' && d.last_episode_to_air) {
+            out.season = d.last_episode_to_air.season_number ? Number(d.last_episode_to_air.season_number) : null;
+            out.episode = d.last_episode_to_air.episode_number ? Number(d.last_episode_to_air.episode_number) : null;
         }
-        for (const url of urls) {
-            try {
-                const res = await fetch(url, { method: 'GET' });
-                if (!res.ok) continue;
-                const d = await res.json();
-                const out = { imdbId: null, overview: '', runtime: null, season: null, episode: null };
-                if (d.external_ids && d.external_ids.imdb_id) out.imdbId = String(d.external_ids.imdb_id);
-                if (d.overview) out.overview = String(d.overview).slice(0, 400);
-                if (d.runtime) out.runtime = Number(d.runtime);
-                if (kind === 'tv' && d.last_episode_to_air) {
-                    out.season = d.last_episode_to_air.season_number ? Number(d.last_episode_to_air.season_number) : null;
-                    out.episode = d.last_episode_to_air.episode_number ? Number(d.last_episode_to_air.episode_number) : null;
-                }
-                return out;
-            } catch (e) { /* مسیر بعدی */ }
-        }
-        return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        return out;
     };
     // موازی: فیلم صفحه ۱+۲، TV صفحه ۱+۲
     // 🔧 v289.86: ۸ fetch موازی — movie/tv × fa-IR/en-US × page 1 (کافی برای ۲۰ فیلم + ۲۰ سریال)
