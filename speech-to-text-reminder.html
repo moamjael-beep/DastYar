@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.84-2026-12-14-current-year-tv-new-eps-fa-overview-no-wiki';
+const APP_VERSION = 'v289.85-2026-12-14-tmdb-fa-ir-net-persist-news-world-fa';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -27381,6 +27381,25 @@ function netRender() {
         return;
     }
     if (!NET_STATE.sb) NET_connect();
+    // 🔧 v289.85 (الزام کاربر: «گروهی که قبلاً کلیک کردم و فعال است باز در
+    //   مراجعات بعدی احتیاج به کلیک کردن دارد همیشه فعال باشد تا مگر اینکه
+    //   گروه دیگری کلیک شود و اعضا آن همیشه نشان داده شوند و چت»):
+    //   ریشه — NET_STATE.group در ابتدا null است و tab همیشه 'groups' است.
+    //   وقتی پنل باز می‌شود، اگر گروه فعالی در localStorage هست ولی
+    //   NET_STATE.group هنوز null است، آن را بازیابی کن و مستقیم به تب چت برو
+    //   (نه تب گروه‌ها) تا اعضا و چت همان لحظه نمایش داده شوند.
+    if (!NET_STATE.group) {
+        const saved = netActiveGroup();
+        if (saved && saved.code) {
+            // بررسی اینکه گروه در لیست «گروه‌های من» هست (هنوز عضو آن هستیم)
+            const mine = netMyGroups();
+            const stillMember = mine.some(function(x) { return x.code === saved.code; });
+            if (stillMember) {
+                NET_STATE.group = saved;
+                if (NET_STATE.tab === 'groups') NET_STATE.tab = 'chat';
+            }
+        }
+    }
     body.innerHTML = netMainHtml();
     netRenderTab();
 }
@@ -37979,6 +37998,11 @@ function openMoviesPanel() {
     document.getElementById('moviesOverlay').classList.add('active');
     navPush({ view: 'modal', type: 'movies' });
     trackModalOpen('movies');
+    // 🔧 v289.85 (الزام کاربر: «وارد منوی فیلم می‌شویم کلید فیلتر روی همه
+    //   باشد»): هر بار پنل باز می‌شود، فیلتر به 'all' بازنشانی شود.
+    _moviesFilter = 'all';
+    const btn = document.getElementById('mvFilterBtn');
+    if (btn) btn.textContent = '🎭 همه';
     moviesRenderFromServer();
     // 🔧 v289.63: تضمین محلیِ حضور گروه MVSRV در صفحه اصلی (بدون RPC، امن).
     try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {}
