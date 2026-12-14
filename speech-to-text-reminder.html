@@ -6818,7 +6818,7 @@ body.locked .header-actions button {
         </div>
         <div style="display:flex;gap:6px;margin-bottom:8px;flex-wrap:wrap;">
             <button class="btn btn-primary" style="padding:6px 12px;font-size:12px;" onclick="moviesSyncNow()">🔄 آپدیت الآن</button>
-            <button class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="moviesToggleFilter()">🎭 فقط فیلم</button>
+            <button id="mvFilterBtn" class="btn btn-secondary" style="padding:6px 12px;font-size:12px;" onclick="moviesToggleFilter()">🎭 همه</button>
             <span id="moviesStatus" style="font-size:11px;color:#666;align-self:center;flex:1;">—</span>
         </div>
         <div id="moviesBody" style="font-size:13px;line-height:1.6;max-height:60vh;overflow-y:auto;"></div>
@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.85-2026-12-14-tmdb-fa-ir-net-persist-news-world-fa';
+const APP_VERSION = 'v289.86-2026-12-14-client-fallback-fa-ir-discover-filter-all';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -39018,21 +39018,31 @@ async function moviesFetchFromTmdbClient() {
     if (_moviesClientCache && _moviesClientCache.length > 0 && (now - _moviesClientCacheTs) < cacheMs) return _moviesClientCache;
     const rows = [];
     let anySuccess = false;   // 🔧 v289.59: ردیابی آیا حداقل یک صفحه موفق بود
-    const fetchPage = async (kind, page) => {
-        // 🔧 v289.59: مسیر اول مستقیم TMDB، مسیر دوم از طریق edge-function-proxy
-        //    (اگر TMDB از IP کاربر مسدود باشد — رایج در ایران).
-        const urls = [
-            'https://api.themoviedb.org/3/trending/' + kind + '/day?api_key=' + TMDB_API_KEY + '&page=' + page,
-        ];
+    // 🔧 v289.86 (الزام کاربر: «هیچ چیز نمی‌آید» + «هر دو نام» + «خلاصه فارسی»):
+    //   ریشه — قبلاً از /trending استفاده می‌کرد که فیلم‌های قدیمی هم می‌آورد و
+    //   titleFa=null بود. حالا مثل edge function از discover با fa-IR + en-US
+    //   استفاده می‌کنیم. فیلتر: primary_release_year=سال جاری (فیلم) و
+    //   air_date=سال جاری (سریال). آمریکا + انگلیسی + vote_count>=200.
+    //   TMDB خودش با fa-IR عنوان فارسی + خلاصه فارسی دارد — هیچ ترجمه لازم نیست.
+    const yearNow = new Date().getUTCFullYear();
+    const buildDiscoverUrls = (kind, lang, page) => {
+        const base = 'https://api.themoviedb.org/3/discover/' + kind + '?api_key=' + TMDB_API_KEY +
+            '&language=' + lang + '&sort_by=popularity.desc' +
+            '&with_origin_country=US&with_original_language=en&vote_count.gte=200&page=' + page;
+        if (kind === 'movie') return base + '&primary_release_year=' + yearNow;
+        return base + '&air_date.gte=' + yearNow + '-01-01&air_date.lte=' + yearNow + '-12-31';
+    };
+    const fetchPage = async (kind, lang, page) => {
+        const directUrl = buildDiscoverUrls(kind, lang, page);
+        const urls = [directUrl];
         // اگر resolveFnName موجود است، مسیر پراکسی سرور را هم امتحان کن
         if (typeof resolveFnNameSync === 'function') {
             try {
                 const fn = resolveFnNameSync('proxy');
-                // 🔧 v289.59: از netSettings/NET_DEFAULTS بگیر، نه SUPABASE_URL (که وجود ندارد).
                 const st = (typeof netSettings === 'function' && netSettings()) || null;
                 const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
                 if (fn && sbUrl) {
-                    urls.push(sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(urls[0]));
+                    urls.push(sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(directUrl));
                 }
             } catch(e) {}
         }
@@ -39084,97 +39094,89 @@ async function moviesFetchFromTmdbClient() {
         return { imdbId: null, overview: '', runtime: null, season: null, episode: null };
     };
     // موازی: فیلم صفحه ۱+۲، TV صفحه ۱+۲
-    const [m1, m2, t1, t2] = await Promise.all([fetchPage('movie',1), fetchPage('movie',2), fetchPage('tv',1), fetchPage('tv',2)]);
-    // 🔧 v289.62: جمع‌آوری ۲۰ فیلم + ۲۰ سریال برتر برای details (محدودیت نرخ)
-    const movieItems = [];
-    for (const m of m1.concat(m2)) {
-        const title = String(m.title || m.original_title || '');
-        if (!title) continue;
-        const rating = parseFloat(String(m.vote_average || 0));
-        // 🔧 v289.71 (الزام کاربر: «در جستجوی فیلم و سریال هنوز انیمیشن‌ها
-        //   می‌آید»): فیلتر کامل — آمریکا + movie≥۷/tv≥۸ + بدون انیمه/مستند.
-        //   genre 16 = Animation، 99 = Documentary.
-        const genreIds = Array.isArray(m.genre_ids) ? m.genre_ids : [];
-        const countries = Array.isArray(m.origin_country) ? m.origin_country : [];
-        if (!rating || rating < 7) continue;
-        if (genreIds.indexOf(16) >= 0) continue;   // انیمیشن
-        if (genreIds.indexOf(99) >= 0) continue;   // مستند
-        if (countries.length && countries.indexOf('US') < 0) continue;   // فقط آمریکا
-        movieItems.push({ m, kind: 'movie' });
-        if (movieItems.length >= 20) break;
-    }
-    const tvItems = [];
-    for (const t of t1.concat(t2)) {
-        const name = String(t.name || t.original_name || '');
-        if (!name) continue;
-        const rating = parseFloat(String(t.vote_average || 0));
-        // 🔧 v289.71: فیلتر کامل برای سریال — tv≥۸ + بدون انیمه/مستند + آمریکا
-        const genreIds = Array.isArray(t.genre_ids) ? t.genre_ids : [];
-        const countries = Array.isArray(t.origin_country) ? t.origin_country : [];
-        if (!rating || rating < 8) continue;
-        if (genreIds.indexOf(16) >= 0) continue;   // انیمیشن
-        if (genreIds.indexOf(99) >= 0) continue;   // مستند
-        if (countries.length && countries.indexOf('US') < 0) continue;
-        tvItems.push({ m: t, kind: 'tv' });
-        if (tvItems.length >= 20) break;
-    }
-    // 🔧 v289.62: گرفتن details موازی ۵ در ۵ (برای imdb_id + overview)
+    // 🔧 v289.86: ۸ fetch موازی — movie/tv × fa-IR/en-US × page 1 (کافی برای ۲۰ فیلم + ۲۰ سریال)
+    const [mFa, mEn, tFa, tEn] = await Promise.all([
+        fetchPage('movie', 'fa-IR', 1),
+        fetchPage('movie', 'en-US', 1),
+        fetchPage('tv', 'fa-IR', 1),
+        fetchPage('tv', 'en-US', 1),
+    ]);
+    // merge بر اساس id — fa (عنوان+خلاصه فارسی) + en (عنوان انگلیسی + فیلتر)
+    const mergeById = (faList, enList, kind) => {
+        const enMap = new Map();
+        for (const x of enList) enMap.set(Number(x.id), x);
+        const out = [];
+        for (const fa of faList) {
+            const en = enMap.get(Number(fa.id)) || {};
+            // فیلتر سخت از en (vote_count از قبل 200 است ولی rating/genre/country چک)
+            const rating = parseFloat(String(fa.vote_average || en.vote_average || 0));
+            const genreIds = Array.isArray(fa.genre_ids) ? fa.genre_ids : (Array.isArray(en.genre_ids) ? en.genre_ids : []);
+            const countries = Array.isArray(fa.origin_country) ? fa.origin_country : (Array.isArray(en.origin_country) ? en.origin_country : []);
+            const minRating = kind === 'movie' ? 7 : 8;
+            if (!rating || rating < minRating) continue;
+            if (genreIds.indexOf(16) >= 0) continue;   // انیمیشن
+            if (genreIds.indexOf(99) >= 0) continue;   // مستند
+            if (countries.length && countries.indexOf('US') < 0) continue;
+            out.push({ fa, en, kind, rating, genreIds });
+        }
+        return out;
+    };
+    const movieItems = mergeById(mFa, mEn, 'movie').slice(0, 20);
+    const tvItems = mergeById(tFa, tEn, 'tv').slice(0, 20);
+    // 🔧 v289.86: details دیگر لازم نیست — TMDB fa-IR خودش overview فارسی دارد.
+    //    فقط imdb_id را می‌گیریم (برای لینک IMDB). موازی ۵ در ۵.
     const allItems = movieItems.concat(tvItems);
     const detailBatch = 5;
     for (let i = 0; i < allItems.length; i += detailBatch) {
         const batch = allItems.slice(i, i + detailBatch);
         await Promise.all(batch.map(async (it) => {
-            const id = it.m.id;
-            if (!id) return;
-            it.details = await fetchDetails(it.kind, String(id));
+            const id = it.fa.id;
+            if (!id) { it.imdbId = null; return; }
+            const d = await fetchDetails(it.kind, String(id));
+            it.imdbId = d.imdbId;
         }));
     }
     // پردازش فیلم‌ها
     for (const it of movieItems) {
-        const m = it.m;
-        const title = String(m.title || m.original_title || '');
-        if (!title) continue;
-        const rating = parseFloat(String(m.vote_average || 0));
-        if (!rating || rating < 7) continue;   // 🔧 v289.71: ≥۷
-        const genreIds = Array.isArray(m.genre_ids) ? m.genre_ids : [];
-        if (genreIds.indexOf(16) >= 0) continue;   // 🔧 v289.71: انیمیشن نباید
-        if (genreIds.indexOf(99) >= 0) continue;   // 🔧 v289.71: مستند نباید
+        const m = it.fa;
+        const en = it.en;
+        const titleEn = String(en.title || en.original_title || m.original_title || '').trim();
+        const titleFa = String(m.title || m.original_title || titleEn).trim();
+        const rating = it.rating;
+        const genreIds = it.genreIds;
         const genres = genreIds.map(id => TMDB_GENRE_MOVIE[id]).filter(g => g).slice(0, 3);
         const poster = m.poster_path ? (TMDB_IMG + m.poster_path) : (m.backdrop_path ? (TMDB_IMG + m.backdrop_path) : null);
         const year = m.release_date ? parseInt(String(m.release_date).slice(0, 4)) : null;
-        const d = it.details || { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        // خلاصه فارسی از fa-IR. اگر خالی بود، از en.
+        const overview = (String(m.overview || '').trim()) || (String(en.overview || '').trim()) || '';
         let meta = (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1));
         if (genres.length) meta += ' · ' + genres.join('، ');
-        if (d.runtime) meta += ' · ' + toPersianNumber(String(d.runtime)) + ' دقیقه';
         rows.push({
-            kind: 'movie', titleEn: title, titleFa: null, meta: '🎬 فیلم · ' + meta,
-            overview: d.overview || '', poster: poster,
+            kind: 'movie', titleEn: titleEn, titleFa: titleFa, meta: '🎬 فیلم · ' + meta,
+            overview: overview, poster: poster,
             tmdbUrl: m.id ? ('https://www.themoviedb.org/movie/' + m.id) : null,
-            imdbUrl: d.imdbId ? ('https://www.imdb.com/title/' + d.imdbId + '/') : null,
+            imdbUrl: it.imdbId ? ('https://www.imdb.com/title/' + it.imdbId + '/') : null,
         });
     }
     // پردازش سریال‌ها
     for (const it of tvItems) {
-        const t = it.m;
-        const name = String(t.name || t.original_name || '');
-        if (!name) continue;
-        const rating = parseFloat(String(t.vote_average || 0));
-        if (!rating || rating < 8) continue;   // 🔧 v289.71: ≥۸
-        const genreIds = Array.isArray(t.genre_ids) ? t.genre_ids : [];
-        if (genreIds.indexOf(16) >= 0) continue;   // 🔧 v289.71: انیمیشن نباید
-        if (genreIds.indexOf(99) >= 0) continue;   // 🔧 v289.71: مستند نباید
+        const t = it.fa;
+        const en = it.en;
+        const titleEn = String(en.name || en.original_name || t.original_name || '').trim();
+        const titleFa = String(t.name || t.original_name || titleEn).trim();
+        const rating = it.rating;
+        const genreIds = it.genreIds;
         const genres = genreIds.map(id => TMDB_GENRE_TV[id]).filter(g => g).slice(0, 3);
         const poster = t.poster_path ? (TMDB_IMG + t.poster_path) : (t.backdrop_path ? (TMDB_IMG + t.backdrop_path) : null);
         const year = t.first_air_date ? parseInt(String(t.first_air_date).slice(0, 4)) : null;
-        const d = it.details || { imdbId: null, overview: '', runtime: null, season: null, episode: null };
+        const overview = (String(t.overview || '').trim()) || (String(en.overview || '').trim()) || '';
         let meta = (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1));
         if (genres.length) meta += ' · ' + genres.join('، ');
-        if (d.season && d.episode) meta += ' · فصل ' + toPersianNumber(String(d.season)) + ' قسمت ' + toPersianNumber(String(d.episode));
         rows.push({
-            kind: 'tv', titleEn: name, titleFa: null, meta: '📺 سریال · ' + meta,
-            overview: d.overview || '', poster: poster,
+            kind: 'tv', titleEn: titleEn, titleFa: titleFa, meta: '📺 سریال · ' + meta,
+            overview: overview, poster: poster,
             tmdbUrl: t.id ? ('https://www.themoviedb.org/tv/' + t.id) : null,
-            imdbUrl: d.imdbId ? ('https://www.imdb.com/title/' + d.imdbId + '/') : null,
+            imdbUrl: it.imdbId ? ('https://www.imdb.com/title/' + it.imdbId + '/') : null,
         });
     }
     // 🔧 v289.59: cache فقط اگر حداقل یک صفحه موفق بود (anySuccess) و نتیجه خالی
