@@ -9618,6 +9618,14 @@ body.locked .header-actions button {
 //   قانون صفر: جریان WebRTC/سیگنالینگ دست نخورد؛ فقط نمایش، نوتیف و
 //      محل scrim تغییر کرد — پروب ۳۰/۳۰ + رگرسیون کامل سبز.
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.80-2026-12-13 — رفع پرشِ آفلاین فیلم (الزام کاربر):
+//   «تا نت قطع میشه در کسری از ثانیه گروه خالی و تا نت وصل میشود در کسری
+//   از ثانیه گروه پر میشود». ریشه: netLoadTasks در آفلاین فقط اگر cache بود
+//   کاری می‌کرد. حالا در هر سه شاخه آفلاین (!sb, r.error, catch):
+//   ① cache هست → بازسازی از cache. ② cache نیست ولی گروه سیستمی + آیتم محلی
+//   در DB_KEY هست → حفظ + self-heal cache + رندر. ③ حتماً render() بزن.
+//   هرگز آیتم محلیِ گروه سیستمی را پاک نکن.
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.76-2026-12-13 — سه رفع اساسی (الزام کاربر):
 //   ۱) آفلاین فیلم/رویدادها: orphan-deletion فقط با tombstone صریح (نه غیبت)؛
 //      cache-rebuild قبل از !sb guard؛ openGroupView حالا netLoadTasks صدا می‌زند؛
@@ -10830,7 +10838,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.76-2026-12-13-offline-fix-release-date-displayname';
+const APP_VERSION = 'v289.80-2026-12-13-offline-flicker-fix';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -28003,22 +28011,47 @@ async function netLoadTasks() {
     if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.tasks = (gr && gr.tasks) || []; netSyncToMain(); return; }
     if (!NET_STATE.sb) {
         // 🔧 v289.75: سرور نیست (آفلاین) — برای گروه‌های سیستمی، cache محلی را
-        // در DB_KEY بازسازی کن تا در صفحهٔ اصلی دیده شوند. دقیقاً مثل رویدادها.
+        //   در DB_KEY بازسازی کن تا در صفحهٔ اصلی دیده شوند. دقیقاً مثل رویدادها.
+        // 🔧 v289.80 (الزام کاربر: «تا نت قطع میشه در کسری از ثانیه گروه خالی و
+        //   تا نت وصل میشود در کسری از ثانیه گروه پر میشود»):
+        //   ریشه — این شاخه فقط اگر cache بود کاری می‌کرد. اگر cache نبود ولی
+        //   آیتم‌های محلی در DB_KEY بودند، هیچ‌کاری نمی‌کرد و آیتم‌ها نمایش
+        //   داده می‌شدند (چون renderTasksView از DB_KEY می‌خواند). ولی اگر یک
+        //   رندر قبلی آیتم‌ها را فیلتر/پاک کرده بود، گروه خالی می‌ماند تا cache
+        //   دوباره پر شود. حالا: همیشه آیتم‌های محلی برای این گروه را حفظ کن،
+        //   cache را اگر خالی است از DB_KEY self-heal کن، و حتماً یک رندر بزن.
         try {
             const cacheKey = 'net_tasks_cache_' + g.code;
             const cached = localStorage.getItem(cacheKey);
+            const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+            const _isSysNet = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
             if (cached) {
                 const cd = JSON.parse(cached);
                 const _pd = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
                 NET_STATE.tasks = cd.filter(function(t) { return !t.deleted && _pd.indexOf(t.id) < 0; });
-                // 🔧 v289.75: بازسازی آیتم‌های محلی از cache (مثل رویدادها)
-                const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+                // بازسازی آیتم‌های محلی از cache (مثل رویدادها)
                 const rebuilt = netRebuildLocalFromCache(g, items, cacheKey);
                 if (rebuilt.length !== items.length) {
                     localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
                 }
                 netSyncToMain();
+            } else if (_isSysNet) {
+                // cache نیست ولی گروه سیستمی است — آیتم‌های محلی در DB_KEY را
+                // حفظ کن. اگر آیتم محلی هست، cache را از آن‌ها self-heal کن.
+                const localForGroup = items.filter(function(x) { return x.netCode === g.code && x.netId; });
+                if (localForGroup.length) {
+                    const _pd2 = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
+                    NET_STATE.tasks = localForGroup.filter(function(x) { return _pd2.indexOf(x.netId) < 0; }).map(function(x) {
+                        return { id: x.netId, title: x.text, deadline: x.deadline, done: !!x.done, deleted: false, cancelled: !!x.cancelled, suspended: !!x.suspended, urgent: !!x.urgent, pinned: !!x.pinned, subgroup_id: x.subgroupId || null, owner_name: x.netOwner || '', owner_id: x.netOwnerId || '', assignee_name: x.netAssignee || '', assignee_id: x.netAssigneeId || '', created_at: x.createdAt || new Date().toISOString() };
+                    });
+                    // self-heal cache از آیتم‌های محلی
+                    try { localStorage.setItem(cacheKey, JSON.stringify(NET_STATE.tasks)); } catch(eSh) {}
+                    netSyncToMain();
+                }
+                // اگر نه cache بود و نه آیتم محلی — واقعاً خالی است؛ کاری نکن
             }
+            // حتماً یک رندر بزن تا آیتم‌های محلی (اگر هست) نمایش داده شوند
+            if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(eR) {} }
         } catch(e) {}
         return;
     }
@@ -28034,7 +28067,10 @@ async function netLoadTasks() {
             netSyncToMain();
         } else if (r.error) {
             // 🔧 v289.69: خطای شبکه — cache محلی را نمایش بده، پاک نکن
+            // 🔧 v289.80: اگر cache نیست ولی آیتم محلی هست، آن‌ها را حفظ کن + رندر.
             const cached = localStorage.getItem(cacheKey);
+            const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+            const _isSysNetErr = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
             if (cached) {
                 try {
                     const cd = JSON.parse(cached);
@@ -28044,35 +28080,59 @@ async function netLoadTasks() {
                     // ریشه — قبلاً فقط NET_STATE.tasks را set می‌کرد ولی netSyncToMain
                     // صدا نمی‌زد، پس آیتم‌ها در DB_KEY محلی قرار نمی‌گرفتند و
                     // renderTasksView (که از getDB/DB_KEY می‌خواند) خالی می‌ماند.
-                    const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
                     const rebuilt = netRebuildLocalFromCache(g, items, cacheKey);
                     if (rebuilt.length !== items.length) {
                         localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
                     }
                     netSyncToMain();
                 } catch(e3) { /* cache خراب — دست نزن */ }
+            } else if (_isSysNetErr) {
+                // cache نیست ولی گروه سیستمی است — آیتم‌های محلی در DB_KEY را حفظ کن
+                const localForGroup = items.filter(function(x) { return x.netCode === g.code && x.netId; });
+                if (localForGroup.length) {
+                    const _pd2 = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
+                    NET_STATE.tasks = localForGroup.filter(function(x) { return _pd2.indexOf(x.netId) < 0; }).map(function(x) {
+                        return { id: x.netId, title: x.text, deadline: x.deadline, done: !!x.done, deleted: false, cancelled: !!x.cancelled, suspended: !!x.suspended, urgent: !!x.urgent, pinned: !!x.pinned, subgroup_id: x.subgroupId || null, owner_name: x.netOwner || '', owner_id: x.netOwnerId || '', assignee_name: x.netAssignee || '', assignee_id: x.netAssigneeId || '', created_at: x.createdAt || new Date().toISOString() };
+                    });
+                    try { localStorage.setItem(cacheKey, JSON.stringify(NET_STATE.tasks)); } catch(eSh) {}
+                }
+                // اگر نه cache بود و نه آیتم محلی — NET_STATE.tasks را دست نزن (پاک نکن)
             }
-            // اگر cache نیست، NET_STATE.tasks را دست نزن (پاک نکن)
+            // حتماً رندر بزن تا آیتم‌های محلی (اگر هست) نمایش داده شوند
+            if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(eR) {} }
         }
         // اگر r.data خالی است ولی error نیست (گروه واقعاً خالی است) — دست نزن
         // تا cache قبلی یا تسک‌های محلی بمانند.
     } catch(e) {
         // 🔧 v289.69: قطعی شبکه — cache محلی را نمایش بده
+        // 🔧 v289.80: اگر cache نیست ولی آیتم محلی هست، آن‌ها را حفظ کن + رندر.
         const cached = localStorage.getItem(cacheKey);
+        const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+        const _isSysNetCatch = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
         if (cached) {
             try {
                 const cd = JSON.parse(cached);
                 const _pd2 = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
                 NET_STATE.tasks = cd.filter(function(t) { return !t.deleted && _pd2.indexOf(t.id) < 0; });
                 // 🔧 v289.75: بازسازی آیتم‌های محلی از cache (مثل رویدادها)
-                const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
                 const rebuilt = netRebuildLocalFromCache(g, items, cacheKey);
                 if (rebuilt.length !== items.length) {
                     localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
                 }
                 netSyncToMain();
             } catch(e3) {}
+        } else if (_isSysNetCatch) {
+            const localForGroup = items.filter(function(x) { return x.netCode === g.code && x.netId; });
+            if (localForGroup.length) {
+                const _pd2 = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
+                NET_STATE.tasks = localForGroup.filter(function(x) { return _pd2.indexOf(x.netId) < 0; }).map(function(x) {
+                    return { id: x.netId, title: x.text, deadline: x.deadline, done: !!x.done, deleted: false, cancelled: !!x.cancelled, suspended: !!x.suspended, urgent: !!x.urgent, pinned: !!x.pinned, subgroup_id: x.subgroupId || null, owner_name: x.netOwner || '', owner_id: x.netOwnerId || '', assignee_name: x.netAssignee || '', assignee_id: x.netAssigneeId || '', created_at: x.createdAt || new Date().toISOString() };
+                });
+                try { localStorage.setItem(cacheKey, JSON.stringify(NET_STATE.tasks)); } catch(eSh) {}
+            }
         }
+        // حتماً رندر بزن تا آیتم‌های محلی (اگر هست) نمایش داده شوند
+        if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(eR) {} }
     }
 }
 // BA-231: جهش مشترک روی تسک‌های یک گروه در بک‌اند گیت‌هاب
