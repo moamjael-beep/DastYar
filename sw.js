@@ -55,7 +55,8 @@
 // 🔧 v289.93: bump — bulletproof shield: getDB injects MVSRV/EVSRV from cache on every read + setDB rescues deleted system items.
 // 🔧 v289.94: bump — hamburger menu full options for sys net groups + auto-restore MVSRV/EVSRV after clear-all/group-delete + fix saveDB→setDB bug.
 // 🔧 v289.94-2: bump — tasks auto-restore fix: snapshot live rows before delete + cache only !deleted + delayed sync after undelete.
-const CACHE_NAME = 'yadavar-cache-v28994-2';
+// 🔧 v289.95: bump — remove delete-group from sys net hamburger menu + fast clear-all (no await) + movies auto-refresh timer (20min) + evSrv force-recreate after clear-all + cache preserve when all server rows tombstoned.
+const CACHE_NAME = 'yadavar-cache-v28995';
 
 // نام پایگاه دادهٔ IndexedDB. این پایگاه داده بین سرویس ورکر و صفحهٔ
 // HTML مشترک است و یادآورها + تاریخچهٔ اعلان‌ها را در خود نگه می‌دارد.

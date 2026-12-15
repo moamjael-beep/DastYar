@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.94-2-2026-12-15-movies-tasks-restore-fix';
+const APP_VERSION = 'v289.95-2026-12-15-delete-group-removed-fast-clearall-auto-refresh';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -12881,8 +12881,12 @@ function isSystemProtectedGroup(g) {
 
 function deleteGroup(id) {
     if (id === 'all') return false; // can't delete default group
-    // 🔧 v289.94: محافظِ گروه‌های سیستمی برداشته شد — بازسازی اتوماتیک در
-    //   caller انجام می‌شود (rebuildSysNetGroupAfterDelete).
+    // 🔧 v289.95: محافظ مطلق — گروه‌های سیستمی (EVSRV/MVSRV) هرگز حذف نمی‌شوند.
+    const _g = getGroups().find(function(g) { return g.id === id; });
+    if (_g && typeof isSystemProtectedGroup === 'function' && isSystemProtectedGroup(_g)) {
+        showToast('⛔ گروه‌های «رویدادها» و «فیلم و سریال» سیستمی‌اند و قابل حذف نیستند');
+        return false;
+    }
     let groups = getGroups();
     groups = groups.filter(g => g.id !== id);
     setGroups(groups);
@@ -14765,14 +14769,15 @@ let _groupDeleteStep = 0;
 function startGroupDeleteFlow(groupId) {
     const group = getGroupById(groupId);
     if (!group || group.id === 'all') return;  // safety: can't delete 'all'
-    // 🔧 v289.94 (الزام کاربر: «منوی همبرگری کل گروه‌های شبکه‌ای ... به کاملی
-    //   تمام گروه‌های معمولی کن ... تو باید بلا فاصله تشخیص دهی که گروه فیلم
-    //   و سریال پاک شده یا تسک‌هایش پاک شده و باید بر گردانی»):
-    //   محافظِ مطلقِ حذفِ گروه‌های سیستمی (EVSRV/MVSRV) برداشته شد — کاربر
-    //   می‌تواند وارد جریان ۴-مرحله‌ای حذف شود. ولی تابع chooseDeleteTasks
-    //   بلافاصله بعد از حذف، گروه و تسک‌های MVSRV/EVSRV را از cache بازسازی
-    //   می‌کند (مثل رویدادها). پس کاربر حذف را می‌بیند ولی بلافاصله همه چیز
-    //   برمی‌گردد.
+    // 🔧 v289.95 (الزام کاربر: «امکان حذف گروه‌های شبکه‌ای رویدادها و فیلم و
+    //   سریال از منوی همبرگری آن‌ها حذف شود»): محافظ مطلق — گروه‌های سیستمی
+    //   (EVSRV/MVSRV) هرگز قابل حذف نیستند. دکمه از منو هم برداشته شده، ولی این
+    //   سپر عمیق هم اضافه شد تا هیچ مسیر دیگری (broadcast، sync، کد قدیمی) نتواند
+    //   آن‌ها را حذف کند.
+    if (typeof isSystemProtectedGroup === 'function' && isSystemProtectedGroup(group)) {
+        showToast('⛔ گروه‌های «رویدادها» و «فیلم و سریال» سیستمی‌اند و قابل حذف نیستند');
+        return;
+    }
     _groupDeleteTargetId = groupId;
     _groupDeleteStep = 1;
     showGroupDeleteStep();
@@ -15109,9 +15114,6 @@ async function executeClearAllTasks() {
     const group = getGroupById(groupId);
     if (!group) { cancelClearAllTasks(); return; }
     const db = getDB();
-    // 🔧 v289.73: تسک‌های این گروه را پیدا کن — هم با groupId مستقیم، هم با
-    //   netCode (تسک‌های شبکه‌ای groupId='net_'+code دارند ولی بعضی قدیمی‌ها
-    //   ممکن است groupId متفاوت داشته باشند). مهم همهٔ تسک‌های این گروه است.
     const nc = group.netCode;
     const isNetGroup = nc && typeof nc === 'string' && (nc.indexOf('EVSRV-') === 0 || nc.indexOf('MVSRV-') === 0 || nc === 'EVSRV' || nc === 'MVSRV');
     const tasks = db.filter(function(i) {
@@ -15124,38 +15126,92 @@ async function executeClearAllTasks() {
         cancelClearAllTasks();
         return;
     }
-    // 🔧 v289.73 (الزام کاربر: «کلید حذف کل تسک‌ها تا مرحله آخر می‌رود ولی عمل
-    //   نمی‌کند مخصوصاً در گروه فیلم و سریال»):
-    //   ریشه — قبلا فقط saveDB(newDb) می‌زدیم. تسک‌ها محلی پاک می‌شدند ولی:
-    //   ① tombstone روی سرور زده نمی‌شد → sync بعدی (هر ۱۲ ثانیه) دوباره همه
-    //      را از سرور می‌خواند و اضافه می‌کرد.
-    //   ② صف pendDel اضافه نمی‌شد → netSyncGroupTasks آن‌ها را «زنده» می‌دید.
-    //   رفع: برای هر تسک شبکه‌ای، ① deleted=true روی سرور (tombstone) ② pendDel
-    //   اضافه کن تا sync بعدی آن‌ها را «زنده» نبیند و از سرور هم حذف شوند.
-    // 🔧 v289.94-۲ (الزام کاربر: «هیچ تسک اتوماتیک آن ها بلافاصله بر نمیگردد»):
-    //   برای گروه‌های سیستمی (EVSRV/MVSRV)، قبل از هر چیزی، cache محلی را با
-    //   ردیف‌های زندهٔ فعلی پر کن. این cache بعداً توسط rebuildSysNetGroupAfterDelete
-    //   برای بازگردانی استفاده می‌شود. بدون این، اگر سرور در sync بعدی همه را
-    //   deleted=true برگرداند، cache خالی می‌ماند و تسک‌ها برنمی‌گردند.
-    let _snapshotLiveRows = null;
+
+    // 🔧 v289.95 (الزام کاربر: «درست و سریع کار کند الان کند خراب و با اشکال است
+    //   و اتوماتیک آمدن سرچ‌های جدید را چه بعد از حذف همه چه مواقع دیگر درست کن»):
+    //   برای گروه‌های سیستمی (EVSRV/MVSRV)، مسیر سریع و تمیز:
+    //   ① پاکسازی محلی همگام (بدون await سرور) — بلافاصله تسک‌ها از صفحه می‌روند.
+    //   ② tombstone سرور fire-and-forget (نه await) — sync بعدی ردیف‌های قدیمی را
+    //      زنده نمی‌بیند.
+    //   ③ بلافاصله سرچ تازه: MVSRV → TMDB fetch + inject؛ EVSRV → reset TTL +
+    //      evSrvBackgroundSync. این یعنی کاربر پاک کردن را می‌بیند و بلافاصله
+    //      محتوای جدید اتوماتیک می‌آید.
+    //   برای گروه‌های معمولی: رفتار قبلی (await tombstone + pendDel) حفظ می‌شود.
     if (isNetGroup) {
+        // ① پاکسازی محلی همگام
+        const newDb = db.filter(function(i) {
+            if (i.groupId === groupId) return false;
+            if (i.netCode === nc) return false;
+            return true;
+        });
+        setDB(newDb);
+        // cache محلی را هم پاک کن تا محتوای تازه جایگزین شود (نه cache قدیمی)
+        try { localStorage.removeItem('net_tasks_cache_' + nc); } catch(_eCc) {}
+        // pendDel را برای این کد پاک کن (تا sync آیتم‌های تازه را زنده ببیند)
         try {
-            const _myGroups0 = netMyGroups();
-            const _ng0 = _myGroups0.find(function(g) { return g.code === nc; });
-            _snapshotLiveRows = tasks.map(function(t) {
-                return {
-                    id: t.netId, title: t.text, deadline: t.deadline || null,
-                    done: !!t.done, completed_at: t.completedAt || null,
-                    cancelled: !!t.cancelled, suspended: !!t.suspended,
-                    urgent: !!t.urgent, pinned: !!t.pinned, deleted: false,
-                    subgroup_id: t.subgroupId || null,
-                    owner_name: t.netOwner || '', owner_id: t.netOwnerId || '',
-                    assignee_name: t.netAssignee || '', assignee_id: t.netAssigneeId || '',
-                    created_at: t.createdAt || new Date().toISOString()
-                };
-            });
-        } catch(_eSnap) { _snapshotLiveRows = null; }
+            const _pend = netPendLoad();
+            const _pf = _pend.filter(function(p) { return !(p && p.kind === 'del' && p.code === nc); });
+            if (_pf.length !== _pend.length) netPendSave(_pf);
+        } catch(_ePd) {}
+        // بستن مودال + رندر فوری (گروه خالی دیده می‌شود)
+        closeModalByType('clearAllTasks');
+        navBack();
+        _clearAllTasksTargetId = null;
+        _clearAllTasksStep = 0;
+        try { render(); } catch(e) {}
+        // ② tombstone سرور fire-and-forget (نه await) — ردیف‌های قدیمی movies-sync/ev-sync
+        if (NET_STATE && NET_STATE.sb && !ghEnabled()) {
+            try {
+                const ownerIds = (nc.indexOf('EVSRV') === 0) ? ['ev-sync'] : ['movies-sync'];
+                const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+                const ng = myGroups.find(function(g) { return g.code === nc; });
+                if (ng && ng.id) {
+                    NET_STATE.sb.from('net_tasks')
+                        .update({ deleted: true, updated_at: new Date().toISOString() })
+                        .eq('group_id', ng.id)
+                        .in('owner_id', ownerIds)
+                        .eq('deleted', false)
+                        .then(function() {})
+                        .catch(function() {});
+                }
+            } catch(_eTs) {}
+        }
+        // ③ بلافاصله سرچ تازه اتوماتیک
+        let _freshMsg = '';
+        if (nc.indexOf('MVSRV') === 0) {
+            // فیلم/سریال: fetch از TMDB + inject در گروه (بدون نیاز به پنل باز)
+            _freshMsg = ' — سرچ تازهٔ فیلم در حال بارگذاری...';
+            setTimeout(function() {
+                try {
+                    if (typeof moviesRefreshGroupFromClient === 'function') {
+                        moviesRefreshGroupFromClient();
+                    } else if (typeof moviesRenderFromClientFallback === 'function') {
+                        moviesRenderFromClientFallback();
+                    }
+                } catch(e) {}
+            }, 200);
+        } else if (nc.indexOf('EVSRV') === 0) {
+            // رویدادها: reset TTL تا invoke اجباری شود + پرچم force-recreate تا
+            // evSrvClientMirror mirrorهای tombstoned را دوباره بسازد + backgroundSync فوری
+            _freshMsg = ' — رویدادهای تازه در حال بارگذاری...';
+            try { localStorage.removeItem(EVSRV_LAST_KEY); } catch(_eLk) {}
+            try { localStorage.setItem('evsrv_force_recreate', String(Date.now())); } catch(_eFr) {}
+            setTimeout(function() {
+                try {
+                    if (typeof evSrvBackgroundSync === 'function') {
+                        evSrvBackgroundSync();
+                    } else if (typeof evSrvAutoJoin === 'function') {
+                        evSrvAutoJoin();
+                    }
+                } catch(e) {}
+            }, 200);
+        }
+        showToast('✅ ' + toPersianNumber(tasks.length) + ' تسک پاک شد' + _freshMsg);
+        try { validateCurrentViewAfterDataChange(); } catch(e) {}
+        return;
     }
+
+    // ─── مسیر گروه‌های معمولی (رفتار قبلی) ───
     let netDeleted = 0;
     let netDeleteFailed = 0;
     if (isNetGroup && NET_STATE.sb) {
@@ -15164,8 +15220,6 @@ async function executeClearAllTasks() {
             const myGroups = netMyGroups();
             const ng = myGroups.find(function(g) { return g.code === nc; });
             if (ng && ng.id) {
-                // حذف دسته‌ای با tombstone (deleted=true) — نه DELETE فیزیکی، تا
-                // sync بعدی آن‌ها را «زنده» نبیند و از همه دستگاه‌ها هم پاک شوند.
                 const r = await NET_STATE.sb.from('net_tasks')
                     .update({ deleted: true, updated_at: new Date().toISOString() })
                     .eq('group_id', ng.id)
@@ -15177,8 +15231,6 @@ async function executeClearAllTasks() {
                 netDeleteFailed = 1;
             }
         } catch(e) { netDeleteFailed = 1; }
-        // ② برای هر تسک محلی، pendDel اضافه کن — حتی اگر سرور در دسترس نبود
-        //   (آفلاین)، sync بعدی وقتی اینترنت برگشت، آن‌ها را از سرور هم حذف می‌کند.
         tasks.forEach(function(t) {
             if (t.netId) {
                 try { netPendAdd({ kind: 'del', netId: t.netId, code: nc }); } catch(e) {}
@@ -15192,16 +15244,10 @@ async function executeClearAllTasks() {
         return true;
     });
     setDB(newDb);
-    // 🔧 v289.94 (الزام کاربر: «بلا فاصله تشخیص دهی که گروه فیلم و سریال ...
-    //   پاک شده ... و باید بر گردانی و تسک‌ها هم اتوماتیک برگردان»):
-    //   اگر این یک گروه سیستمی شبکه‌ای (EVSRV/MVSRV) بود، بلافاصله تسک‌ها را
-    //   از cache بازسازی کن. کاربر حذف را می‌بیند ولی همه چیز بلافاصله برمی‌گردد.
-    // 🔧 v289.94-۲: snapshot ردیف‌های زندهٔ قبل از حذف را به rebuild بده تا cache
-    //   مستقیماً از آن پر شود (نه از cache آلودهٔ قبلی).
     let _rescuedMsg = '';
     if (isNetGroup) {
         const _rescued = (typeof rebuildSysNetGroupAfterDelete === 'function')
-            ? rebuildSysNetGroupAfterDelete(nc, _snapshotLiveRows) : false;
+            ? rebuildSysNetGroupAfterDelete(nc, null) : false;
         if (_rescued) _rescuedMsg = ' — بلافاصله از حافظهٔ محلی بازگردانده شد';
     }
     // بستن مودال
@@ -15217,7 +15263,6 @@ async function executeClearAllTasks() {
     msg += _rescuedMsg;
     showToast(msg);
     try { render(); } catch(e) {}
-    // 🔧 v289.73: sync فوری تا UI بلافاصله تمیز شود
     if (isNetGroup && NET_STATE.sb) { try { netLoadTasksAll(); } catch(e) {} }
 }
 
@@ -15225,8 +15270,12 @@ async function executeClearAllTasks() {
 // handles task relocation separately).
 function deleteGroupRecord(id) {
     if (id === 'all') return false;  // safety: can't delete the default group
-    // 🔧 v289.94: محافظِ گروه‌های سیستمی برداشته شد — کاربر می‌تواند حذف کند.
-    //   بازسازی اتوماتیک در chooseDeleteTasks انجام می‌شود (rebuildSysNetGroupAfterDelete).
+    // 🔧 v289.95: محافظ مطلق — گروه‌های سیستمی (EVSRV/MVSRV) هرگز حذف نمی‌شوند.
+    const _g = getGroups().find(function(g) { return g.id === id; });
+    if (_g && typeof isSystemProtectedGroup === 'function' && isSystemProtectedGroup(_g)) {
+        showToast('⛔ گروه‌های «رویدادها» و «فیلم و سریال» سیستمی‌اند و قابل حذف نیستند');
+        return false;
+    }
     let groups = getGroups();
     groups = groups.filter(g => g.id !== id);
     setGroups(groups);
@@ -17974,13 +18023,11 @@ function renderTasksView(groupId) {
             </div>
         `;
     } else if (!isDefaultGroup && _isSystemNetGroup) {
-        // 🔧 v289.94 (الزام کاربر: «منوی همبرگری کل گروه‌های شبکه‌ای اعم از آن
-        //   هایی که خودم ساختم یا دو گروه سیستمی رویدادها و فیلم و سریال را به
-        //   کاملی تمام گروه‌های معمولی کن»): گروه‌های سیستمی شبکه‌ای (EVSRV/MVSRV)
-        //   حالا دقیقاً همان منوی گروه‌های معمولی را دارند — تنظیمات گروه، بازگردانی
-        //   ترتیب، حذف همه تسک‌ها، حذف گروه. اگر کاربر MVSRV/EVSRV را حذف کند یا
-        //   تسک‌هایش را پاک کند، تابع‌های executeClearAllTasks و chooseDeleteTasks
-        //   بلافاصله گروه و تسک‌ها را از cache بازسازی می‌کنند (مثل رویدادها).
+        // 🔧 v289.95 (الزام کاربر: «امکان حذف گروه‌های شبکه‌ای رویدادها و فیلم و
+        //   سریال از منوی همبرگری آن‌ها حذف شود. ولی امکان حذف همه تسک‌ها باشد»):
+        //   گروه‌های سیستمی (EVSRV/MVSRV) دیگر قابل حذف نیستند — این گروه‌ها
+        //   خودکار و دائمی‌اند. منو فقط: تنظیمات، بازگردانی ترتیب، حذف همه تسک‌ها.
+        //   «حذف همه تسک‌ها» سریع کار می‌کند و بلافاصله سرچ‌های تازه را می‌آورد.
         menuHtml = `<button class="group-menu-btn" title="منوی گروه" onclick="event.stopPropagation(); toggleGroupMenu('${group.id}', this)">☰</button>`;
         dropdownHtml = `
             <div class="group-menu-dropdown" id="group-menu-${group.id}">
@@ -17993,10 +18040,6 @@ function renderTasksView(groupId) {
                 <div class="group-menu-divider"></div>
                 <button class="group-menu-item danger" onclick="closeGroupMenu(); startClearAllTasksFlow('${group.id}')">
                     <span class="menu-icon">🧹</span> حذف همه تسک‌های این گروه
-                </button>
-                <div class="group-menu-divider"></div>
-                <button class="group-menu-item danger" onclick="closeGroupMenu(); startGroupDeleteFlow('${group.id}')">
-                    <span class="menu-icon">🗑</span> حذف گروه
                 </button>
             </div>
         `;
@@ -23697,6 +23740,11 @@ function netAutoConnectStart() {
             }
         } catch(e) {}
     }, 3 * 60 * 1000);
+    // 🔧 v289.95 (الزام کاربر: «اتوماتیک آمدن سرچ‌های جدید ... در مواقع دیگر»):
+    //   تایمر دوره‌ای سرچ‌های تازهٔ فیلم از TMDB (هر ۲۰ دقیقه) — مثل
+    //   evSrvStartAutoDiscover برای رویدادها. سرچ‌های جدید اتوماتیک می‌آیند
+    //   بدون اینکه کاربر پنل فیلم را باز کند.
+    try { if (typeof moviesStartAutoRefresh === 'function') moviesStartAutoRefresh(); } catch(e) {}
     // 🔧 v289.28: هر ۵ دقیقه اگر هنوز autojoin انجام نشده، دوباره تلاش کن.
     setInterval(function() {
         try {
@@ -27535,6 +27583,14 @@ async function evSrvClientMirror() {
         const tkRows = tkRes.data;
         const byKey = {};
         (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (!k) return; (byKey[k] = byKey[k] || []).push(t); });
+        // 🔧 v289.95 (الزام کاربر: «اتوماتیک آمدن سرچ‌های جدید ... بعد از حذف همه»):
+        //   پرچم force-recreate — وقتی کاربر «حذف همه تسک‌ها» روی رویدادها می‌زند،
+        //   همهٔ mirrorها tombstone می‌شوند. بدون این پرچم، evSrvClientMirror برای
+        //   هر رویداد «alive خالی» می‌بیند و continue می‌کند (یعنی هیچ‌وقت بازسازی
+        //   نمی‌کند). با این پرچم، tombstone-only را مثل «وجود ندارد» رفتار می‌کنیم
+        //   و mirror تازه می‌سازیم. پرچم بعد از یک چرخهٔ موفق پاک می‌شود.
+        let _forceRecreate = false;
+        try { _forceRecreate = !!localStorage.getItem('evsrv_force_recreate'); } catch(eFr) {}
         const seenKeys = {};
         const newTasks = [];
         let upd = 0, skipDeleted = 0;
@@ -27550,7 +27606,20 @@ async function evSrvClientMirror() {
             const ex = byKey[k];
             if (ex && ex.length) {
                 const alive = ex.filter(function(t) { return !t.deleted; });
-                if (!alive.length) { skipDeleted++; continue; }   // کاربر حذف کرده — دوباره نمی‌سازیم
+                if (!alive.length) {
+                    // 🔧 v289.95: اگر force-recreate فعال است (clear-all)، tombstone-only
+                    //   را مثل «وجود ندارد» رفتار کن و mirror تازه بساز.
+                    if (_forceRecreate) {
+                        newTasks.push({
+                            group_id: evg.id, title: want, deadline: dl || null,
+                            owner_id: 'ev-sync', owner_name: 'رویدادهای سروری',
+                            done: evMirrorDone(dl), completed_at: evMirrorDone(dl) ? new Date().toISOString() : null,
+                            deleted: false, subgroup_id: k
+                        });
+                        continue;
+                    }
+                    skipDeleted++; continue;   // کاربر حذف کرده — دوباره نمی‌سازیم
+                }
                 const t0 = alive[0];
                 const wantDone = evMirrorDone(dl);   // ۱۲ ساعت بعد از شروع = انجام‌شده
                 const needTitle = String(t0.title || '') !== want || String(t0.deadline || '') !== dl;
@@ -27584,6 +27653,11 @@ async function evSrvClientMirror() {
             try {
                 await sb.from('net_tasks').insert(newTasks);
             } catch(e) {}
+        }
+        // 🔧 v289.95: پرچم force-recreate را بعد از یک چرخه پاک کن — تا حذفِ
+        //   دستیِ تک‌تکیِ رویدادها بعد از این دوباره احترام داده شود.
+        if (_forceRecreate) {
+            try { localStorage.removeItem('evsrv_force_recreate'); } catch(eFc) {}
         }
         // ⑤ reload تسک‌های گروه فعلی اگر همین گروه فعال است
         const ag = NET_STATE.group || netActiveGroup();
@@ -28475,19 +28549,21 @@ async function netLoadTasks(overrideCode) {
             const _pd = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
             NET_STATE.tasks = (r.data || []).filter(function(t) { return !t.deleted && _pd.indexOf(t.id) < 0; });
             // 🔧 v289.94-۲: cache را فقط با ردیف‌های !deleted پر کن — نه همهٔ r.data.
-            //   وقتی کاربر «حذف همه تسک‌ها» می‌زند و سپس rebuild آن‌ها را برمی‌گرداند،
-            //   آپدیت deleted=false روی سرور async است. اگر cache با ردیف‌های
-            //   deleted=true پر شود، getDB-shield آن‌ها را رد می‌کند و گروه خالی
-            //   می‌ماند. با فیلتر !deleted، cache فقط ردیف‌های زنده را نگه می‌دارد.
             const _liveOnly = (r.data || []).filter(function(t) { return t && t.deleted !== true; });
-            try { localStorage.setItem(cacheKey, JSON.stringify(_liveOnly)); } catch(e2) {}
-            // 🔧 v289.94-۲: اگر همهٔ ردیف‌های سرور deleted=true هستند (یعنی کاربر
-            //   «حذف همه» زده و بازگردانی در راه است)، cache محلی را حفظ کن و
-            //   netSyncToMain را با ردیف‌های زندهٔ cache صدا بزن — نه با NET_STATE.tasks
-            //   خالی (که otherwise تسک‌های محلی را پاک می‌کرد).
             const _isSysNet = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+            // 🔧 v289.95 (الزام کاربر: «اتوماتیک آمدن سرچ‌های جدید ... درست کن»):
+            //   وقتی همهٔ ردیف‌های سرور deleted=true هستند (کاربر «حذف همه» زده و
+            //   سرچ تازه در حال بارگذاری است)، cache محلی را بازنویسی نکن — وگرنه
+            //   ردیف‌های تازهٔ تزریق‌شده (moviesInjectClientFallbackToGroup) پاک
+            //   می‌شدند. cache موجود (که محتوای تازه دارد) حفظ می‌شود و از آن sync
+            //   می‌زنیم. فقط اگر cache خالی است، با [] می‌نویسیم (پاکسازی واقعی).
+            if (!(_isSysNet && _liveOnly.length === 0)) {
+                try { localStorage.setItem(cacheKey, JSON.stringify(_liveOnly)); } catch(e2) {}
+            }
+            // 🔧 v289.94-۲ + v289.95: اگر همهٔ ردیف‌های سرور deleted=true هستند
+            //   (سیستمی)، cache محلی را نگه دار و از آن sync کن — نه با NET_STATE.tasks
+            //   خالی (که otherwise تسک‌های محلی را پاک می‌کرد).
             if (_isSysNet && NET_STATE.tasks.length === 0) {
-                // همهٔ ردیف‌ها tombstoned هستند — cache محلی را نگه دار و از آن sync کن
                 try {
                     const _cachedLive = JSON.parse(localStorage.getItem(cacheKey) || '[]');
                     if (Array.isArray(_cachedLive) && _cachedLive.length) {
@@ -29349,15 +29425,18 @@ function netSyncGroupTasks(g, tasks) {
         }
         // 🔧 v289.69: cache را با دادهٔ موفق به‌روز کن (برای نمایش آفلاین)
         if (serverTasks.length > 0 && !ghEnabled()) {
-            // 🔧 v289.94-۲: cache را فقط با ردیف‌های !deleted پر کن — نه همهٔ
-            //   serverTasks. وقتی کاربر «حذف همه تسک‌ها» می‌زند و سپس
-            //   rebuildSysNetGroupAfterDelete آن‌ها را برمی‌گرداند، آپدیت deleted=false
-            //   روی سرور async است. اگر cache با ردیف‌های deleted=true پر شود،
-            //   getDB-shield (خط ۱۱۷۴۸) و netRebuildLocalFromCache آن‌ها را رد
-            //   می‌کنند و گروه خالی می‌ماند. با فیلتر !deleted، cache فقط ردیف‌های
-            //   زنده را نگه می‌دارد و بعد از بازگردانی، تسک‌ها بلافاصله دیده می‌شوند.
+            // 🔧 v289.94-۲: cache را فقط با ردیف‌های !deleted پر کن — نه همهٔ serverTasks.
             const _liveOnly = (serverTasks || []).filter(function(t) { return t && t.deleted !== true; });
-            try { localStorage.setItem(cacheKey, JSON.stringify(_liveOnly)); } catch(e2) {}
+            // 🔧 v289.95 (الزام کاربر: «اتوماتیک آمدن سرچ‌های جدید ... درست کن»):
+            //   وقتی همهٔ ردیف‌های سرور deleted=true هستند (کاربر «حذف همه» زده و
+            //   سرچ تازه در حال بارگذاری است)، cache محلی را بازنویسی نکن — وگرنه
+            //   ردیف‌های تازهٔ تزریق‌شده (moviesInjectClientFallbackToGroup / evSrvClientMirror)
+            //   پاک می‌شدند. cache موجود حفظ می‌شود. فقط اگر cache خالی است، با []
+            //   می‌نویسیم.
+            const _allTombstoned = _liveOnly.length === 0;
+            if (!(_isSysNetGroup && _allTombstoned)) {
+                try { localStorage.setItem(cacheKey, JSON.stringify(_liveOnly)); } catch(e2) {}
+            }
         }
         let changed = false;
         const gid = 'net_' + g.code;
@@ -39982,6 +40061,52 @@ async function moviesRenderFromClientFallback() {
         body.innerHTML = '<div style="color:#c62828;">خطا: ' + escapeHtml(String(e.message || e)) + '</div>';
         moviesStatus('خطا: ' + (e.message || e), true);
     }
+}
+
+// 🔧 v289.95 (الزام کاربر: «اتوماتیک آمدن سرچ‌های جدید را چه بعد از حذف همه
+//   چه مواقع دیگر را درست کن»):
+//   moviesRefreshGroupFromClient — مثل moviesRenderFromClientFallback ولی
+//   بدون نیاز به باز بودن پنل فیلم. مستقیم از TMDB می‌گیرد و در گروه MVSRV
+//   تزریق می‌کند (moviesInjectClientFallbackToGroup). این تابع برای:
+//   ① بعد از «حذف همه تسک‌ها» (محتوای تازه فوری)
+//   ② تایمر دوره‌ای (هر ۲۰ دقیقه — سرچ‌های جدید اتوماتیک)
+//   استفاده می‌شود. fail-silent است.
+async function moviesRefreshGroupFromClient() {
+    try {
+        const mc = moviesGroupCode();
+        if (!mc) return false;
+        // invalidate client cache تا سرچ تازه بیاید (نه cache ۱۰ دقیقه‌ای)
+        _moviesClientCache = null;
+        _moviesClientCacheTs = 0;
+        const allRows = await moviesFetchFromTmdbClient();
+        if (allRows && allRows.length) {
+            try { moviesInjectClientFallbackToGroup(allRows); } catch(ei) {}
+            // اگر پنل فیلم باز است، re-render کن تا کارت‌های تازه بلافاصله دیده شوند
+            const _body = document.getElementById('moviesBody');
+            if (_body && typeof moviesRenderFromClientFallback === 'function') {
+                try { moviesRenderFromClientFallback(); } catch(eR) {}
+            }
+            return true;
+        }
+    } catch(e) {}
+    return false;
+}
+
+// 🔧 v289.95: تایمر دوره‌ای سرچ‌های تازهٔ فیلم (هر ۲۰ دقیقه) — مثل
+//   evSrvStartAutoDiscover برای رویدادها. فقط اگر آنلاین و uid هست اجرا می‌شود.
+let _moviesAutoRefreshTimer = null;
+const MOVIES_AUTOREFRESH_MS = 20 * 60 * 1000;   // ۲۰ دقیقه
+function moviesStartAutoRefresh() {
+    if (_moviesAutoRefreshTimer) return;
+    _moviesAutoRefreshTimer = setInterval(function() {
+        const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+        if (!sb) return;
+        if (typeof netMyUid !== 'function' || !netMyUid()) return;
+        try { moviesRefreshGroupFromClient(); } catch(e) {}
+    }, MOVIES_AUTOREFRESH_MS);
+}
+function moviesStopAutoRefresh() {
+    if (_moviesAutoRefreshTimer) { clearInterval(_moviesAutoRefreshTimer); _moviesAutoRefreshTimer = null; }
 }
 
 // انجام شد (PATCH done=true)
