@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.88-2026-12-15-favorite-first-movies-group-active-members';
+const APP_VERSION = 'v289.89-2026-12-15-movies-offline-persist-hyperlink-icons';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -17850,6 +17850,16 @@ function renderTasksView(groupId) {
         if (item.cancelled == true) { const m = document.createElement('div'); m.className='item-done-mark'; m.textContent='✕'; m.style.color='#E53935'; row.appendChild(m); }
         if (item.suspended == true) { const m = document.createElement('div'); m.className='item-done-mark'; m.textContent='⏸'; m.style.color='#FFB74D'; row.appendChild(m); }
         const textEl = document.createElement('div'); textEl.className='item-text'; textEl.textContent=stripMediaFromTaskText(item); row.appendChild(textEl);
+        // 🔧 v289.89 (الزام کاربر: «آدرس عکس و لینک‌های فیلم و سریال‌ها در متن تسک
+        //   گروه به صورت هایپرلینک باشد و ترجیحاً خود آدرس نشان داده نشود و یک
+        //   آیکن باشد»): وقتی تسک باز می‌شود، متن کامل با renderTaskTextHtml
+        //   رندر می‌شود — عکس‌ها به <img> و لینک‌ها به آیکن TMDB/IMDB (نه URL خام).
+        //   در حالت بسته، همان textContent خلاصه (بدون عکس/لینک) می‌ماند.
+        if (expandedId === item.id) {
+            textEl.innerHTML = renderTaskTextHtml(item);
+            textEl.style.whiteSpace = 'normal';
+            textEl.style.lineHeight = '1.6';
+        }
         // 🔧 v287.3 (الزام کاربر): در حالت عادی (بسته) هیچ تغییری نیست —
         // textEl داخل row می‌ماند (تک‌خطی + ellipsis، مثل قبل). فقط وقتی
         // جزئیات باز شود (expanded)، textEl با JS از row برداشته و به
@@ -28908,11 +28918,13 @@ function netSyncGroupTasks(g, tasks) {
                     subgroupId: t.subgroup_id || null,   // 🔧 N-3 (v261)
                     netOwner: t.owner_name || '', netOwnerId: t.owner_id || '',
                     netAssignee: t.assignee_name || '', netAssigneeId: t.assignee_id || '',
+                    persist: !!t.persist,   // 🔧 v289.89: persist از سرور خوانده شود
                     createdAt: t.created_at || new Date().toISOString() };
                 items.push(it);
                 changed = true;
             } else {
                 if (it.text !== t.title) { it.text = t.title; changed = true; }
+                if (!!it.persist !== !!t.persist) { it.persist = !!t.persist; changed = true; }   // 🔧 v289.89
                 if (String(it.deadline || '').slice(0, 10) !== String(t.deadline || '')) { it.deadline = t.deadline || null; changed = true; }
                 const _adu = netMirror12hPast(t);   // 🔧 v283.0
                 if (!!it.done !== (!!t.done || _adu)) { it.done = (!!t.done || _adu); changed = true; }
@@ -38801,7 +38813,7 @@ async function moviesSyncNow(silent) {
 function stripMediaFromTaskText(item) {
     const txt = String((item && item.text) || '');
     // فقط برای تسک‌های فیلم/سریال (owner_id=movies-sync یا kind=movie/tv)
-    const isMovieTask = (item && (item.netOwner === 'فیلم و سریال (سروری)' || item.kind === 'movie' || item.kind === 'tv'));
+    const isMovieTask = (item && (item.netOwner === 'فیلم و سریال (سروری)' || item.netOwner === 'فیلم و سریال (کلاینت)' || item.kind === 'movie' || item.kind === 'tv'));
     if (!isMovieTask) return txt;
     const lines = txt.split('\n');
     const kept = [];
@@ -38815,6 +38827,67 @@ function stripMediaFromTaskText(item) {
         kept.push(ln);
     }
     return kept.join('\n');
+}
+
+// 🔧 v289.89 (الزام کاربر: «آدرس عکس و لینک‌های فیلم و سریال‌ها در متن تسک گروه
+//   به صورت هایپرلینک باشد و ترجیحاً خود آدرس نشان داده نشود و یک آیکن باشد»):
+//   رندر متن کامل تسک (وقتی باز است) به HTML — خط‌های عکس (🖼️ URL) به <img>،
+//   خط‌های لینک (🔗 URL / 🎬 URL) به <a> با آیکن به‌جای URL خام. خط‌های معمولی
+//   هم escapeHtml می‌شوند و URL‌های داخل آن‌ها هم به لینک تبدیل می‌شوند.
+//   فقط برای تسک‌های فیلم/سریال — بقیه تسک‌ها مثل قبل textContent ساده.
+function renderTaskTextHtml(item) {
+    const txt = String((item && item.text) || '');
+    const isMovieTask = (item && (item.netOwner === 'فیلم و سریال (سروری)' || item.netOwner === 'فیلم و سریال (کلاینت)' || item.kind === 'movie' || item.kind === 'tv'));
+    if (!isMovieTask) return escapeHtml(txt).replace(/\n/g, '<br>');
+    const lines = txt.split('\n');
+    const outParts = [];
+    for (const ln of lines) {
+        const t = ln.trim();
+        if (!t) continue;
+        // خط عکس (🖼️ URL) → <img>
+        if (t.indexOf('🖼️ ') === 0) {
+            const url = t.slice(3).trim();
+            if (url) {
+                outParts.push('<div style="margin-top:8px;text-align:center;">'
+                    + '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener" style="display:inline-block;">'
+                    + '<img src="' + escapeHtml(url) + '" alt="پوستر" loading="lazy" style="max-width:100%;max-height:240px;border-radius:8px;display:inline-block;"></a></div>');
+            }
+            continue;
+        }
+        // خط لینک TMDB (🔗 URL) → آیکن 🎬 به‌جای URL
+        if (t.indexOf('🔗 ') === 0) {
+            const url = t.slice(3).trim();
+            if (url) {
+                outParts.push('<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener" '
+                    + 'style="display:inline-flex;align-items:center;gap:3px;padding:4px 10px;margin:3px 4px 3px 0;background:#01b4e4;color:#fff;text-decoration:none;border-radius:6px;font-size:12px;font-weight:600;" '
+                    + 'title="مشاهده در TMDB">🎬 TMDB</a>');
+            }
+            continue;
+        }
+        // خط لینک IMDB (🎬 URL) → آیکن ⭐ به‌جای URL
+        if (t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) {
+            const url = t.slice(3).trim();
+            if (url) {
+                outParts.push('<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener" '
+                    + 'style="display:inline-flex;align-items:center;gap:3px;padding:4px 10px;margin:3px 4px 3px 0;background:#f5c518;color:#000;text-decoration:none;border-radius:6px;font-size:12px;font-weight:600;" '
+                    + 'title="مشاهده در IMDB">⭐ IMDB</a>');
+            }
+            continue;
+        }
+        // خط خلاصه داستان (📖 ...)
+        if (t.indexOf('📖 ') === 0) {
+            outParts.push('<div style="margin-top:6px;padding:8px 10px;background:#f5f5f5;border-radius:8px;font-size:12.5px;line-height:1.7;color:#444;">' + escapeHtml(t) + '</div>');
+            continue;
+        }
+        // خط معمولی — escape + URLهای داخل آن را هم لینک کن
+        let lineHtml = escapeHtml(t);
+        // تبدیل URLهای خام داخل خط معمولی به لینک آیکنی
+        lineHtml = lineHtml.replace(/(https?:\/\/[^\s<]+)/g, function(m) {
+            return '<a href="' + m + '" target="_blank" rel="noopener" style="color:#0a7ea4;text-decoration:none;">🔗 لینک</a>';
+        });
+        outParts.push('<div style="margin-top:4px;">' + lineHtml + '</div>');
+    }
+    return outParts.join('');
 }
 
 function parseMovieTaskTitle(titleStr) {
@@ -39247,6 +39320,15 @@ async function moviesFetchFromTmdbClient() {
 //   با netSyncGroupTasks. این کار fail-silent است و فقط در DB محلی (DB_KEY)
 //   ذخیره می‌کند — وقتی سرور edge function را deploy کند، تسک‌های واقعی جایگزین
 //   می‌شوند. هر ردیف یک آیتم شبکه با netOwner='فیلم و سریال (کلاینت)' می‌سازد.
+// 🔧 v289.89 (الزام کاربر: «اتصال به سرور در هر صورتی قطع شود تسک‌های فیلم و
+//   سریال از گروه پاک نشوند و روی دستگاه کاربر آفلاین ذخیره و مثل تسک‌های
+//   رویدادها باقی بمانند»):
+//   ریشه — تسک‌های کلاینت persist=true نداشتند و idشان با id سروری تطبیق نمی‌کرد
+//   → وقتی سرور داده می‌داد، آن‌ها یا یتیم می‌شدند (و چون _isSysNetGroup2 محافظ
+//   است، می‌ماندند → تکراری) یا اگر کاربر Done می‌زد، سرور بازنویسی می‌کرد.
+//   رفع: ① persist=true (سرور هرگز پاک/بازنویسی نکند) ② subgroupId = 'mv-client-<tmdbId>'
+//   (کلید پایدار — وقتی سرور می‌آید، بر همین کلید dedup می‌شود) ③ owner_id='movies-sync'
+//   همان سرور (تا وقتی سرور آمد، همان آیتم به‌روزرسانی شود نه اینکه یکی دیگر ساخته شود).
 function moviesInjectClientFallbackToGroup(rows) {
     if (!rows || !rows.length) return;
     const mc = moviesGroupCode();
@@ -39263,19 +39345,22 @@ function moviesInjectClientFallbackToGroup(rows) {
         if (r.poster) lines.push('🖼️ ' + r.poster);
         if (r.tmdbUrl) lines.push('🔗 ' + r.tmdbUrl);
         if (r.imdbUrl) lines.push('🎬 ' + r.imdbUrl);   // خط imdb با «🎬 URL»
+        // کلید پایدار بر اساس tmdb id + kind (تا وقتی سرور آمد، همان آیتم dedup شود)
+        const evKey = 'mv-client-' + (r.id || ('idx' + i)) + '-' + (r.kind || 'movie');
         return {
-            id: 'mv-client-' + i + '-' + Date.now(),
+            id: evKey,   // id پایدار — نه Date.now()
             title: lines.join('\n'),
             deadline: null,
             done: false,
             completed_at: null,
             cancelled: false, suspended: false, urgent: false, pinned: false,
             deleted: false,
-            subgroup_id: null,
-            owner_name: 'فیلم و سریال (کلاینت)',
-            owner_id: 'movies-sync',
+            subgroup_id: evKey,   // 🔧 v289.89: کلید پایدار برای dedup با سرور
+            owner_name: 'فیلم و سریال (سروری)',
+            owner_id: 'movies-sync',   // همان owner_id سرور — تا سرور همین آیتم را به‌روزرسانی کند
             assignee_name: '', assignee_id: '',
             kind: r.kind,
+            persist: true,   // 🔧 v289.89: هرگز پاک نشود (مثل رویدادها)
             created_at: new Date().toISOString()
         };
     });
@@ -40741,7 +40826,12 @@ function showTaskReportResults(results, criteria) {
             function dr(label, value) {
                 return '<tr><td style="padding:4px 8px;font-weight:600;color:#1565C0;width:30%;">' + label + '</td><td style="padding:4px 8px;">' + (value || '—') + '</td></tr>';
             }
-            html += dr('📝 متن کامل', escapeHtml(item.text));
+            function drHtml(label, valueHtml) {
+                return '<tr><td style="padding:4px 8px;font-weight:600;color:#1565C0;width:30%;vertical-align:top;">' + label + '</td><td style="padding:4px 8px;">' + valueHtml + '</td></tr>';
+            }
+            // 🔧 v289.89: برای تسک‌های فیلم/سریال، متن کامل با هایپرلینک و عکس
+            const _isMov = (item && (item.netOwner === 'فیلم و سریال (سروری)' || item.netOwner === 'فیلم و سریال (کلاینت)' || item.kind === 'movie' || item.kind === 'tv'));
+            html += _isMov ? drHtml('📝 متن کامل', renderTaskTextHtml(item)) : dr('📝 متن کامل', escapeHtml(item.text));
             html += dr('📊 حالت', stateLabel);
             html += dr('📁 گروه', escapeHtml(grp ? grp.name : '—'));
             html += dr('📅 ایجاد', toPersianDigits(toJalaliFull(item.createdAt)));
