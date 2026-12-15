@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.90-2026-12-15-movies-offline-rebuild-sysgroups-always-active';
+const APP_VERSION = 'v289.91-2026-12-15-movies-auto-sync-like-events';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -23462,6 +23462,24 @@ function netAutoConnectStart() {
     setTimeout(function() {
         try { if (typeof moviesEnsureGroupAndSync === 'function') moviesEnsureGroupAndSync(); } catch(e) {}
     }, 12000);
+    // 🔧 v289.91 (الزام کاربر: «مثل رویدادهای ورزشی باید این لود شدن فیلم‌ها
+    //   در منو و تسک‌های گروه اتوماتیک انجام شود تا نیاز نباشد وارد منو شوم
+    //   تا ظاهر شوند»): sync اولیهٔ فیلم/سریال در استارتاپ — ۲۰ ثانیه بعد از
+    //   بوت (بعد از secureAuth + ensure group)، اگر throttle روزانه گذشته،
+    //   moviesSyncNow(silent=true) صدا زده می‌شود تا فیلم‌ها از سرور fetch
+    //   شوند. این معادل همان کاری است که evSrvAutoJoin (۵ ثانیه بعد از بوت)
+    //   برای رویدادها انجام می‌دهد. silent=true یعنی بدون toast یا status
+    //   noisy — کاملاً پس‌زمینه.
+    setTimeout(function() {
+        try {
+            if (typeof NET_STATE !== 'undefined' && NET_STATE.sb && NET_STATE.secureAuthDone && typeof moviesSyncNow === 'function') {
+                const _mLast = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
+                if (Date.now() - _mLast > MOVIES_DAY_MS) {
+                    moviesSyncNow(true);
+                }
+            }
+        } catch(e) {}
+    }, 20000);
     // 🔧 v289.65: هر ۳ دقیقه اگر secureAuth آمده ولی گروه هنوز sync نشده، تلاش کن.
     //   تابع خودش idempotent است و اگر همه‌چیز آماده نباشد بی‌صدا برمی‌گردد.
     setInterval(function() {
@@ -23479,6 +23497,25 @@ function netAutoConnectStart() {
             }
         } catch(e) {}
     }, 5 * 60 * 1000);
+    // 🔧 v289.91 (الزام کاربر: «مثل رویدادهای ورزشی باید این لود شدن فیلم‌ها
+    //   در منو و تسک‌های گروه اتوماتیک انجام شود تا نیاز نباشد وارد منو شوم
+    //   تا ظاهر شوند»):
+    //   sync خودکار فیلم/سریال در پس‌زمینه — هر ۳۰ دقیقه، اگر secureAuth آمده
+    //   و throttle روزانه (MOVIES_DAY_MS) گذشته، moviesSyncNow(silent=true)
+    //   صدا زده می‌شود تا فیلم‌های تازه از سرور fetch و در گروه MVSRV و کش
+    //   محلی ذخیره شوند. این دقیقاً معادل evSrvBackgroundSync برای رویدادهاست
+    //   (که هر ۳۰ دقیقه invoke می‌کند). throttle جلوی fetch سنگین مکرر را
+    //   می‌گیرد — در ۲۴ ساعت فقط یک‌بار.
+    setInterval(function() {
+        try {
+            if (!document.hidden && typeof NET_STATE !== 'undefined' && NET_STATE.sb && NET_STATE.secureAuthDone && typeof moviesSyncNow === 'function') {
+                const _mLast = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
+                if (Date.now() - _mLast > MOVIES_DAY_MS) {
+                    moviesSyncNow(true);
+                }
+            }
+        } catch(e) {}
+    }, 30 * 60 * 1000);
 }
 document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} try { setTimeout(function(){ if (typeof warmupFnResolver === 'function') warmupFnResolver(); }, 2000); } catch(e) {} try { if (typeof newsStartAutoCollect === 'function') newsStartAutoCollect(); } catch(e) {} try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {} try { if (typeof netRebuildAllSysGroupsFromCache === 'function') netRebuildAllSysGroupsFromCache(); } catch(e) {} });
 function netStatusSet(txt, cls) {
@@ -23767,6 +23804,30 @@ async function NET_connect() {
         netDiagPatch();
         await NET_subscribe();
         try { evSrvAutoJoin(); } catch(e) {}   // 🔧 v282.4: عضویت اتوماتیک گروه رویدادها (بی‌صدا، پس‌زمینه)
+        // 🔧 v289.91 (الزام کاربر: «هنوز فیلم‌ها و سریال‌های پیدا شده توسط سرور
+        //   در منوی فیلم و سریال و تسک‌های گروه آن در هر بار وصل شدن به شبکه
+        //   صفر شدند و باید دوباره مثل رویدادها ... مثل رویدادهای ورزشی باید
+        //   این لود شدن فیلم‌ها در منو و تسک‌های گروه اتوماتیک انجام شود تا
+        //   نیاز نباشد وارد منو شوم تا ظاهر شوند»):
+        //   ریشه — NET_connect بعد از اتصال، evSrvAutoJoin را صدا می‌زد (که
+        //   رویدادها را از سرور fetch و mirror می‌کند) ولی معادل فیلم‌ها
+        //   (moviesSyncNow) را صدا نمی‌زد. در نتیجه، فیلم‌ها فقط وقتی لود
+        //   می‌شدند که کاربر دستی پنل فیلم را باز کند (openMoviesPanel) یا
+        //   دکمه «آپدیت» را بزند. حالا مثل رویدادها، بعد از اتصال،
+        //   moviesEnsureGroupAndSync + moviesSyncNow(silent=true) صدا زده
+        //   می‌شود تا فیلم/سریال از سرور fetch و در گروه MVSRV و کش محلی
+        //   ذخیره شوند. throttle روزانه (MOVIES_DAY_MS) در خود moviesSyncNow
+        //   نیست، پس یک guard محلی اینجا اضافه می‌کنیم تا در ۲۴ ساعت فقط
+        //   یک‌بار fetch سنگین TMDB/IMDB انجام شود.
+        try { if (typeof moviesEnsureGroupAndSync === 'function') moviesEnsureGroupAndSync(); } catch(e) {}
+        try {
+            if (typeof moviesSyncNow === 'function') {
+                const _mLast = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
+                if (Date.now() - _mLast > MOVIES_DAY_MS) {
+                    setTimeout(function() { try { moviesSyncNow(true); } catch(e2) {} }, 4000);
+                }
+            }
+        } catch(e) {}
         // 🔧 v289.71 (الزام کاربر: «گروه ساخته شده دیروزم هنوز برنگشته»):
         //   ریشه — بعد از اتصال، کلاینت فقط netMyGroups() از localStorage می‌خواند.
         //   اگر localStorage پاک شده باشد یا کاربر در دستگاه دیگری باشد، گروه‌های
@@ -38049,6 +38110,19 @@ async function moviesEnsureGroupAndSync() {
                     if (typeof netSyncGroupTasks === 'function') {
                         netSyncGroupTasks({ code: code, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, res.data);
                     }
+                    // 🔧 v289.91 (الزام کاربر: «مثل رویدادهای ورزشی باید این لود
+                    //   شدن فیلم‌ها در منو و تسک‌های گروه اتوماتیک انجام شود»):
+                    //   cache پنل فیلم (movies_cache_v1) را هم با دادهٔ موفق به‌روز
+                    //   کن تا در آفلاین یا قبل از باز شدن پنل، فیلم‌ها از cache
+                    //   نمایش داده شوند. اگر پنل فیلم باز است، re-render کن تا
+                    //   فیلم‌های تازه بلافاصله دیده شوند.
+                    if (res.data && res.data.length) {
+                        try { moviesSaveCache(res.data); } catch(eMc) {}
+                        const _moviesOverlay = document.getElementById('moviesOverlay');
+                        if (_moviesOverlay && _moviesOverlay.classList.contains('active') && typeof moviesRenderFromServer === 'function') {
+                            try { moviesRenderFromServer(); } catch(eR) {}
+                        }
+                    }
                 }
             }
         } catch(e) {}
@@ -38825,6 +38899,25 @@ async function moviesSyncNow(silent) {
         //   تابع سروری گروه را ساخته/یافته است؛ اینجا فقط id آن را می‌خوانیم و ثبت می‌کنیم.
         try { await moviesEnsureGroupInClient(); } catch(e) {}
         moviesRenderFromServer();
+        // 🔧 v289.91 (الزام کاربر: «مثل رویدادهای ورزشی باید این لود شدن فیلم‌ها
+        //   در منو و تسک‌های گروه اتوماتیک انجام شود تا نیاز نباشد وارد منو شوم»):
+        //   cache پنل فیلم (movies_cache_v1 + net_tasks_cache_MVSRV-*) را هم با
+        //   دادهٔ موفق به‌روز کن. ریشه — moviesRenderFromServer فقط وقتی پنل باز
+        //   است moviesSaveCache را صدا می‌زد (اگر body نبود early-return می‌کرد).
+        //   ولی در sync پس‌زمینه، پنل بسته است → cache هرگز پر نمی‌شد → در آفلاین
+        //   یا باز کردن پنل، خالی می‌ماند. حالا cache مستقل از پنل پر می‌شود.
+        try {
+            const myCode0 = moviesGroupCode();
+            const myGroups0 = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+            const mvg0 = myGroups0.find(function(g) { return g.code === myCode0; });
+            if (mvg0 && mvg0.id && mvg0.id !== myCode0 && NET_STATE.sb) {
+                const res0 = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', mvg0.id)
+                    .order('created_at', { ascending: false }).limit(100);
+                if (res0 && !res0.error && res0.data && res0.data.length) {
+                    try { moviesSaveCache(res0.data); } catch(eMc0) {}
+                }
+            }
+        } catch(e0) {}
         // 🔧 v289.66 (الزام کاربر: «فیلم‌های پیدا شده در منو به تسک در گروه
         //   نمایش داده نمی‌شوند»): ریشه — بعد از sync، تسک‌های جدید در سرور
         //   بودند ولی کلاینت آن‌ها را در صفحه اصلی sync نمی‌کرد چون netLoadTasks
