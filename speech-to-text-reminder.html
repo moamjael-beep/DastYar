@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.92-2026-12-15-movies-mainview-filter-fix';
+const APP_VERSION = 'v289.93-2026-12-15-movies-bulletproof-shield';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -11711,7 +11711,68 @@ async function idbGetNotifSettings() {
 }
 
 function getDB() {
-    try { return JSON.parse(localStorage.getItem(DB_KEY) || '[]'); }
+    try {
+        let items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+        if (!Array.isArray(items)) items = [];
+        // 🔧 v289.93 (الزام کاربر: «هنوز منو و گروه فیلم و سریال با قطع نت و قطع
+        //   اتصال به سرور و هر کوفت و زهر ماری صفر می‌شود و در حافظه محلی نیست یا
+        //   اگر هست نمایش داده نمی‌شود»):
+        //   سپر نمایش — روی هر خواندنِ getDB، آیتم‌های سیستمیِ شبکه‌ای (MVSRV/EVSRV)
+        //   را از cache محلی (net_tasks_cache_<code>) بازسازی کن و اگر در items
+        //   نیستند، اضافه کن. این یعنی حتی اگر یک مسیر ناشناخته آن‌ها را از DB_KEY
+        //   پاک کرده باشد، تا cache هست، در نمایش دیده می‌شوند. این معادل همان
+        //   کاری است که netRebuildAllSysGroupsFromCache در استارتاپ می‌کند، ولی
+        //   روی هر خواندن (نه فقط استارتاپ) — پایدار در برابر هر قطعی/رفرش.
+        try {
+            const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
+            const sysGroups = groups.filter(function(g) {
+                if (!g || !g.netCode) return false;
+                const c = String(g.netCode);
+                return c.indexOf('EVSRV-') === 0 || c === 'EVSRV' || c.indexOf('MVSRV-') === 0 || c === 'MVSRV';
+            });
+            if (sysGroups.length) {
+                const existingByNet = {};
+                items.forEach(function(x) { if (x && x.netId && x.netCode) existingByNet[x.netCode + '|' + x.netId] = true; });
+                const _pendDel = (typeof netPendLoad === 'function') ? netPendLoad() : [];
+                const _delIds = {};
+                if (Array.isArray(_pendDel)) {
+                    _pendDel.forEach(function(p) { if (p && p.kind === 'del' && p.netId) _delIds[p.netId] = true; });
+                }
+                let added = 0;
+                sysGroups.forEach(function(g) {
+                    const cacheKey = 'net_tasks_cache_' + g.netCode;
+                    const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
+                    if (!Array.isArray(cached) || !cached.length) return;
+                    cached.forEach(function(t) {
+                        if (!t || !t.id) return;
+                        if (t.deleted) return;
+                        if (_delIds[t.id]) return;   // کاربر دستی حذف کرده
+                        if (existingByNet[g.netCode + '|' + t.id]) return;   // قبلاً هست
+                        // تزریق از cache
+                        const _ad = (typeof netMirror12hPast === 'function') ? netMirror12hPast(t) : false;
+                        items.push({
+                            id: 'nt_' + t.id, netId: t.id, netCode: g.netCode, groupId: 'net_' + g.netCode,
+                            text: t.title, deadline: t.deadline || null,
+                            done: (!!t.done || _ad),
+                            completedAt: (t.done || _ad) ? (t.completed_at || t.created_at || new Date().toISOString()) : null,
+                            cancelled: !!t.cancelled, suspended: !!t.suspended, urgent: !!t.urgent, pinned: !!t.pinned,
+                            repeat: (typeof netParseRepeat === 'function') ? netParseRepeat(t.repeat) : null,
+                            subgroupId: t.subgroup_id || null,
+                            netOwner: t.owner_name || '', netOwnerId: t.owner_id || '',
+                            netAssignee: t.assignee_name || '', netAssigneeId: t.assignee_id || '',
+                            createdAt: t.created_at || new Date().toISOString()
+                        });
+                        added++;
+                    });
+                });
+                if (added) {
+                    // persistence هم به‌روز کن تا دفعهٔ بعد دوباره تزریق نکند
+                    try { localStorage.setItem(DB_KEY, JSON.stringify(items)); } catch(_eP) {}
+                }
+            }
+        } catch(_eShield) {}
+        return items;
+    }
     catch(e) { console.error('DB read error', e); return []; }
 }
 // ────────────────────────────────────────────────────────────────────
@@ -12134,6 +12195,48 @@ function autoMigrateDatabase() {
 }
 function setDB(items) {
     try {
+        // 🔧 v289.93 (الزام کاربر: «هنوز منو و گروه فیلم و سریال با قطع نت و قطع
+        //   اتصال به سرور و هر کوفت و زهر ماری صفر می‌شود و در حافظه محلی نیست»):
+        //   سپر مطلقِ پایین‌ترین سطح — قبل از هر نوشتن، آیتم‌های سیستمیِ شبکه‌ای
+        //   (MVSRV-*/EVSRV-* با netId) را از نگارش قدیمی بازخوانی و اگر در items
+        //   حذف شده بودند ولی در نسخهٔ قدیمی بودند و tombstone صریح (deleted=true
+        //   در pendDel) نداشتند، بازگردان. این یعنی هیچ مسیری (sync، broadcast،
+        //   polls، reload، قطعی، و حتی executeClearAllTasks) نمی‌تواند این آیتم‌ها
+        //   را به‌صورت ناخواسته پاک کند. تنها حذف واقعی از طریق net_pend_v1 با
+        //   kind='del' انجام می‌شود (که کاربر دستی حذف کرده و در صف آفلاین است).
+        try {
+            const _oldStr = localStorage.getItem(DB_KEY);
+            if (_oldStr) {
+                const _old = JSON.parse(_oldStr);
+                if (Array.isArray(_old) && _old.length) {
+                    const _pendDel = (typeof netPendLoad === 'function') ? netPendLoad() : [];
+                    const _delIds = {};
+                    if (Array.isArray(_pendDel)) {
+                        _pendDel.forEach(function(p) { if (p && p.kind === 'del' && p.netId) _delIds[p.netId] = true; });
+                    }
+                    // آیتم‌های سیستمیِ شبکه‌ای که در _old بودند ولی در items نیستند
+                    const _newIdsByNet = {};
+                    items.forEach(function(x) { if (x && x.netId) _newIdsByNet[x.netId] = true; });
+                    let _rescued = 0;
+                    const _merged = items.slice();
+                    _old.forEach(function(x) {
+                        if (!x || !x.netId || !x.netCode) return;
+                        const _c = String(x.netCode);
+                        const _isSys = (_c.indexOf('EVSRV-') === 0 || _c === 'EVSRV' || _c.indexOf('MVSRV-') === 0 || _c === 'MVSRV');
+                        if (!_isSys) return;
+                        // اگر در items جدید نیست و tombstone صریح ندارد → بازگردان
+                        if (!_newIdsByNet[x.netId] && !_delIds[x.netId]) {
+                            _merged.push(x);
+                            _rescued++;
+                        }
+                    });
+                    if (_rescued) {
+                        items = _merged;
+                        console.warn('[v289.93] سپر MVSRV/EVSRV: ' + _rescued + ' آیتم سیستمی از حذف ناخواسته بازگردانده شد');
+                    }
+                }
+            }
+        } catch(_eShield) {}
         // PRIMARY store: localStorage (synchronous, fast, always available).
         // This is the ONLY source of truth for the page.
         localStorage.setItem(DB_KEY, JSON.stringify(items));
