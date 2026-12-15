@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.89-2026-12-15-movies-offline-persist-hyperlink-icons';
+const APP_VERSION = 'v289.90-2026-12-15-movies-offline-rebuild-sysgroups-always-active';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -16491,11 +16491,21 @@ function openGroupView(groupId) {
     try {
         const g = getGroupById(groupId);
         if (g && g.netCode && typeof netLoadTasks === 'function') {
-            // گروه فعال را تنظیم کن تا netLoadTasks کد درست را بردارد
-            if (typeof netSetActiveGroup === 'function') {
-                netSetActiveGroup({ id: g.id, code: g.netCode, name: g.name });
+            // 🔧 v289.90 (الزام کاربر: «گروه رویدادها و فیلم و سریال در منو شبکه
+            //   اصلا احتیاج به فعال شدن نباید داشته باشند ... کلیک شدن توسط کاربر
+            //   یا توسط برنامه و گرفتن تگ فعال برای آن‌ها را غیر فعال کن»):
+            //   برای گروه‌های سیستمی (EVSRV/MVSRV)، گروه فعال را تنظیم نکن (تا
+            //   تگ «فعال» در منو شبکه نگیرند) ولی netLoadTasks را با کد مستقیم
+            //   صدا بزن تا عملکرد (sync تسک‌ها + cache rebuild آفلاین) اجرا شود.
+            const _isSys = (typeof g.netCode === 'string') && (g.netCode.indexOf('EVSRV-') === 0 || g.netCode === 'EVSRV' || g.netCode.indexOf('MVSRV-') === 0 || g.netCode === 'MVSRV');
+            if (_isSys) {
+                netLoadTasks(g.netCode);
+            } else {
+                if (typeof netSetActiveGroup === 'function') {
+                    netSetActiveGroup({ id: g.id, code: g.netCode, name: g.name });
+                }
+                netLoadTasks();
             }
-            netLoadTasks();
         }
     } catch(e) {}
 }
@@ -23470,7 +23480,7 @@ function netAutoConnectStart() {
         } catch(e) {}
     }, 5 * 60 * 1000);
 }
-document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} try { setTimeout(function(){ if (typeof warmupFnResolver === 'function') warmupFnResolver(); }, 2000); } catch(e) {} try { if (typeof newsStartAutoCollect === 'function') newsStartAutoCollect(); } catch(e) {} });
+document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} try { setTimeout(function(){ if (typeof warmupFnResolver === 'function') warmupFnResolver(); }, 2000); } catch(e) {} try { if (typeof newsStartAutoCollect === 'function') newsStartAutoCollect(); } catch(e) {} try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {} try { if (typeof netRebuildAllSysGroupsFromCache === 'function') netRebuildAllSysGroupsFromCache(); } catch(e) {} });
 function netStatusSet(txt, cls) {
     const d = document.getElementById('netDot');
     if (d) { d.textContent = txt; d.className = 'net-dot' + (cls ? ' ' + cls : ''); }
@@ -23772,7 +23782,16 @@ async function NET_connect() {
         //   ② netLoadMembers (لیست اعضا) ③ netLoadTasks (تسک‌های گروه فعال).
         try {
             const ag = netActiveGroup();
-            if (ag) {
+            // 🔧 v289.90 (الزام کاربر: «گروه رویدادها و فیلم و سریال در منو شبکه
+            //   اصلا احتیاج به فعال شدن نباید داشته باشند ... کلیک شدن توسط کاربر
+            //   یا توسط برنامه و گرفتن تگ فعال برای آن‌ها را غیر فعال کن»):
+            //   اگر گروه فعالِ ذخیره‌شده (از جلسهٔ قبل) سیستمی است (EVSRV/MVSRV)،
+            //   آن را پاک کن — این گروه‌ها نباید تگ «فعال» بگیرند. عملکردشان
+            //   (sync تسک‌ها) جداگانه و همیشه اجرا می‌شود (netLoadTasksAll).
+            const _agIsSys = ag && (typeof ag.code === 'string') && (ag.code.indexOf('EVSRV-') === 0 || ag.code === 'EVSRV' || ag.code.indexOf('MVSRV-') === 0 || ag.code === 'MVSRV');
+            if (_agIsSys) {
+                netSetActiveGroup(null);
+            } else if (ag) {
                 NET_STATE.group = ag;
                 if (typeof netLoadMembers === 'function') {
                     netLoadMembers().then(function() {
@@ -27770,10 +27789,18 @@ function netGroupsHtml() {
         //   در پنل شبکه هم مثل رویدادها هیچ دکمه‌ای ندارند — نه ویرایش، نه حذف،
         //   نه خروج. فقط لمس برای فعال‌کردن.
         const _isSysNet = (typeof m.code === 'string') && (m.code.indexOf('EVSRV-') === 0 || m.code === 'EVSRV' || m.code.indexOf('MVSRV-') === 0 || m.code === 'MVSRV');
-        // K1 (BA-249): کلید «✅ فعال» کاملاً برداشته شد — لمس خودِ ردیف گروه
-        // آن را فعال می‌کند و به بالای لیست می‌آورد (netTouchGroup).
-        h += '<div class="net-member-row" style="cursor:pointer;" onclick="netTouchGroup(\'' + escA(m.code) + '\')">'
-            + '<span class="net-member-name">' + escapeHtml(m.name) + (m.isOwner ? ' <span class="net-chip owner">سازنده</span>' : '') + (active ? ' <span class="net-online">فعال</span>' : '') + ((NET_STATE.unreadByGroup[m.code] || 0) > 0 ? ' <span class="net-unread">' + toPersianNumber(NET_STATE.unreadByGroup[m.code]) + '</span>' : '') + '</span>'
+        // 🔧 v289.90 (الزام کاربر: «گروه رویدادها و فیلم و سریال در منو شبکه
+        //   اصلا احتیاج به فعال شدن نباید داشته باشند همیشه باید فعال باشند
+        //   ... کلیک شدن توسط کاربر یا توسط برنامه و گرفتن تگ فعال برای آن‌ها
+        //   را غیر فعال کن»):
+        //   گروه‌های سیستمی (EVSRV/MVSRV) همیشه فعال‌اند (عملکردشان همیشه اجرا
+        //   می‌شود — sync تسک‌ها، نمایش در صفحه اصلی) ولی تگ «فعال» را در منو
+        //   شبکه نمی‌گیرند و با کلیک روی آن‌ها، گروه فعال تغییر نمی‌کند (چت/
+        //   اعضای آن‌ها بی‌معنی است). یک نشان «⚙️ همیشه فعال» به‌جای «فعال».
+        const _showActive = _isSysNet ? false : active;
+        const _sysBadge = _isSysNet ? ' <span class="net-chip" style="background:#e8f5e9;color:#2e7d32;font-size:10px;">⚙️ همیشه فعال</span>' : '';
+        h += '<div class="net-member-row" style="cursor:' + (_isSysNet ? 'default' : 'pointer') + ';"' + (_isSysNet ? '' : (' onclick="netTouchGroup(\'' + escA(m.code) + '\')"')) + '>'
+            + '<span class="net-member-name">' + escapeHtml(m.name) + (m.isOwner ? ' <span class="net-chip owner">سازنده</span>' : '') + (_showActive ? ' <span class="net-online">فعال</span>' : '') + _sysBadge + ((NET_STATE.unreadByGroup[m.code] || 0) > 0 ? ' <span class="net-unread">' + toPersianNumber(NET_STATE.unreadByGroup[m.code]) + '</span>' : '') + '</span>'
             + '<span class="net-badge">' + escapeHtml(m.code) + '</span>'
             + (_isSysNet
                 ? '<span class="net-chip" style="background:#e3f2fd;color:#1976D2;font-size:10px;">سیستمی</span>'
@@ -28110,8 +28137,18 @@ function netMembersTabHtml() {
     return '<div class="net-card"><h4>اعضای گروه فعال: ' + escapeHtml(g.name) + ' (لمس 📞 برای تماس صوتی)</h4>'
         + '<div id="netMembersList"><div class="net-empty">در حال دریافت…</div></div></div>';
 }
-async function netLoadTasks() {
-    const g = NET_STATE.group || netActiveGroup();
+async function netLoadTasks(overrideCode) {
+    // 🔧 v289.90: overrideCode اختیاری — برای گروه‌های سیستمی (EVSRV/MVSRV) که
+    //   نباید تگ «فعال» بگیرند، می‌توانیم کد گروه را مستقیم پاس بدهیم بدون
+    //   اینکه NET_STATE.group را تنظیم کنیم. عملکرد (sync تسک‌ها) اجرا می‌شود
+    //   ولی تگ فعال در منو شبکه تغییر نمی‌کند.
+    let g = NET_STATE.group || netActiveGroup();
+    if (overrideCode) {
+        // اگر کد داده شد، یک شیء گروه موقت بساز (بدون تنظیم NET_STATE.group)
+        const mine = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+        const found = mine.find(function(x) { return x.code === overrideCode; });
+        g = found ? { id: found.id, code: found.code, name: found.name } : { id: overrideCode, code: overrideCode, name: overrideCode };
+    }
     if (!g) return;
     if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.tasks = (gr && gr.tasks) || []; netSyncToMain(); return; }
     if (!NET_STATE.sb) {
@@ -28784,6 +28821,37 @@ function netRebuildLocalFromCache(g, items, cacheKey) {
         });
         return items;
     } catch(e) { return items; }
+}
+// 🔧 v289.90 (الزام کاربر: «بعد از قطع شدن اتصال به سرور یک بار برنامه را
+//   رفرش می‌کنم منو فیلم و سریال و گروه و فیلم و سریال خالی می‌شود»):
+//   بازسازی همهٔ گروه‌های سیستمی (EVSRV/MVSRV) از cache محلی در زمان استارتاپ.
+//   این تابع کاملاً محلی است (localStorage فقط) و در DOMContentLoaded صدا
+//   زده می‌شود تا بعد از رفرش آفلاین، تسک‌های رویدادها و فیلم/سریال از cache
+//   در DB_KEY بازسازی شوند و در صفحه اصلی دیده شوند — مثل وقتی که آنلاین بودیم.
+function netRebuildAllSysGroupsFromCache() {
+    try {
+        const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
+        const sysGroups = groups.filter(function(g) {
+            if (!g || !g.netCode) return false;
+            const c = String(g.netCode);
+            return c.indexOf('EVSRV-') === 0 || c === 'EVSRV' || c.indexOf('MVSRV-') === 0 || c === 'MVSRV';
+        });
+        if (!sysGroups.length) return;
+        let items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+        let changed = false;
+        sysGroups.forEach(function(g) {
+            const cacheKey = 'net_tasks_cache_' + g.netCode;
+            const before = items.length;
+            items = netRebuildLocalFromCache({ code: g.netCode, name: g.name }, items, cacheKey);
+            if (items.length !== before) changed = true;
+        });
+        if (changed) {
+            localStorage.setItem(DB_KEY, JSON.stringify(items));
+            if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) {
+                try { render(); } catch(e) {}
+            }
+        }
+    } catch(e) {}
 }
 function netSyncGroupTasks(g, tasks) {
     if (!g || !g.code) return;
@@ -38959,7 +39027,28 @@ async function moviesRenderFromServer() {
     //    و هیچ‌وقت به fallback کلاینت (TMDB) نمی‌رسید. حالا اگر شبکه نیست یا
     //    گروه فیلم نیست، همیشه fallback سمت کلاینت را نشان می‌دهد تا فیلم/سریال
     //    واقعی از TMDB بیاید.
+    // 🔧 v289.90 (الزام کاربر: «بعد از قطع شدن اتصال به سرور یک بار برنامه را
+    //   رفرش می‌کنم منو فیلم و سریال و گروه و فیلم و سریال خالی می‌شود»):
+    //   ریشه — وقتی sb نبود (آفلاین بعد از رفرش، قبل از اتصال)، بلافاصله
+    //   moviesRenderFromClientFallback صدا زده می‌شد که TMDB را fetch می‌کرد →
+    //   چون اینترنت قطع است، شکست می‌خورد → پنل فیلم خالی می‌شد. ولی
+    //   movies_cache_v1 (آخرین دادهٔ موفق سرور یا کلاینت) هرگز چک نمی‌شد!
+    //   راه‌حل: وقتی sb نیست، اول cache محلی (movies_cache_v1) را بررسی کن.
+    //   اگر cache هست → همان را نمایش بده (حالت آفلاین). فقط اگر cache نیست،
+    //   fallback کلاینت (TMDB live) را امتحان کن.
     if (!sb) {
+        // آفلاین — اول cache محلی فیلم را بررسی کن (مثل رویدادها)
+        const cached = moviesLoadCache();
+        if (cached && cached.length) {
+            let crows = cached.filter(function(t) { return !t.deleted; });
+            if (_moviesFilter !== 'all') crows = crows.filter(function(t) { return t.kind === _moviesFilter; });
+            if (crows.length) {
+                moviesRenderCards(crows, body, true);   // true = آفلاین
+                moviesStatus('📡 حالت آفلاین — ' + toPersianNumber(crows.length) + ' فیلم/سریال از حافظه گوشی (به‌محض وصل شدن اینترنت به‌روز می‌شود)', true);
+                return;
+            }
+        }
+        // cache نیست → fallback کلاینت (TMDB live) را امتحان کن
         moviesRenderFromClientFallback();
         return;
     }
@@ -39367,6 +39456,12 @@ function moviesInjectClientFallbackToGroup(rows) {
     // ذخیره در cache گروه (تا netLoadTasks هم بخواند) + تزریق به DB محلی
     try {
         localStorage.setItem('net_tasks_cache_' + mc, JSON.stringify(tasks));
+        // 🔧 v289.90 (الزام کاربر: «بعد از قطع شدن اتصال به سرور یک بار برنامه
+        //   را رفرش می‌کنم منو فیلم و سریال خالی می‌شود»): cache پنل فیلم
+        //   (movies_cache_v1) را هم پر کن تا در آفلاین، پنل فیلم از همین داده
+        //   نمایش بدهد. قبل از این، فقط net_tasks_cache_* پر می‌شد ولی پنل فیلم
+        //   از movies_cache_v1 می‌خواند → در آفلاین خالی می‌ماند.
+        try { moviesSaveCache(tasks); } catch(eMc) {}
         if (typeof netSyncGroupTasks === 'function') {
             netSyncGroupTasks({ code: mc, name: 'فیلم و سریال (شبکه‌ای)' }, tasks);
         }
