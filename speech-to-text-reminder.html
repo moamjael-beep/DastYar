@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.87-2026-12-14-allorigins-proxy-fallback-sync-now';
+const APP_VERSION = 'v289.88-2026-12-15-favorite-first-movies-group-active-members';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -23753,6 +23753,32 @@ async function NET_connect() {
         //   دستی (مثل IP Company) گم می‌شوند. راه‌حل: بعد از اتصال، همهٔ گروه‌های
         //   کاربر را از سرور بازگردان.
         try { netReloadMyGroups(); } catch(e) {}
+        // 🔧 v289.88 (الزام کاربر: «گروه فعال در گروه‌ها در منوی شبکه باید برای
+        //   دیده شدن اعضا آن هر بار وارد برنامه می‌شویم باید روی آن کلیک شود —
+        //   همیشه در مراجعه به برنامه مثل کلیک کردن روی آن فعال شود»):
+        //   ریشه — بعد از اتصال، NET_subscribe کانال گروه فعال را باز می‌کند ولی
+        //   netLoadMembers صدا زده نمی‌شد، پس اعضا خالی می‌ماند تا کاربر دستی روی
+        //   گروه کلیک کند. حالا بعد از اتصال: ① گروه فعال از localStorage restore
+        //   ② netLoadMembers (لیست اعضا) ③ netLoadTasks (تسک‌های گروه فعال).
+        try {
+            const ag = netActiveGroup();
+            if (ag) {
+                NET_STATE.group = ag;
+                if (typeof netLoadMembers === 'function') {
+                    netLoadMembers().then(function() {
+                        try { if (NET_STATE.tab === 'groups' || NET_STATE.tab === 'members') netRenderMembersList(); } catch(e) {}
+                    }).catch(function() {});
+                }
+            }
+            if (typeof netLoadTasks === 'function') { try { netLoadTasks(); } catch(e) {} }
+            if (typeof netLoadMessages === 'function') {
+                try {
+                    netLoadMessages().then(function() {
+                        try { if (NET_STATE.tab === 'chat') netRenderChatList(); } catch(e) {}
+                    }).catch(function() {});
+                } catch(e) {}
+            }
+        } catch(e) {}
         return true;
     } catch(e) {
         NET_STATE.sb = null;
@@ -39216,12 +39242,69 @@ async function moviesFetchFromTmdbClient() {
     }
     return rows;
 }
+// 🔧 v289.88 (الزام کاربر: «در تسک‌های گروه هیچ یک از آن‌ها اضافه نشده»):
+//   تبدیل ردیف‌های fallback کلاینت به قالب تسک چندخطی و تزریق محلی به گروه MVSRV
+//   با netSyncGroupTasks. این کار fail-silent است و فقط در DB محلی (DB_KEY)
+//   ذخیره می‌کند — وقتی سرور edge function را deploy کند، تسک‌های واقعی جایگزین
+//   می‌شوند. هر ردیف یک آیتم شبکه با netOwner='فیلم و سریال (کلاینت)' می‌سازد.
+function moviesInjectClientFallbackToGroup(rows) {
+    if (!rows || !rows.length) return;
+    const mc = moviesGroupCode();
+    if (!mc) return;   // uid نیست — نمی‌توانیم گروه per-user بسازیم
+    // تبدیل هر ردیف به قالب متن تسک چندخطی (همان قالب parseMovieTaskTitle)
+    const tasks = rows.map(function(r, i) {
+        const icon = r.kind === 'movie' ? '🎬' : '📺';
+        const titleLine = r.titleFa && r.titleEn && r.titleFa !== r.titleEn
+            ? (icon + ' ' + r.titleFa + ' (' + r.titleEn + ')')
+            : (icon + ' ' + (r.titleFa || r.titleEn || ''));
+        const lines = [titleLine];
+        if (r.meta) lines.push(r.meta);
+        if (r.overview) lines.push('📖 ' + r.overview);
+        if (r.poster) lines.push('🖼️ ' + r.poster);
+        if (r.tmdbUrl) lines.push('🔗 ' + r.tmdbUrl);
+        if (r.imdbUrl) lines.push('🎬 ' + r.imdbUrl);   // خط imdb با «🎬 URL»
+        return {
+            id: 'mv-client-' + i + '-' + Date.now(),
+            title: lines.join('\n'),
+            deadline: null,
+            done: false,
+            completed_at: null,
+            cancelled: false, suspended: false, urgent: false, pinned: false,
+            deleted: false,
+            subgroup_id: null,
+            owner_name: 'فیلم و سریال (کلاینت)',
+            owner_id: 'movies-sync',
+            assignee_name: '', assignee_id: '',
+            kind: r.kind,
+            created_at: new Date().toISOString()
+        };
+    });
+    // ذخیره در cache گروه (تا netLoadTasks هم بخواند) + تزریق به DB محلی
+    try {
+        localStorage.setItem('net_tasks_cache_' + mc, JSON.stringify(tasks));
+        if (typeof netSyncGroupTasks === 'function') {
+            netSyncGroupTasks({ code: mc, name: 'فیلم و سریال (شبکه‌ای)' }, tasks);
+        }
+        // re-render صفحه اصلی اگر کاربر آنجاست
+        if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) {
+            try { render(); } catch(e) {}
+        }
+    } catch(e) {}
+}
+
 async function moviesRenderFromClientFallback() {
     const body = document.getElementById('moviesBody');
     if (!body) return;
     moviesStatus('🔄 در حال دریافت از TMDB (حالت کلاینت)...', false);
     try {
         const allRows = await moviesFetchFromTmdbClient();
+        // 🔧 v289.88 (الزام کاربر: «در تسک‌های گروه هیچ یک از آن‌ها اضافه نشده»):
+        //   ریشه — fallback کلاینت فقط نمایش می‌داد ولی تسک‌ها را در گروه MVSRV
+        //   ذخیره نمی‌کرد. حالا بعد از fetch موفق، ردیف‌ها را به قالب تسک شبکه
+        //   تبدیل و با netSyncGroupTasks در گروه MVSRV تزریق می‌کنیم (محلی،
+        //   fail-silent). وقتی سرور بعداً edge function را deploy کند، تسک‌های
+        //   واقعی جایگزین می‌شوند.
+        try { moviesInjectClientFallbackToGroup(allRows); } catch(ei) {}
         // فیلتر
         let rows = allRows;
         if (_moviesFilter !== 'all') {
