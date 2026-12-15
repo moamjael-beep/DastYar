@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.95-2026-12-15-delete-group-removed-fast-clearall-auto-refresh';
+const APP_VERSION = 'v289.96-2026-12-15-clearall-actually-deletes-delete-group-removed-from-urgent-and-user-network-groups';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -11723,6 +11723,10 @@ function getDB() {
         //   پاک کرده باشد، تا cache هست، در نمایش دیده می‌شوند. این معادل همان
         //   کاری است که netRebuildAllSysGroupsFromCache در استارتاپ می‌کند، ولی
         //   روی هر خواندن (نه فقط استارتاپ) — پایدار در برابر هر قطعی/رفرش.
+        // 🔧 v289.96: هنگام «حذف همه تسک‌ها» روی گروه سیستمی، این سپر را خاموش
+        //   کن — وگرنه cache (که هنوز پاک نشده یا توسط sync دوباره پر شده) آیتم‌ها
+        //   را بلافاصله بازسازی می‌کند و کاربر «حذف نمی‌شوند» را می‌بیند.
+        if (!_sysNetClearAllInProgress) {
         try {
             const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
             const sysGroups = groups.filter(function(g) {
@@ -11771,6 +11775,7 @@ function getDB() {
                 }
             }
         } catch(_eShield) {}
+        }   // end if (!_sysNetClearAllInProgress)
         return items;
     }
     catch(e) { console.error('DB read error', e); return []; }
@@ -12204,6 +12209,10 @@ function setDB(items) {
         //   polls، reload، قطعی، و حتی executeClearAllTasks) نمی‌تواند این آیتم‌ها
         //   را به‌صورت ناخواسته پاک کند. تنها حذف واقعی از طریق net_pend_v1 با
         //   kind='del' انجام می‌شود (که کاربر دستی حذف کرده و در صف آفلاین است).
+        // 🔧 v289.96: هنگام «حذف همه تسک‌ها» روی گروه سیستمی، این سپر را خاموش
+        //   کن — وگرنه آیتم‌های سیستمیِ حذف‌شده از نگارش قدیمی DB_KEY بازمی‌گردند
+        //   و کاربر «حذف نمی‌شوند» را می‌بیند. فقط در طول این نوشتن فعال است.
+        if (!_sysNetClearAllInProgress) {
         try {
             const _oldStr = localStorage.getItem(DB_KEY);
             if (_oldStr) {
@@ -12237,6 +12246,7 @@ function setDB(items) {
                 }
             }
         } catch(_eShield) {}
+        }   // end if (!_sysNetClearAllInProgress)
         // PRIMARY store: localStorage (synchronous, fast, always available).
         // This is the ONLY source of truth for the page.
         localStorage.setItem(DB_KEY, JSON.stringify(items));
@@ -12861,11 +12871,19 @@ function isSystemProtectedGroup(g) {
     if (!g) return false;
     // گروه پیش‌فرض
     if (g.id === 'all') return true;
+    // 🔧 v289.96 (الزام کاربر: «امکان حذف گروه فوری و گروه‌های شبکه‌ای ایجاد
+    //   شده توسط کاربر را هم ... حذف کن»): گروه فوری نیز محافظت می‌شود.
+    if (g.id === 'urgent') return true;
     // گروه شبکه‌ای با کد سیستمی
     const nc = g.netCode;
     if (nc && typeof nc === 'string') {
+        // 🔧 v289.96: هر گروه شبکه‌ای (دارای netCode) محافظت می‌شود — هم سیستمی
+        //   (EVSRV/MVSRV) و هم گروه‌های شبکه‌ای ایجادشده توسط کاربر. این یعنی
+        //   هیچ گروه شبکه‌ای قابل حذف نیست (فقط می‌توان عضویت را ترک کرد).
         if (nc.indexOf('EVSRV-') === 0 || nc === 'EVSRV') return true;
         if (nc.indexOf('MVSRV-') === 0 || nc === 'MVSRV') return true;
+        // هر netCode دیگر = گروه شبکه‌ایِ کاربر → محافظت
+        return true;
     }
     // fallback: تشخیص از نام (در صورت نبود netCode)
     const nm = String(g.name || '');
@@ -12884,7 +12902,7 @@ function deleteGroup(id) {
     // 🔧 v289.95: محافظ مطلق — گروه‌های سیستمی (EVSRV/MVSRV) هرگز حذف نمی‌شوند.
     const _g = getGroups().find(function(g) { return g.id === id; });
     if (_g && typeof isSystemProtectedGroup === 'function' && isSystemProtectedGroup(_g)) {
-        showToast('⛔ گروه‌های «رویدادها» و «فیلم و سریال» سیستمی‌اند و قابل حذف نیستند');
+        showToast('⛔ گروه‌های «فوری»، «رویدادها»، «فیلم و سریال» و همهٔ گروه‌های شبکه‌ای قابل حذف نیستند — فقط گروه‌های محلی');
         return false;
     }
     let groups = getGroups();
@@ -14762,6 +14780,12 @@ function cancelGroupPicker() {
 // ────────────────────────────────────────────────────────────────────
 // ============ Group Delete Confirmation Flow (4 steps + task-fate) ============
 // State: which group is being deleted, which step we're on (1-4).
+// 🔧 v289.96: پرچم سراسری — وقتی «حذف همه تسک‌ها» روی گروه سیستمی در حال
+//   اجراست، سپرهای getDB (تزریق از cache) و setDB (بازگردانی آیتم‌های حذف‌شده)
+//   را موقتاً خاموش می‌کند. بدون این، setDB آیتم‌های سیستمیِ حذف‌شده را از
+//   نگارش قدیمیِ DB_KEY بازمی‌گرداند و «حذف نمی‌شوند». فقط در طول یک setDB
+//   فعال است و بلافاصله بعد از آن reset می‌شود.
+let _sysNetClearAllInProgress = false;
 let _groupDeleteTargetId = null;
 let _groupDeleteStep = 0;
 
@@ -14775,7 +14799,7 @@ function startGroupDeleteFlow(groupId) {
     //   سپر عمیق هم اضافه شد تا هیچ مسیر دیگری (broadcast، sync، کد قدیمی) نتواند
     //   آن‌ها را حذف کند.
     if (typeof isSystemProtectedGroup === 'function' && isSystemProtectedGroup(group)) {
-        showToast('⛔ گروه‌های «رویدادها» و «فیلم و سریال» سیستمی‌اند و قابل حذف نیستند');
+        showToast('⛔ گروه‌های «فوری»، «رویدادها»، «فیلم و سریال» و همهٔ گروه‌های شبکه‌ای قابل حذف نیستند — فقط گروه‌های محلی');
         return;
     }
     _groupDeleteTargetId = groupId;
@@ -15144,21 +15168,30 @@ async function executeClearAllTasks() {
             if (i.netCode === nc) return false;
             return true;
         });
-        setDB(newDb);
-        // cache محلی را هم پاک کن تا محتوای تازه جایگزین شود (نه cache قدیمی)
-        try { localStorage.removeItem('net_tasks_cache_' + nc); } catch(_eCc) {}
-        // pendDel را برای این کد پاک کن (تا sync آیتم‌های تازه را زنده ببیند)
+        // 🔧 v289.96: پرچم را روشن کن تا سپرهای setDB (بازگردانی) و getDB (تزریق
+        //   از cache) در طول پاکسازی خاموش باشند — وگرنه آیتم‌های سیستمی بلافاصله
+        //   بازمی‌گردند و «حذف نمی‌شوند». بعد از render خاموش می‌شود تا سرچ تازه
+        //   بدون مشکل populate کند.
+        _sysNetClearAllInProgress = true;
         try {
-            const _pend = netPendLoad();
-            const _pf = _pend.filter(function(p) { return !(p && p.kind === 'del' && p.code === nc); });
-            if (_pf.length !== _pend.length) netPendSave(_pf);
-        } catch(_ePd) {}
-        // بستن مودال + رندر فوری (گروه خالی دیده می‌شود)
-        closeModalByType('clearAllTasks');
-        navBack();
-        _clearAllTasksTargetId = null;
-        _clearAllTasksStep = 0;
-        try { render(); } catch(e) {}
+            setDB(newDb);
+            // cache محلی را هم پاک کن تا محتوای تازه جایگزین شود (نه cache قدیمی)
+            try { localStorage.removeItem('net_tasks_cache_' + nc); } catch(_eCc) {}
+            // pendDel را برای این کد پاک کن (تا sync آیتم‌های تازه را زنده ببیند)
+            try {
+                const _pend = netPendLoad();
+                const _pf = _pend.filter(function(p) { return !(p && p.kind === 'del' && p.code === nc); });
+                if (_pf.length !== _pend.length) netPendSave(_pf);
+            } catch(_ePd) {}
+            // بستن مودال + رندر فوری (گروه خالی دیده می‌شود)
+            closeModalByType('clearAllTasks');
+            navBack();
+            _clearAllTasksTargetId = null;
+            _clearAllTasksStep = 0;
+            try { render(); } catch(e) {}
+        } finally {
+            _sysNetClearAllInProgress = false;
+        }
         // ② tombstone سرور fire-and-forget (نه await) — ردیف‌های قدیمی movies-sync/ev-sync
         if (NET_STATE && NET_STATE.sb && !ghEnabled()) {
             try {
@@ -15273,7 +15306,7 @@ function deleteGroupRecord(id) {
     // 🔧 v289.95: محافظ مطلق — گروه‌های سیستمی (EVSRV/MVSRV) هرگز حذف نمی‌شوند.
     const _g = getGroups().find(function(g) { return g.id === id; });
     if (_g && typeof isSystemProtectedGroup === 'function' && isSystemProtectedGroup(_g)) {
-        showToast('⛔ گروه‌های «رویدادها» و «فیلم و سریال» سیستمی‌اند و قابل حذف نیستند');
+        showToast('⛔ گروه‌های «فوری»، «رویدادها»، «فیلم و سریال» و همهٔ گروه‌های شبکه‌ای قابل حذف نیستند — فقط گروه‌های محلی');
         return false;
     }
     let groups = getGroups();
@@ -18003,6 +18036,15 @@ function renderTasksView(groupId) {
             </div>
         `;
     } else if (!isDefaultGroup && !_isSystemNetGroup) {
+        // 🔧 v289.96 (الزام کاربر: «امکان حذف گروه فوری و گروه‌های شبکه‌ای ایجاد
+        //   شده توسط کاربر را هم از منوی همبرگری آن‌ها حذف کن»):
+        //   «حذف گروه» فقط برای گروه‌های محلیِ خالص (بدون netCode و نه urgent)
+        //   نشان داده می‌شود. گروه فوری (urgent) و گروه‌های شبکه‌ایِ کاربر
+        //   (هر گروهی با netCode که سیستمی نیست) دیگر قابل حذف نیستند — ولی
+        //   تنظیمات، بازگردانی ترتیب و حذف همه تسک‌ها باقی است.
+        const _isUrgentGroup = (group.id === 'urgent');
+        const _isUserNetGroup = !!(group.netCode && typeof group.netCode === 'string');
+        const _showDeleteGroup = !_isUrgentGroup && !_isUserNetGroup;
         menuHtml = `<button class="group-menu-btn" title="منوی گروه" onclick="event.stopPropagation(); toggleGroupMenu('${group.id}', this)">☰</button>`;
         dropdownHtml = `
             <div class="group-menu-dropdown" id="group-menu-${group.id}">
@@ -18015,11 +18057,12 @@ function renderTasksView(groupId) {
                 <div class="group-menu-divider"></div>
                 <button class="group-menu-item danger" onclick="closeGroupMenu(); startClearAllTasksFlow('${group.id}')">
                     <span class="menu-icon">🧹</span> حذف همه تسک‌های این گروه
-                </button>
+                </button>` +
+                (_showDeleteGroup ? `
                 <div class="group-menu-divider"></div>
                 <button class="group-menu-item danger" onclick="closeGroupMenu(); startGroupDeleteFlow('${group.id}')">
                     <span class="menu-icon">🗑</span> حذف گروه
-                </button>
+                </button>` : '') + `
             </div>
         `;
     } else if (!isDefaultGroup && _isSystemNetGroup) {
