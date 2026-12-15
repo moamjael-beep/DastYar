@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.91-2026-12-15-movies-auto-sync-like-events';
+const APP_VERSION = 'v289.92-2026-12-15-movies-mainview-filter-fix';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -17583,6 +17583,16 @@ function renderTasksView(groupId) {
             if (!i.netId) return true;
             // رویدادهای سروری (ev-sync) همیشه می‌مانند — نمایش عمومی
             if (isServerEvTask(i)) return true;
+            // 🔧 v289.92 (الزام کاربر: «هنوز منو و گروه فیلم و سریال با قطع نت
+            //   و قطع اتصال به سرور و هر کوفت و زهر ماری صفر می‌شود و در حافظه
+            //   محلی نیست یا اگر هست نمایش داده نمی‌شود»):
+            //   ریشه — فیلم/سریال (movies-sync) در فیلتر «همه کارها» حساب نمی‌شد.
+            //   isServerEvTask فقط ev-sync را شامل می‌شد، نه movies-sync را. پس
+            //   تسک‌های movies-sync (حتی وقتی در DB_KEY بودند) از «همه کارها»
+            //   فیلتر می‌شدند و کاربر می‌دید «گروه فیلم صفر شده». حالا مثل رویدادها
+            //   همیشه نمایش داده می‌شوند (نمایش عمومی — فقط‌خواندنی نیستند ولی در
+            //   «همه کارها» دیده می‌شوند).
+            if (isServerMovieTask(i)) return true;
             // تسک‌های شبکه‌ای: فقط اگر مسئول انجام (netAssigneeId) خود من باشم
             if ((i.netAssigneeId || '') === _myUidAll) return true;
             // در غیر این صورت (مسئول شخص دیگری است) — نشان نده
@@ -17602,6 +17612,7 @@ function renderTasksView(groupId) {
         items = items.filter(i => i.urgent == true && (
             !i.netId ||
             isServerEvTask(i) ||
+            isServerMovieTask(i) ||   // 🔧 v289.92: فیلم/سریال هم مثل رویدادها در «فوری» نمایش داده شود
             (i.netAssigneeId || '') === _myUid
         ));
     } else {
@@ -39181,6 +39192,18 @@ async function moviesRenderFromServer() {
         let rows = res.data.filter(function(t) { return !t.deleted; });
         // 🔧 v289.71: cache محلی را با دادهٔ موفق به‌روز کن
         if (rows.length) moviesSaveCache(res.data);
+        // 🔧 v289.92 (الزام کاربر: «هنوز منو و گروه فیلم و سریال ... صفر می‌شود
+        //   و در حافظه محلی نیست یا اگر هست نمایش داده نمی‌شود»):
+        //   ریشهٔ دوم — moviesRenderFromServer فقط cache (movies_cache_v1 +
+        //   net_tasks_cache_MVSRV-*) را پر می‌کرد ولی netSyncGroupTasks را صدا
+        //   نمی‌زد. در نتیجه آیتم‌ها وارد DB_KEY نمی‌شدند و در صفحهٔ اصلی
+        //   (renderTasksView که از DB_KEY می‌خواند) دیده نمی‌شدند — حتی اگر پنل
+        //   فیلم پر بود. حالا وقتی سرور دادهٔ موفق می‌دهد، هم cache پر می‌شود
+        //   و هم netSyncGroupTasks صدا زده می‌شود تا آیتم‌ها در DB_KEY قرار
+        //   بگیرند و در «همه کارها» و گروه MVSRV دیده شوند.
+        if (rows.length && typeof netSyncGroupTasks === 'function') {
+            try { netSyncGroupTasks({ code: myCode, name: (mvg.name || 'فیلم و سریال (شبکه‌ای)') }, res.data); } catch(eSt) {}
+        }
         // فیلتر
         if (_moviesFilter !== 'all') {
             rows = rows.filter(function(t) { return t.kind === _moviesFilter; });
@@ -39680,10 +39703,28 @@ async function moviesDelete(taskId) {
 //   اصلی است، تسک‌ها را دوباره sync کن تا تغییر دیده شود.
 async function moviesSyncMainIfNeeded() {
     try {
+        // 🔧 v289.92 (الزام کاربر: «هنوز منو و گروه فیلم و سریال ... صفر می‌شود»):
+        //   ریشه — این تابع اگر activeCode !== myCode بود early-return می‌کرد. ولی
+        //   بعد از v289.90، گروه‌های سیستمی (EVSRV/MVSRV) هرگز فعال نیستند (تگ
+        //   فعال پاک می‌شود). پس این تابع هیچ‌وقت اجرا نمی‌شد و UI اصلی بعد از
+        //   Done/Delete در پنل فیلم به‌روز نمی‌شد. حالا همیشه (بدون شرط فعال بودن):
+        //   ① تسک‌های MVSRV را از سرور sync کن (تا DB_KEY به‌روز شود)
+        //   ② render کن.
         const myCode = moviesGroupCode();
-        const activeCode = ((NET_STATE.group || netActiveGroup()) || {}).code;
-        if (activeCode !== myCode) return;
-        if (typeof netLoadTasks === 'function') { try { await netLoadTasks(); } catch(e) {} }
+        const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+        if (sb && typeof netSyncGroupTasks === 'function') {
+            const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+            const mvg = myGroups.find(function(g) { return g.code === myCode; });
+            if (mvg && mvg.id && mvg.id !== myCode) {
+                try {
+                    const res = await sb.from('net_tasks').select('*').eq('group_id', mvg.id)
+                        .order('created_at', { ascending: true });
+                    if (res && !res.error && res.data) {
+                        netSyncGroupTasks({ code: myCode, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, res.data);
+                    }
+                } catch(e) {}
+            }
+        }
         if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) {
             try { render(); } catch(e) {}
         }
