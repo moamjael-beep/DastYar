@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.102-2026-12-16-refresh-expired-anon-session-events-fix';
+const APP_VERSION = 'v289.103-2026-12-16-events-mirror-recovery-movies-sync-deploy';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -28023,6 +28023,35 @@ async function evSrvClientMirror() {
         const ag = NET_STATE.group || netActiveGroup();
         if (ag && ag.id === evg.id) {
             try { await netLoadTasks(); } catch(e) {}
+        }
+        // 🔧 v289.103 (الزام کاربر: «۷ مورد پیدا کرده ولی نمایش در گروه صفر است»):
+        //   recovery نهایی — دوباره تسک‌های آینهٔ alive را بشمار. اگر با وجود
+        //   evRows (مثلاً ۷)، alive=0 است (INSERT کلاینت به‌خاطر RLS روی
+        //   owner_id='ev-sync' شکست خورده، یا همه tombstone شده‌اند)،
+        //   EVSRV_LAST_KEY را پاک + evSrvInvoke را صدا بزن (TTL bypass) تا
+        //   ev-sync با service_role خودش mirrorTasks را بسازد (RLS را دور می‌زند).
+        //   ev-sync قطعاً deploy شده چون net_events را با ۷ ردیف پر کرده.
+        if (evRows.length > 0) {
+            try {
+                const _rc = await sb.from('net_tasks').select('id', { count: 'exact', head: true })
+                    .eq('group_id', evg.id).eq('owner_id', 'ev-sync').eq('deleted', false);
+                const _alive = (_rc && typeof _rc.count === 'number') ? _rc.count : 0;
+                if (_alive === 0) {
+                    console.warn('[evSrvClientMirror] alive mirror tasks = 0 (evRows=' + evRows.length + ') → forcing evSrvInvoke (server-side mirrorTasks, service_role)');
+                    try { localStorage.removeItem(EVSRV_LAST_KEY); } catch(_eLk) {}
+                    const _tnQ = (function(){ try { return localStorage.getItem(EV_TENNIS_NAME_KEY) || ''; } catch(e){ return ''; } })();
+                    const _snQ = (function(){ try { return localStorage.getItem(EV_WST_NAME_KEY) || ''; } catch(e){ return ''; } })();
+                    const _inv = await evSrvInvoke(_tnQ, _snQ);
+                    if (_inv && _inv.ok) {
+                        try { localStorage.setItem(EVSRV_LAST_KEY, JSON.stringify({ at: Date.now(), tennis: _tnQ, snooker: _snQ })); } catch(e) {}
+                        showToast('🛰️ رویدادها از سرور بازسازی شدند — در گروه «رویدادها (شبکه‌ای)» ببینید');
+                        if (ag && ag.id === evg.id) { try { await netLoadTasks(); } catch(e) {} }
+                    } else {
+                        console.warn('[evSrvClientMirror] recovery evSrvInvoke failed:', _inv && _inv.err);
+                        showToast('⚠️ ساخت آینه از سرور هم شکست خورد: ' + ((_inv && _inv.err) || 'نامشخص') + ' — کنسول (F12) را ببینید');
+                    }
+                }
+            } catch(_eR) { console.warn('[evSrvClientMirror] recovery threw:', _eR); }
         }
     } catch(e) {}
 }
