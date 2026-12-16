@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.98-2026-12-16-vafaei-snooker-client-fallback-past-match-auto-done';
+const APP_VERSION = 'v289.99-2026-12-16-clear-all-movie-cache-ev-tombstone-undelete';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15177,6 +15177,16 @@ async function executeClearAllTasks() {
             setDB(newDb);
             // cache محلی را هم پاک کن تا محتوای تازه جایگزین شود (نه cache قدیمی)
             try { localStorage.removeItem('net_tasks_cache_' + nc); } catch(_eCc) {}
+            // 🔧 v289.99 (الزام کاربر: «فیلم و سریال از حافظهٔ موقت برنگردد، از
+            //   سرور تازه بیاورد»): کشِ in-memory فیلم (_moviesClientCache، TTL
+            //   ۱۰دقیقه) + movies_cache_v1 را هم پاک کن تا بازگشتن پنل/رفرش، دادهٔ
+            //   تازه از سرور fetch کند (نه بازگردانی cache قدیمی). ریشه: قبلاً فقط
+            //   net_tasks_cache پاک می‌شد ولی _moviesClientCache زنده می‌ماند و
+            //   moviesFetchFromTmdbClient همان cache قدیمی را برمی‌گرداند.
+            try { if (typeof _moviesClientCache !== 'undefined') _moviesClientCache = null; } catch(_eMc) {}
+            try { if (typeof _moviesClientCacheTs !== 'undefined') _moviesClientCacheTs = 0; } catch(_eMc2) {}
+            try { if (typeof _moviesClientCacheFailed !== 'undefined') _moviesClientCacheFailed = false; } catch(_eMc3) {}
+            try { localStorage.removeItem('movies_cache_v1'); } catch(_eMc4) {}
             // pendDel را برای این کد پاک کن (تا sync آیتم‌های تازه را زنده ببیند)
             try {
                 const _pend = netPendLoad();
@@ -15247,6 +15257,10 @@ async function executeClearAllTasks() {
             _freshMsg = ' — رویدادهای تازه در حال بارگذاری...';
             try { localStorage.removeItem(EVSRV_LAST_KEY); } catch(_eLk) {}
             try { localStorage.setItem('evsrv_force_recreate', String(Date.now())); } catch(_eFr) {}
+            // 🔧 v289.99: throttle فallback اسنوکر سمت کلاینت را هم reset کن تا
+            //   بلافاصله پس از «حذف همه»، WST تازه fetch شود و tombstoneها UNDELETE
+            //   شوند (نه منتظر ۱۰ دقیقه).
+            try { localStorage.removeItem('_evSnookerClientTs'); } catch(_eSk) {}
             let _eAttempts = 0;
             const _tryEventsRefresh = function() {
                 _eAttempts++;
@@ -27475,7 +27489,20 @@ async function evSrvClientSnookerFallback() {
                 if (!!ex.done !== wantDone) patch.done = wantDone;
                 if (wantDone && !ex.completed_at) patch.completed_at = new Date().toISOString();
                 if (Object.keys(patch).length) { try { await sb.from('net_tasks').update(patch).eq('id', ex.id); } catch(e) {} }
-            } else if (!ex || (ex && ex.deleted && _forceRecreate)) {
+            } else if (ex && ex.deleted) {
+                // 🔧 v289.99: tombstone موجود را UNDELETE کن (نه INSERT) — INSERT با
+                //   UNIQUE(group_id, subgroup_id) تصادف می‌کرد (خطای 23505 بی‌صدا
+                //   swallow می‌شد) → مسابقه بازسازی نمی‌شد. رویدادهای سروری فقط از
+                //   طریق «حذف همه» tombstone می‌شوند (تک‌تکی قابل حذف نیستند —
+                //   evServerEvGuardToast) پس restore همیشه صحیح است.
+                try {
+                    await sb.from('net_tasks').update({
+                        deleted: false, title: want, deadline: c.deadline,
+                        done: wantDone, completed_at: wantDone ? new Date().toISOString() : null,
+                        updated_at: new Date().toISOString()
+                    }).eq('id', ex.id);
+                } catch(e) {}
+            } else if (!ex) {
                 try {
                     await sb.from('net_tasks').insert({
                         group_id: evg.id, title: want, deadline: c.deadline,
@@ -27853,12 +27880,20 @@ async function evSrvClientMirror() {
                     // 🔧 v289.95: اگر force-recreate فعال است (clear-all)، tombstone-only
                     //   را مثل «وجود ندارد» رفتار کن و mirror تازه بساز.
                     if (_forceRecreate) {
-                        newTasks.push({
-                            group_id: evg.id, title: want, deadline: dl || null,
-                            owner_id: 'ev-sync', owner_name: 'رویدادهای سروری',
-                            done: evMirrorDone(dl), completed_at: evMirrorDone(dl) ? new Date().toISOString() : null,
-                            deleted: false, subgroup_id: k
-                        });
+                        // 🔧 v289.99: UNDELETE کردن tombstone موجود (نه INSERT) —
+                        //   INSERT با UNIQUE(group_id, subgroup_id) تصادف می‌کرد (خطای
+                        //   23505 بی‌صدا در try/catch swallow می‌شد) → mirror بازسازی
+                        //   نمی‌شد و رویدادها پس از «حذف همه» برنمی‌گشتند. حالا
+                        //   tombstone را restore می‌کنیم (الگوی rebuildSysNetGroupAfterDelete).
+                        const _tb = ex[0];
+                        try {
+                            await sb.from('net_tasks').update({
+                                deleted: false, title: want, deadline: dl || null,
+                                done: evMirrorDone(dl), completed_at: evMirrorDone(dl) ? new Date().toISOString() : null,
+                                updated_at: new Date().toISOString()
+                            }).eq('id', _tb.id);
+                            upd++;
+                        } catch(e) {}
                         continue;
                     }
                     skipDeleted++; continue;   // کاربر حذف کرده — دوباره نمی‌سازیم
