@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.97-2026-12-16-events-movies-updates-fixed-multi-source-weather-aggregate-rain-radar-map';
+const APP_VERSION = 'v289.98-2026-12-16-vafaei-snooker-client-fallback-past-match-auto-done';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -27315,7 +27315,178 @@ async function evSrvBackgroundSync() {
         //    🔧 v289.29: همیشه اجرا شود، حتی اگر invoke fail شد (شاید رویدادهای
         //    قبلی در net_events هست و فقط تسک آینه ساخته نشده).
         await evSrvClientMirror();
+        // 🔧 v289.98 (الزام کاربر: «حسین وفایی برایش یک بازی جدید آمده ولی در
+        //   آپدیت نمی‌آید»): fallback مستقیم سمت کلاینت — اگر edge function هنوز
+        //   redeploy نشده (فیلتر قدیمیِ all-tokens دارد)، مسابقهٔ وفایی از قلم
+        //   می‌افتد. این تابع مستقیماً از WST (با زنجیرهٔ پراکسی CORS) می‌گیرد و
+        //   با فیلتر مقاوم (تطبیق surname) mirror task در net_tasks می‌سازد.
+        try { evSrvClientSnookerFallback(); } catch(_eSf) {}
     } catch(e) { EVSRV_LAST_ERR = 'bg: ' + String((e && e.message) || e); }
+}
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.98: fallback سمت کلاینت برای اسنوکر — مستقل از edge function.
+//   از WST (توسط زنجیرهٔ پراکسی CORS، مثل movies) فهرست تورنمنت‌ها + جزئیات
+//   را می‌گیرد، با فیلتر مقاومِ surname (آخرین توکن نام) و برای هر مسابقهٔ
+//   منطبق یک mirror task در net_tasks می‌سازد/به‌روز می‌کند (owner_id='ev-sync',
+//   subgroup_id=ev_key، persist=true). throttle: ۱۰ دقیقه. ev_key با فرمت سرور
+//   (src|date|time|query) ساخته می‌شود تا وقتی edge function بعداً redeploy شد،
+//   تسک موجود را به‌روز کند (نه تکرار). نمایش via نظرسنجی ۱۲ثانیه‌ای هم‌گام می‌شود.
+// ════════════════════════════════════════════════════════════════════
+async function evSrvClientSnookerFallback() {
+    const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+    if (!sb) return;
+    let snName = '';
+    try { snName = localStorage.getItem(EV_WST_NAME_KEY) || EV_WST_DEFAULT_NAME || ''; } catch(e) {}
+    if (!snName) return;
+    // throttle ۱۰ دقیقه
+    const _now = Date.now();
+    try { const _last = parseInt(localStorage.getItem('_evSnookerClientTs') || '0', 10); if (_last && (_now - _last) < 10 * 60 * 1000) return; } catch(e) {}
+    try { localStorage.setItem('_evSnookerClientTs', String(_now)); } catch(e) {}
+    const myCode = evSrvCode();
+    const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+    const evg = myGroups.find(function(g) { return g.code === myCode; });
+    if (!evg || !evg.id) return;
+    // ── زنجیرهٔ پراکسی CORS (مثل moviesFetchFromTmdbClient) ──
+    const _proxyPaths = function(directUrl) {
+        const urls = [{ url: directUrl, wrap: false }];
+        if (typeof resolveFnNameSync === 'function') {
+            try {
+                const fn = resolveFnNameSync('proxy');
+                const st = (typeof netSettings === 'function' && netSettings()) || null;
+                const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+                if (fn && sbUrl) urls.push({ url: sbUrl.replace(/\/$/,'') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(directUrl), wrap: false });
+            } catch(e) {}
+        }
+        urls.push({ url: 'https://api.allorigins.win/get?url=' + encodeURIComponent(directUrl), wrap: true });
+        urls.push({ url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(directUrl), wrap: false });
+        urls.push({ url: 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(directUrl), wrap: false });
+        return urls;
+    };
+    const _fetchJson = async function(directUrl) {
+        const paths = _proxyPaths(directUrl);
+        for (let i = 0; i < paths.length; i++) {
+            try {
+                const res = await fetch(paths[i].url, { method: 'GET' });
+                if (!res.ok) continue;
+                if (paths[i].wrap) {
+                    const w = await res.json();
+                    if (w && typeof w.contents === 'string') { try { return JSON.parse(w.contents); } catch(e) { continue; } }
+                    continue;
+                }
+                return await res.json();
+            } catch(e) {}
+        }
+        return null;
+    };
+    // ── tehranParts معادل (مرورگر Intl دارد) ──
+    const _tehranParts = function(utcIso) {
+        try {
+            const f = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Tehran', year:'numeric', month:'2-digit', day:'2-digit', hour:'2-digit', minute:'2-digit', hour12:false });
+            const p = {};
+            f.formatToParts(new Date(utcIso)).forEach(function(x){ p[x.type] = x.value; });
+            let h = parseInt(p.hour, 10); if (h === 24) h = 0;
+            return { date: p.year + '-' + p.month + '-' + p.day, time: String(h).padStart(2,'0') + ':' + p.minute };
+        } catch(e) { return null; }
+    };
+    const _normName = function(q) { return String(q||'').trim().toLowerCase().replace(/\s+/g,' '); };
+    const _d = new Date();
+    const yr = _d.getUTCFullYear(), mo = _d.getUTCMonth() + 1;
+    const curSeason = mo >= 6 ? yr : yr - 1;
+    const prevSeason = curSeason - 1;
+    const BASE = 'https://tournaments.snooker.web.gc.wstservices.co.uk/v2/';
+    try {
+        const [curRes, prevRes] = await Promise.all([_fetchJson(BASE + '?season=' + curSeason), _fetchJson(BASE + '?season=' + prevSeason)]);
+        const curItems = (curRes && curRes.data) || [];
+        const prevItems = (prevRes && prevRes.data) || [];
+        const byId = {};
+        curItems.concat(prevItems).forEach(function(t){ const id = String((t&&t.id)||''); if (id && !byId[id]) byId[id] = t; });
+        const nowMs = Date.now();
+        const sinceMs = nowMs - 30 * 86400000;
+        const mapped = Object.values(byId).map(function(t){ const a = (t.attributes)||{}; return { id:String(t.id||''), name:String(a.name||''), startDate:String(a.startDate||''), endDate:String(a.endDate||''), matchCount:a.matchCount||0 }; });
+        const withMatches = mapped
+            .filter(function(t){ return t.matchCount > 0 && t.id; })
+            .filter(function(t){ const ed = Date.parse(t.endDate); return !isNaN(ed) && ed >= sinceMs; })
+            .sort(function(a,b){ const da = Math.abs(Date.parse(a.startDate) - nowMs), db = Math.abs(Date.parse(b.startDate) - nowMs); return (isNaN(da)?1e15:da) - (isNaN(db)?1e15:db); })
+            .slice(0, 40);
+        if (!withMatches.length) return;
+        const toks = snName.toLowerCase().split(/\s+/).filter(Boolean);
+        const lastTok = toks.length ? toks[toks.length-1] : '';
+        const normQuery = _normName(snName);
+        const collected = [];
+        const seenMatch = {};
+        for (let ti = 0; ti < withMatches.length && collected.length < 30; ti++) {
+            const t = withMatches[ti];
+            try {
+                const det = await _fetchJson(BASE + t.id);
+                const ta = (det && det.data && det.data.attributes) || {};
+                const ms = ta.matches || [];
+                const tourName = ta.name || t.name;
+                for (let mi = 0; mi < ms.length; mi++) {
+                    const m = ms[mi];
+                    const nm = String(m.name || '').toLowerCase();
+                    const hp = m.homePlayer || {}, ap = m.awayPlayer || {};
+                    const surs = [String(hp.surname||'').toLowerCase(), String(ap.surname||'').toLowerCase()];
+                    const fulls = [((String(hp.firstName||'')+' '+String(hp.surname||'')).trim()).toLowerCase(), ((String(ap.firstName||'')+' '+String(ap.surname||'')).trim()).toLowerCase()];
+                    let _match = !!lastTok && (surs.some(function(s){ return s && s.indexOf(lastTok) >= 0; }) || fulls.some(function(f){ return f && f.indexOf(lastTok) >= 0; }));
+                    if (!_match && toks.length) _match = toks.every(function(tk){ return nm.indexOf(tk) >= 0; });
+                    if (!_match && toks.length) _match = fulls.some(function(f){ return f && toks.every(function(tk){ return f.indexOf(tk) >= 0; }); });
+                    if (toks.length && !_match) continue;
+                    const stRaw = String(m.startDateTime || '').replace(' ', 'T') + 'Z';
+                    const st = Date.parse(stRaw);
+                    if (isNaN(st)) continue;
+                    const status = String(m.status || '');
+                    if (status !== 'Scheduled' && status !== 'In Progress' && st < nowMs - 86400000) continue;
+                    const mid = String(m.matchID || '');
+                    if (mid && seenMatch[mid]) continue;
+                    if (mid) seenMatch[mid] = true;
+                    const tp = _tehranParts(new Date(st).toISOString());
+                    if (!tp) continue;
+                    const n1 = ((hp.firstName||'') + ' ' + (hp.surname||'')).trim();
+                    const n2 = ((ap.firstName||'') + ' ' + (ap.surname||'')).trim();
+                    const n1Match = lastTok && String(hp.surname||'').toLowerCase().indexOf(lastTok) >= 0;
+                    const n2Match = lastTok && String(ap.surname||'').toLowerCase().indexOf(lastTok) >= 0;
+                    let sFirst = n1, sSecond = n2;
+                    if (n2Match && !n1Match) { sFirst = n2; sSecond = n1; }
+                    const statusFa = (status === 'Completed') ? 'پایان‌یافته' : (status === 'In Progress') ? 'در حال اجرا' : (status === 'Scheduled') ? 'برنامه‌ریزی‌شده' : '';
+                    const subParts = [String(tourName||''), m.round ? String(m.round) : '', statusFa].filter(Boolean);
+                    const evKey = 'wst.tv|' + tp.date + '|' + tp.time + '|' + normQuery.slice(0, 60);
+                    const dl = tp.date + 'T' + tp.time + ':00+03:30';
+                    collected.push({ evKey: evKey, title: '🎱 اسنوکر: ' + sFirst + ' — ' + sSecond, sub: subParts.join(' | '), deadline: dl, isPast: (Date.now() >= st + 12 * 3600 * 1000) });
+                }
+            } catch(e) {}
+        }
+        if (!collected.length) return;
+        // ── mirror tasks در net_tasks بساز/به‌روز (مثل evSrvClientMirror) ──
+        const tkRes = await sb.from('net_tasks').select('id,subgroup_id,done,deleted,title,deadline,completed_at')
+            .eq('group_id', evg.id).eq('owner_id', 'ev-sync').limit(500);
+        const existing = {};
+        if (tkRes && tkRes.data) { tkRes.data.forEach(function(t){ const k = String(t.subgroup_id||''); if (k) existing[k] = t; }); }
+        let _forceRecreate = false;
+        try { _forceRecreate = !!localStorage.getItem('evsrv_force_recreate'); } catch(e) {}
+        for (let i = 0; i < collected.length; i++) {
+            const c = collected[i];
+            const ex = existing[c.evKey];
+            const want = evMirrorText({ title: c.title, sub: c.sub, time: '', dateJ: '' });
+            const wantDone = c.isPast;
+            if (ex && !ex.deleted) {
+                const patch = {};
+                if (String(ex.title || '') !== want) patch.title = want;
+                if (String(ex.deadline || '').slice(0,16) !== String(c.deadline || '').slice(0,16)) patch.deadline = c.deadline;
+                if (!!ex.done !== wantDone) patch.done = wantDone;
+                if (wantDone && !ex.completed_at) patch.completed_at = new Date().toISOString();
+                if (Object.keys(patch).length) { try { await sb.from('net_tasks').update(patch).eq('id', ex.id); } catch(e) {} }
+            } else if (!ex || (ex && ex.deleted && _forceRecreate)) {
+                try {
+                    await sb.from('net_tasks').insert({
+                        group_id: evg.id, title: want, deadline: c.deadline,
+                        owner_id: 'ev-sync', owner_name: 'رویدادهای سروری',
+                        done: wantDone, completed_at: wantDone ? new Date().toISOString() : null,
+                        deleted: false, persist: true, subgroup_id: c.evKey
+                    });
+                } catch(e) {}
+            }
+        }
+    } catch(e) {}
 }
 // 🔧 v289.28: mirror سمت کلاینت — مستقل از service_role سرور.
 //   رویدادهای این کاربر (group_code=evSrvCode) را می‌خواند و برای هر کدام که
@@ -29669,6 +29840,15 @@ function netDedupServerRows(g, tasks) {
 }
 // BA-237: دریافت تسک‌های همهٔ گروه‌ها + به‌روزرسانی نام/سازنده و هم‌گام‌سازی
 async function netLoadTasksAll() {
+    // 🔧 v289.98 (الزام کاربر: «آخرین بازی حسین وفایی که از آن گذشته ... به عنوان
+    //   انجام نشده مانده چون سرور دیگر آن را بعد از ۱۲ ساعت بررسی نمیکند»):
+    //   پویش محلیِ «انجام‌شدهٔ خودکار» — مستقل از سرور (حتی آفلاین). تسک‌های آینهٔ
+    //   رویداد سروری (owner_id='ev-sync') که سررسیدشان >۱۲ ساعت گذشته و هنوز
+    //   done نیستند، محلی «انجام‌شده» علامت‌گذاری می‌شوند. ریشه: سرور بعد از ۲۴
+    //   ساعت ردیف net_events را پاک می‌کند (cleanupPast) و دیگر تسک را در
+    //   mirrorTasks بررسی نمی‌کند → تسک محلیِ بازیابی‌شده از بک‌آپ گیر می‌کند.
+    //   این پویش مستقل از وجود ردیف در سرور است و throttle ۶۰ثانیه‌ای دارد.
+    try { netAutoDonePastEventMirrors(); } catch(_eAd) {}
     const list = netMyGroups();
     if (!list.length) return;
     if (ghEnabled()) {
@@ -29757,6 +29937,47 @@ async function netLoadTasksAll() {
             netSyncGroupTasks(g, rows);
         } catch(e) {}
     }
+}
+// 🔧 v289.98 (الزام کاربر: مسابقهٔ گذشتهٔ حسین وفایی «انجام‌نشده» مانده): پویش
+//   محلی — تسک‌های آینهٔ رویداد سروری (netOwnerId='ev-sync') که سررسیدشان >۱۲
+//   ساعت گذشته و هنوز done نیستند را محلی «انجام‌شده» می‌کند. مستقل از سرور
+//   (سرور بعد از ۲۴ ساعت ردیف را پاک می‌کند و دیگر بررسی نمی‌کند — ولی تسک
+//   محلی باقی می‌ماند). throttle: نهایتاً هر ۶۰ ثانیه.
+let _netAutoDoneLastRun = 0;
+function netAutoDonePastEventMirrors() {
+    try {
+        const _now = Date.now();
+        if (_now - _netAutoDoneLastRun < 60000) return;
+        _netAutoDoneLastRun = _now;
+        const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+        if (!items.length) return;
+        let changed = false;
+        const _cut = _now - 12 * 3600 * 1000;   // ۱۲ ساعت پیش
+        for (let i = 0; i < items.length; i++) {
+            const it = items[i];
+            if (!it) continue;
+            // فقط تسک‌های آینهٔ رویدادهای سروری (EVSRV + owner ev-sync)
+            const _isEvMirror = (it.netOwnerId === 'ev-sync')
+                || (it.owner_id === 'ev-sync')
+                || (it.netCode && String(it.netCode).indexOf('EVSRV') === 0 && it.netId);
+            if (!_isEvMirror) continue;
+            if (it.done === true || it.cancelled === true) continue;
+            if (!it.deadline) continue;
+            const st = evMirrorDeadlineTs(it.deadline);
+            if (isNaN(st)) continue;
+            if (st <= _cut) {
+                it.done = true;
+                it.completedAt = it.completedAt || new Date(_now).toISOString();
+                changed = true;
+            }
+        }
+        if (changed) {
+            localStorage.setItem(DB_KEY, JSON.stringify(items));
+            if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) {
+                try { render(); } catch(e) {}
+            }
+        }
+    } catch(e) {}
 }
 // BA-237: نظرسنجی سبک ۲۰ ثانیه‌ای برای هم‌گام ماندن همهٔ گروه‌ها (Supabase)
 let netGroupPoll = null;
