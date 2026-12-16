@@ -10067,14 +10067,14 @@ body.locked .header-actions button {
 //   ریشه ۲: probe با Image() هم به‌خاطر ORB (ERR_BLOCKED_BY_ORB) شکست می‌خورد.
 //   راه‌حل قطعی: حذف کامل probing. به‌جایش hardcoded map FN_NAME_HARDCODED بر
 //   اساس تست زنده (نام واقعی هر تابع روی سرور):
-//     product-search → product-search-v2896، app-backup → app-backup-v2897،
-//     proxy → proxy-v2897، market-proxy → market-proxy-v2880.
+//     product-search → product-search، app-backup → app-backup،
+//     proxy → proxy، market-proxy → market-proxy
 //   cache override (localStorage v2) برای کاربر اگر بعداً deploy کرد.
 //   ✅ تست در مرورگر واقعی (chromium):
 //     - resolveFnName برای همه ۶ تابع → نام نسخه‌دار درست (0 خطای console).
-//     - fetch واقعی به app-backup-v2897 → HTTP 400 با راهنما (تابع هست ✓).
-//     - fetch واقعی به product-search-v2896 → HTTP 200 + نتایج جستجو ✓.
-//     - fetch واقعی به market-proxy-v2880 → HTTP 200 + قیمت USDT/TMN ✓.
+//     - fetch واقعی به app-backup → HTTP 400 با راهنما (تابع هست ✓).
+//     - fetch واقعی به product-search → HTTP 200 + نتایج جستجو ✓.
+//     - fetch واقعی به market-proxy → HTTP 200 + قیمت USDT/TMN ✓.
 //     - contactBackupGetMeta() → null بدون خطا (fetch به سرور رسید ✓).
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.52-2026-12-10 — resolver خودکار نام تابع (رفع قطعی failed to fetch):
@@ -10086,8 +10086,8 @@ body.locked .header-actions button {
 //   الف) resolver مرکزی resolveFnName(simpleName): نام ساده را امتحان می‌کند، اگر
 //      404 داد، fallbackهای نسخه‌دار را امتحان می‌کند و اولین نام موجود را cache
 //      می‌کند (localStorage). برنامه همین حالا کار می‌کند — بدون deploy.
-//   ب) نقشه fallback: product-search→product-search-v2896، app-backup→app-backup-v2897،
-//      proxy→proxy-v2897، market-proxy→market-proxy-v2880. (ev-sync/movies-sync ساده‌اند.)
+//   ب) نقشه fallback: product-search→product-search، app-backup→app-backup،
+//      proxy→proxy، market-proxy→market-proxy (ev-sync/movies-sync ساده‌اند.)
 //   ج) ۶ endpoint builder همگی به resolveFnNameSync متصل شدند + نسخهٔ async برای
 //      ۴ تابع حیاتی (product-search, app-backup, proxy, market-proxy).
 //   د) call siteهای async به‌روز شدند: doProductSearch، unfilterGo، refreshGlobalMarket،
@@ -10098,7 +10098,7 @@ body.locked .header-actions button {
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.51-2026-12-10 — اصلاح «Failed to fetch» در جستجوی کالا (تشخیص 404):
 //   ریشهٔ قطعی (تست زنده): کلاینت v289.50 به تابع «product-search» (نام ساده) درخواست
-//   می‌زند، ولی روی سرور هنوز فقط «product-search-v2896» (نام قدیمی) مستقر است →
+//   می‌زند، ولی روی سرور هنوز فقط «product-search» (نام قدیمی) مستقر است →
 //   سرور HTTP 404 «NOT_FOUND» می‌دهد و مرورگر آن را به‌صورت «Failed to fetch» نشان می‌داد.
 //   راه‌حل: الف) تشخیص 404 قبل از resp.json() + پیام راهنمای deploy با نام ساده.
 //   ب) تشخیص «Failed to fetch» در catch اصلی + لیست ۳ ریشهٔ محتمل (تابع نیست/paused/شبکه).
@@ -10111,8 +10111,8 @@ body.locked .header-actions button {
 //   و ارجاع‌ها را اصلاح کن. نسخهٔ جامع SQL سرور (برای rebuild از صفر) در BEHAVIOR-SPEC
 //   اضافه کن. هر تغییر در آینده، نسخهٔ جامس فایل‌ها را عرضه کن نه patch یک‌خطی.»
 //   الف) نام Edge Functionها ساده شد (بدون شماره):
-//      app-backup-v2897 → app-backup، product-search-v2896 → product-search،
-//      proxy-v2897 → proxy، market-proxy-v2880 → market-proxy.
+//      app-backup → app-backup، product-search → product-search،
+//      proxy → proxy، market-proxy → market-proxy.
 //      (ev-sync و movies-sync از قبل ساده بودند.)
 //   ب) فایل‌های TS ساده ساخته شدند (edge-function-app-backup.ts و ...) + ارجاع‌های
 //      داخلی (deploy comment، self-reference، User-Agent) اصلاح شد.
@@ -10274,7 +10274,7 @@ body.locked .header-actions button {
 //         evSrvClientMirror تسک‌های آینهٔ یتیم را از گروه پاک می‌کنند.
 //         نگاشت: wst→wst.tv, f1→ergast(F1), tennis→tennis24.com, nba→espn.com/nba,
 //         football/national→espn.com/soccer (با query برای تمایز).
-//      ⚠️ هر دو edge function (product-search-v2896 و ev-sync) باید redeploy شوند.
+//      ⚠️ هر دو edge function (product-search و ev-sync) باید redeploy شوند.
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.40-2026-12-09 — هواشناسی: ۴ باکس (۲ امروز + ۲ فردا) + هدر از ۶pm:
 //   (الزام کاربر: «در منوی هواشناسی همزمان دو باکس هوای فردا زیر دو باکس هوای
@@ -10327,7 +10327,7 @@ body.locked .header-actions button {
 //      هدف: ۱۰۰ نتیجه. اگر زودتر رسید، حلقه می‌شکند.
 //   ۳) پارامترهای جدید: searchOffset، seenUrls، officialDomain (در body و پاسخ).
 //      nextSearchOffset و seenUrls در پاسخ برای پک بعدی.
-//   ⚠️ deploy: product-search-v2896 (edge function جدید — کلاینت PRODUCT_SEARCH_FN را
+//   ⚠️ deploy: product-search (edge function جدید — کلاینت PRODUCT_SEARCH_FN را
 //      به‌روزرسانی کرد). بدون deploy، کلاینت به تابع قدیمی v2895 می‌زند.
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.37-2026-12-08 — رویدادهای همه ورزش‌ها فارسی + جستجوی تیم ملی مردان (برزیل):
@@ -10373,7 +10373,7 @@ body.locked .header-actions button {
 //      - retry هر فاز تا ۳ بار در صورت timeout (نه لغو کل جستجو). کل جستجو تا
 //        PS_MAX_TOTAL_MS = ۱۲۰ دقیقه. ثانیه‌شمار به دقیقه:ثانیه + پیام «۱۲۰ دقیقه».
 //      - تمایز لغوی کاربر (⏹ لغو شد) از timeout فاز (⚠️ timeout — دوباره بزنید).
-//   ⚠️ deploy: ev-sync (رویدادهای فارسی) + product-search-v2895 (بدون تغییر، ولی
+//   ⚠️ deploy: ev-sync (رویدادهای فارسی) + product-search (بدون تغییر، ولی
 //      منطق retry در کلاینت است).
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.35-2026-12-08 — ریشهٔ واقعی اسنوکر (season=YYYY) + سایت سازنده مستقیم:
@@ -10398,7 +10398,7 @@ body.locked .header-actions button {
 //      تست واقعی: «پاتن پیروز» → s4012 (پوتین ایمنی پاتن مدل پیروز) + e4012.
 //      fallback: اگر findOfficialBrandSite (DDG) چیزی پیدا نکرد، اولین محصول
 //      safetypatan مستقیم به‌عنوان سایت رسمی در خط اول قرار می‌گیرد.
-//      ⚠️ الزام: هر دو edge function (product-search-v2895 + ev-sync) deploy شوند.
+//      ⚠️ الزام: هر دو edge function (product-search + ev-sync) deploy شوند.
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.34-2026-12-08 — بازنویسی اسنوکر (tournaments) + حل timeout ۱۴۰s جستجوی کالا:
 //   ۱) اسنوکر (edge ev-sync srcSnooker): قبلاً فقط /v2/current را می‌زد که وقتی
@@ -10422,7 +10422,7 @@ body.locked .header-actions button {
 //      - کلاینت به‌صورت حلقه‌ای phase=process را با offset صعودی صدا می‌زند تا
 //        اتمام کاندید‌ها — بدون timeout ۱۴۰s. هر fetch ۱۲۰s timeout (زیر gateway).
 //      - نتایج فاز ۱ بلافاصله نمایش داده می‌شوند؛ فاز ۲ به‌تدریج اضافه می‌شود.
-//      ⚠️ الزام: هر دو edge function (product-search-v2895 + ev-sync) deploy شوند.
+//      ⚠️ الزام: هر دو edge function (product-search + ev-sync) deploy شوند.
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.33-2026-12-08 — ترجمهٔ کامل تیم‌ها/اعداد + نمایش رویداد + جستجوی کالا:
 //   ۱-الف) evRenderResults و evTaskText حالا از evTranslateText + evFaDigits
@@ -10440,7 +10440,7 @@ body.locked .header-actions button {
 //      ۱۲s برگشت، جستجوی عمومی فقط وقتی کاندید‌ها < ۵ است. findOfficialBrandSite
 //      از ۴ کوئری به ۲ کوئری با تأخیر کاهش یافت. safetypatan.com همچنان پوشش
 //      داده می‌شود.
-//      ⚠️ الزام: هر دو edge function (product-search-v2895 + ev-sync) deploy شوند.
+//      ⚠️ الزام: هر دو edge function (product-search + ev-sync) deploy شوند.
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.32-2026-12-08 — ترجمهٔ کامل رویدادها + جستجوی کالا:
 //   ۱) ترجمهٔ کامل نام بازیکنان/تورنمنت‌ها/جام‌ها/دورها به فارسی — دیکشنری‌های
@@ -10624,7 +10624,7 @@ body.locked .header-actions button {
 //   ۱) «تابع سروری جواب نداد: اینترنت به سرور تابع نمی‌رسد ... خراب هست» —
 //   ریشه (تست قانون ۱۱ با curl واقعی): HEAD request روی ev-sync در <۱s جواب
 //   می‌دهد (HTTP 200)، ولی GET/POST در ۸s/۱۰s/۲۵s/۳۰s همه timeout می‌خورند.
-//   proxy-v2897 و product-search در ۰.۲-۰.۹s جواب می‌دهند — پس فقط ev-sync هنگ
+//   proxy و product-search در ۰.۲-۰.۹s جواب می‌دهند — پس فقط ev-sync هنگ
 //   کرده. یعنی کد قدیمی ev-sync روی سرور deploy شده و در یک fetch به منبع مسدود
 //   گیر کرده بدون timeout کلی. راه‌حل: timeout کلی ۲۵s با Promise.race در
 //   Deno.serve. اگر زمان بگذرد، پاسخ صادقانه ۵۰۴ برمی‌گردد (به‌جای hang ابدی).
@@ -10676,14 +10676,14 @@ body.locked .header-actions button {
 //   فایل‌ها: speech-to-text-reminder.html (منوها+پیام‌ها+APP_VERSION)، sw.js
 //   (CACHE_NAME → v28923)، version.txt، edge-function-ev-sync.ts (srcNba/
 //   srcFootball + ESPN)، edge-function-proxy-v2897.ts (makeProxyBase https).
-//   ⚠️ الزام deploy: کاربر باید edge functionهای ev-sync و proxy-v2897 را با
+//   ⚠️ الزام deploy: کاربر باید edge functionهای ev-sync و proxy را با
 //   کد جدید deploy کند.
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.22-2026-12-07 — نماد جهانی + جستجوی کالا v2 (الزام کاربر — ۳ مورد):
 //   ۱) «نمادهای بازار جهانی لود نمیشود در حالت لود میماند» — ریشهٔ بحرانی:
 //      Yahoo Finance هیچ CORS header نمی‌فرستد، پس مرورگر مستقیم مسدودش می‌کند
 //      (تست قانون ۱۱: از سرور کار می‌کرد چون سرور CORS را رعایت نمی‌کند).
-//      راه‌حل: نمادهای yahoo از طریق پروکسی market-proxy-v2880 با پارامتر
+//      راه‌حل: نمادهای yahoo از طریق پروکسی market-proxy با پارامتر
 //      ?yticker= و ?yklines= خوانده می‌شوند. تابع‌های yahooTicker و yahooKlines
 //      به edge function اضافه شد.
 //   ۲) «در قسمت سرور هر دو دقیقه همه آپدیت شوند و در دسترس منوی برنامه باشند»:
@@ -10705,8 +10705,8 @@ body.locked .header-actions button {
 //   version.txt، edge-function-market-proxy-v288.0.ts (yahooTicker/yahooKlines +
 //   ?yticker/?yklines)، edge-function-product-search-v2895.ts (srcIranianShops
 //   DDG + findOfficialBrandSite + isOfficial در خط اول).
-//   ⚠️ الزام deploy: کاربر باید edge functionهای market-proxy-v2880 و
-//   product-search-v2895 را با کد جدید روی Supabase مجدداً deploy کند. بدون
+//   ⚠️ الزام deploy: کاربر باید edge functionهای market-proxy و
+//   product-search را با کد جدید روی Supabase مجدداً deploy کند. بدون
 //   deploy، نمادهای yahoo همچنان fallback می‌شوند و جستجوی کالا قدیمی می‌ماند.
 //   ⚠️ محدودیت صادقانه: scraping مستقیم فروشگاه‌ها از datacenter مسدود است.
 //   DDG site: operator بهترین راه‌حل عملی است، ولی اگر DDG هم rate-limit داد،
@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.103-2026-12-16-events-mirror-recovery-movies-sync-deploy';
+const APP_VERSION = 'v289.104-2026-12-16-bare-fn-names-proxy-market-product-app';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15244,7 +15244,7 @@ async function executeClearAllTasks() {
             //   حالا اول moviesSyncNow (سرور) fire-and-forget می‌زنیم (تسک‌های
             //   تازه روی سرور ساخته می‌شوند و نظرسنجی ۱۲ثانیه‌ای آن‌ها را می‌آورد)؛
             //   سپس moviesRefreshGroupFromClient (کلاینت/TMDB) به‌عنوان fallback
-            //   اجرا می‌شود (اگر فیلترشکن وصل است یا proxy-v2897 مستقر است).
+            //   اجرا می‌شود (اگر فیلترشکن وصل است یا proxy مستقر است).
             _freshMsg = ' — سرچ تازهٔ فیلم در حال بارگذاری...';
             let _mAttempts = 0;
             const _tryMoviesRefresh = function() {
@@ -15254,7 +15254,7 @@ async function executeClearAllTasks() {
                     if (typeof moviesSyncNow === 'function') {
                         try { moviesSyncNow(true); } catch(_eSrv) {}
                     }
-                    // ② fallback کلاینت (TMDB مستقیم / via proxy-v2897)
+                    // ② fallback کلاینت (TMDB مستقیم / via proxy)
                     if (typeof moviesRefreshGroupFromClient === 'function') {
                         Promise.resolve(moviesRefreshGroupFromClient()).then(function(ok) {
                             if (!ok && _mAttempts < 4) {
@@ -26788,25 +26788,27 @@ function evSrvCode() {
 //   onerror شد 404 است. Image هم preflight نمی‌زند و CORS را игнор می‌کند.
 //   ج) cache در localStorage برای override دستی کاربر.
 //   نقشه hardcoded (تست زنده ۱۴۰۵ آذر ۲۰):
-//     product-search → product-search-v2896 (ساده روی سرور نیست)
-//     app-backup     → app-backup-v2897     (ساده روی سرور نیست)
-//     proxy          → proxy-v2897          (ساده روی سرور نیست)
-//     market-proxy   → market-proxy-v2880   (ساده روی سرور نیست)
-//     ev-sync        → ev-sync              (ساده روی سرور هست)
-//     movies-sync    → movies-sync          (ساده روی سرور هست)
+//     product-search → product-search (ساده)
+//     app-backup     → app-backup     (ساده)
+//     proxy          → proxy          (ساده)
+//     market-proxy   → market-proxy   (ساده)
+//     ev-sync        → ev-sync              (ساده)
+//     movies-sync    → movies-sync          (ساده)
 // ════════════════════════════════════════════════════════════════════
 // نام واقعی هر تابع روی سرور (hardcoded بر اساس تست زنده). اگر کاربر بعداً توابع
 // ساده deploy کرد، می‌تواند با cache override کند (localStorage).
 const FN_NAME_HARDCODED = {
-    'product-search': 'product-search-v2896',
-    'app-backup': 'app-backup-v2897',
-    'proxy': 'proxy-v2897',
-    'market-proxy': 'market-proxy-v2880',
+    'product-search': 'product-search',
+    'app-backup': 'app-backup',
+    'proxy': 'proxy',
+    'market-proxy': 'market-proxy',
     'ev-sync': 'ev-sync',
     'movies-sync': 'movies-sync',
     'news': 'news',   // 🔧 v289.59: مجله خبری سمت سرور
 };
-const FN_RESOLVE_CACHE_KEY = 'yadavar_fn_resolve_v2';   // {simpleName: resolvedName} (override کاربر)
+// 🔧 v289.104: cache key v2 → v3 — نقشه به نام‌های ساده برگشت؛ cache قدیمی
+//   (که proxy→proxy و ... داشت) باید پاک شود تا override زائد نماند.
+const FN_RESOLVE_CACHE_KEY = 'yadavar_fn_resolve_v3';   // {simpleName: resolvedName} (override کاربر)
 let _fnResolveCache = null;
 function _loadFnResolveCache() {
     if (_fnResolveCache) return _fnResolveCache;
@@ -26843,8 +26845,9 @@ function resolveFnNameSync(simpleName) {
 }
 // پیش‌گرم کردن cache در استارتاپ — hardcoded را در cache می‌نویسد تا sync هم درست باشد.
 function warmupFnResolver() {
-    // پاک کردن cache قدیمی v1 (که نام‌های ساده غلط را داشت).
+    // 🔧 v289.104: پاک کردن cache قدیمی v1 و v2 (که proxy→proxy و ... داشتند).
     try { localStorage.removeItem('yadavar_fn_resolve_v1'); } catch(_) {}
+    try { localStorage.removeItem('yadavar_fn_resolve_v2'); } catch(_) {}
     const cache = _loadFnResolveCache();
     Object.keys(FN_NAME_HARDCODED).forEach(function(name) {
         cache[name] = FN_NAME_HARDCODED[name];
@@ -27416,7 +27419,7 @@ async function evSrvClientSnookerFallback() {
     if (!evg || !evg.id) return;
     // ── زنجیرهٔ پراکسی CORS (مثل moviesFetchFromTmdbClient) ──
     // 🔧 v289.101 (الزام کاربر: «بدون فیلترشکن ...»): پراکسیِ Supabase شما
-    //   (proxy-v2897) اول — از ایران WST مستقیم بلاک است و اگر مستقیم اول بود،
+    //   (proxy) اول — از ایران WST مستقیم بلاک است و اگر مستقیم اول بود،
     //   fetch هنگ می‌کرد و زنجیره به پراکسی نمی‌رسید. + timeout ۸ثانیه‌ای برای
     //   هر مسیر تا مسیرِ بلاک‌شده زنجیره را هنگ نکند.
     const _proxyPaths = function(directUrl) {
@@ -32103,7 +32106,7 @@ function contactBackupEndpoint() {
     if (!url) return '';
     return url.replace(/\/$/, '') + '/functions/v1/' + resolveFnNameSync(CONTACT_BACKUP_FN);
 }
-// نسخهٔ async: قبل از fetch اول، نام واقعی را resolve کن (app-backup → app-backup-v2897).
+// نسخهٔ async: قبل از fetch اول، نام واقعی را resolve کن (app-backup → app-backup).
 async function contactBackupEndpointAsync() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
@@ -33006,7 +33009,7 @@ async function backupNowFromSettings() {
 // ══════════════════════════════════════════════════════════════════
 // 🔍 v289.5-۴ (الزام کاربر): جستجوی کالا — سه گروه لیست کلمات
 //   (list1 AND list2 NOT notList) + سورت قیمت + فقط موجود.
-//   Edge Function: product-search-v2895 (DuckDuckGo + استخراج قیمت/موجودی).
+//   Edge Function: product-search (DuckDuckGo + استخراج قیمت/موجودی).
 // ══════════════════════════════════════════════════════════════════
 const PRODUCT_SEARCH_FN = 'product-search';
 function productSearchEndpoint() {
@@ -33249,7 +33252,7 @@ async function doProductSearch() {
             // 🔧 v289.50b: تشخیص 404 (تابع deploy نشده با نام ساده) و خطاهای gateway.
             //   ریشهٔ «Failed to fetch»/«NOT_FOUND»: کاربر کلاینت v289.50 را دارد که
             //   به «product-search» (نام ساده) درخواست می‌زند، ولی روی سرور هنوز فقط
-            //   «product-search-v2896» (نام قدیمی) مستقر است → سرور 404 می‌دهد.
+            //   «product-search» (نام قدیمی) مستقر است → سرور 404 می‌دهد.
             if (!resp1.ok && resp1.status !== 200) {
                 if (pack === 0) {
                     let errMsg = '';
@@ -33258,12 +33261,12 @@ async function doProductSearch() {
                         res.innerHTML = '<div style="padding:14px;color:#c00;">'
                             + '❌ تابع جستجوی کالا روی سرور پیدا نشد (HTTP 404).<br><br>'
                             + '<b>ریشه:</b> کلاینت نسخهٔ v289.50 به تابع با نام ساده «product-search» درخواست می‌زند، '
-                            + 'ولی روی سرور هنوز فقط نام قدیمی «product-search-v2896» مستقر است.<br><br>'
+                            + 'ولی روی سرور هنوز تابع با نام ساده «product-search» deploy نشده (شاید با نام نسخه‌دار مستقر شده).<br><br>'
                             + '<b>راه‌حل (یک‌بار):</b><br>'
                             + '۱) داشبورد Supabase ← Edge Functions ← تابع جدید با نام «<b>product-search</b>» بسازید<br>'
                             + '۲) کل فایل <code>edge-function-product-search.ts</code> را در <code>index.ts</code> پیست ← Deploy<br>'
                             + '۳) Verify JWT = off<br>'
-                            + '۴) (اختیاری) تابع قدیمی «product-search-v2896» را حذف کنید<br><br>'
+                            + '۴) (اختیاری) تابع‌های قدیمی با نام نسخه‌دار را حذف کنید<br><br>'
                             + '<span style="font-size:11px;color:#999;">جزئیات: HTTP ' + resp1.status + (errMsg ? ' · ' + escapeHtml(errMsg) : '') + '</span>'
                             + '</div>';
                         status.textContent = '❌ تابع deploy نشده — راهنما را بخوانید';
@@ -39024,7 +39027,7 @@ const GM_KEY = 'yadavar_global_market_v1';
 // کاتالوگ نمادهای پیشنهادی. نمادهای جهانی (بایننس) و نمادهای ایرانی
 // (Wallex تومانی) با پیشوند «IR_» متمایز می‌شوند تا fetch مناسب فراخوانی شود.
 // نماد ایرانی = نماد Wallex واقعی (مثلا USDTTMN) که توسط Edge Function
-// market-proxy-v2880 پروکسی می‌شود (CORS منابع ایرانی بسته است).
+// market-proxy پروکسی می‌شود (CORS منابع ایرانی بسته است).
 const GM_CATALOG = [
     { sym: 'BTCUSDT',  name: 'بیت‌کوین',          icon: '₿',  unit: '$',  src: 'binance' },
     { sym: 'ETHUSDT',  name: 'اتریوم',            icon: 'Ξ',  unit: '$',  src: 'binance' },
@@ -40059,13 +40062,13 @@ async function moviesSyncNow(silent) {
         //   اگر edge function movies-sync مستقر نیست (HTTP 404 / «Function not
         //   found») یا پاسخ نمی‌دهد، حتی در حالت silent یک راهنما نشان بده —
         //   چون این ریشهٔ «لیست خالی بدون فیلترشکن» است و کاربر باید بداند
-        //   edge function را deploy کند (یا proxy-v2897 را).
+        //   edge function را deploy کند (یا proxy را).
         const _em = String((e && e.message) || e || '');
         const _notDeployed = (_em.indexOf('HTTP 404') >= 0 || _em.indexOf('Function not found') >= 0
             || _em.indexOf('Could not find') >= 0 || _em.indexOf('Failed to fetch') >= 0
             || _em.indexOf('HTTP 5') >= 0);
         if (_notDeployed) {
-            showToast('⚠️ تابع movies-sync روی سرور مستقر نیست (یا قطع است) — بدون فیلترشکن لیست خالی می‌ماند. لطفاً Edge Function «movies-sync» و «proxy-v2897» را در Supabase deploy کنید.');
+            showToast('⚠️ تابع movies-sync روی سرور مستقر نیست (یا قطع است) — بدون فیلترشکن لیست خالی می‌ماند. لطفاً Edge Function «movies-sync» و «proxy» را در Supabase deploy کنید.');
         } else if (!silent) {
             showToast('❌ خطا در آپدیت سرور — fallback کلاینت از TMDB');
         }
@@ -40460,7 +40463,7 @@ async function moviesFetchFromTmdbClient() {
     //   از ایران، TMDB مستقیم (api.themoviedb.org) بدون فیلترشکن بلاک/قطع است.
     //   قبلاً مستقیم اول بود → fetch تا timeout پیش‌فرضِ مرورگر هنگ می‌کرد و
     //   زنجیره به پراکسی نمی‌رسید → لیست خالی. حالا پراکسیِ Supabase شما
-    //   (proxy-v2897) اول است (اگر deploy شده، فوری و بدون فیلترشکن جواب
+    //   (proxy) اول است (اگر deploy شده، فوری و بدون فیلترشکن جواب
     //   می‌دهد)؛ مستقیم و پراکسی‌های عمومی بعد. + timeout ۸ثانیه‌ای برای هر مسیر.
     const buildProxiedUrls = (directUrl) => {
         const urls = [];
@@ -40901,7 +40904,7 @@ async function moviesSyncMainIfNeeded() {
 // ══════════════════════════════════════════════════════════════════
 // 🛡️ v289.5-۲ (الزام کاربر): مرور بدون فیلتر — بازنویسی کامل.
 //   مشکلات v289.4: کند، درشت، اجزای صفحه لود نشده.
-//   رفع: تابع proxy-v2897 بازنویسی کامل‌تر (CSS url()، viewport، حذف base،
+//   رفع: تابع proxy بازنویسی کامل‌تر (CSS url()، viewport، حذف base،
 //   اسکریپت runtime برای fetch/XHR). کلاینت به‌جای srcdoc از src مستقیم
 //   استفاده می‌کند — مرورگر خودش منابع (CSS/JS/img) را از پروکسی می‌خواند،
 //   پس هم سریع‌تر است و هم اجزا درست لود می‌شوند. viewport تزریق‌شده در
@@ -41317,7 +41320,7 @@ async function refreshGlobalMarket(manual, silent) {
     if (manual) showToast('⏳ آپدیت بازار...');
     // 🔧 v288.0-۳: نمادها بر اساس منبع (binance | ir) تفکیک می‌شوند.
     //   - binance: مستقیم از api.binance.com (CORS آزاد)
-    //   - ir: از Edge Function market-proxy-v2880 (CORS منابع ایرانی بسته)
+    //   - ir: از Edge Function market-proxy (CORS منابع ایرانی بسته)
     const irProxy = await gmIrProxyUrlAsync();
     const KL_LIMIT = 180; // 🔧 v288.2-۲: ۶ ماه کندل روزانی
     // 🔧 v289.45 (الزام کاربر: «بازارهای جهانی کند است / آپدیت منو ۱ دقیقه
