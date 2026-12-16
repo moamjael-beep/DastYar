@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.100-2026-12-16-clear-all-hard-delete-events-recreate';
+const APP_VERSION = 'v289.101-2026-12-16-no-vpn-server-path-movies-events';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15237,12 +15237,24 @@ async function executeClearAllTasks() {
         try { localStorage.setItem('_sysNetClearedAt_' + nc, String(Date.now())); } catch(_eCa) {}
         let _freshMsg = '';
         if (nc.indexOf('MVSRV') === 0) {
-            // فیلم/سریال: fetch از TMDB + inject در گروه (بدون نیاز به پنل باز)
+            // فیلم/سریال: 🔧 v289.101 — PRIMARY مسیرِ سرور (movies-sync edge function،
+            //   fetch سمت سرور از TMDB → بدون نیاز به فیلترشکن). قبلاً فقط
+            //   moviesRefreshGroupFromClient (fetch مستقیم TMDB در مرورگر) صدا
+            //   زده می‌شد که از ایران بدون فیلترشکن بلاک می‌شود → لیست خالی می‌ماند.
+            //   حالا اول moviesSyncNow (سرور) fire-and-forget می‌زنیم (تسک‌های
+            //   تازه روی سرور ساخته می‌شوند و نظرسنجی ۱۲ثانیه‌ای آن‌ها را می‌آورد)؛
+            //   سپس moviesRefreshGroupFromClient (کلاینت/TMDB) به‌عنوان fallback
+            //   اجرا می‌شود (اگر فیلترشکن وصل است یا proxy-v2897 مستقر است).
             _freshMsg = ' — سرچ تازهٔ فیلم در حال بارگذاری...';
             let _mAttempts = 0;
             const _tryMoviesRefresh = function() {
                 _mAttempts++;
                 try {
+                    // ① مسیر سرور (بدون فیلترشکن) — edge function movies-sync
+                    if (typeof moviesSyncNow === 'function') {
+                        try { moviesSyncNow(true); } catch(_eSrv) {}
+                    }
+                    // ② fallback کلاینت (TMDB مستقیم / via proxy-v2897)
                     if (typeof moviesRefreshGroupFromClient === 'function') {
                         Promise.resolve(moviesRefreshGroupFromClient()).then(function(ok) {
                             if (!ok && _mAttempts < 4) {
@@ -15280,6 +15292,19 @@ async function executeClearAllTasks() {
                         // رویدادها idempotent هستند (TTL + mirror) — retry کمتر کافی است
                         if (_eAttempts < 3) {
                             setTimeout(_tryEventsRefresh, _eAttempts === 1 ? 5000 : 20000);
+                        } else {
+                            // 🔧 v289.101 (الزام کاربر: «رویدادها تسکی نمایش نمیدهد»):
+                            //   پس از ۳ تلاش، اگر هنوز خطای invoke هست (edge function
+                            //   ev-sync مستقر نیست / خطا می‌دهد / ورود ناشناس نشده)،
+                            //   یک راهنمای واضح به کاربر نشان بده تا بداند ریشه چیست.
+                            try {
+                                const _eErr = (typeof EVSRV_LAST_ERR !== 'undefined') ? EVSRV_LAST_ERR : '';
+                                if (_eErr === 'no-sb') {
+                                    showToast('⚠️ رویدادها: به سرور وصل نیستید (ورود ناشناس انجام نشده). بعد از اتصال دوباره باز کنید.');
+                                } else if (_eErr.indexOf('invoke:') === 0 || _eErr.indexOf('bg:') === 0) {
+                                    showToast('⚠️ رویدادها: تابع ev-sync روی سرور پاسخ نداد. لطفاً Edge Function «ev-sync» را در Supabase deploy کنید (فایل edge-function-ev-sync.ts).');
+                                }
+                            } catch(_eDiag) {}
                         }
                     }).catch(function() {
                         if (_eAttempts < 3) setTimeout(_tryEventsRefresh, 5000);
@@ -27369,8 +27394,12 @@ async function evSrvClientSnookerFallback() {
     const evg = myGroups.find(function(g) { return g.code === myCode; });
     if (!evg || !evg.id) return;
     // ── زنجیرهٔ پراکسی CORS (مثل moviesFetchFromTmdbClient) ──
+    // 🔧 v289.101 (الزام کاربر: «بدون فیلترشکن ...»): پراکسیِ Supabase شما
+    //   (proxy-v2897) اول — از ایران WST مستقیم بلاک است و اگر مستقیم اول بود،
+    //   fetch هنگ می‌کرد و زنجیره به پراکسی نمی‌رسید. + timeout ۸ثانیه‌ای برای
+    //   هر مسیر تا مسیرِ بلاک‌شده زنجیره را هنگ نکند.
     const _proxyPaths = function(directUrl) {
-        const urls = [{ url: directUrl, wrap: false }];
+        const urls = [];
         if (typeof resolveFnNameSync === 'function') {
             try {
                 const fn = resolveFnNameSync('proxy');
@@ -27379,6 +27408,7 @@ async function evSrvClientSnookerFallback() {
                 if (fn && sbUrl) urls.push({ url: sbUrl.replace(/\/$/,'') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(directUrl), wrap: false });
             } catch(e) {}
         }
+        urls.push({ url: directUrl, wrap: false });
         urls.push({ url: 'https://api.allorigins.win/get?url=' + encodeURIComponent(directUrl), wrap: true });
         urls.push({ url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(directUrl), wrap: false });
         urls.push({ url: 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(directUrl), wrap: false });
@@ -27388,7 +27418,10 @@ async function evSrvClientSnookerFallback() {
         const paths = _proxyPaths(directUrl);
         for (let i = 0; i < paths.length; i++) {
             try {
-                const res = await fetch(paths[i].url, { method: 'GET' });
+                const ctl = (window.AbortController ? new AbortController() : null);
+                const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 8000) : null;
+                const res = await fetch(paths[i].url, { method: 'GET', signal: ctl ? ctl.signal : undefined });
+                if (to) clearTimeout(to);
                 if (!res.ok) continue;
                 if (paths[i].wrap) {
                     const w = await res.json();
@@ -39180,7 +39213,18 @@ function openMoviesPanel() {
     try { if (typeof moviesEnsureGroupAndSync === 'function') moviesEnsureGroupAndSync(); } catch(e) {}
     // 🔧 آپدیت اتوماتیک هر ۲۴ ساعت ( throttle )
     const last = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
-    if (Date.now() - last > MOVIES_DAY_MS) {
+    // 🔧 v289.101 (الزام کاربر: «بدون فیلترشکن لیست فیلم خالی می‌ماند»):
+    //   اگر گروهِ فیلم محلی خالی است (هیچ تسک MVSRV در DB نیست)، throttle
+    //   روزانه را نادیده بگیر و فوراً moviesSyncNow بزن — چون مسیر سرور
+    //   (edge function movies-sync) بدون فیلترشکن جواب می‌دهد و لیست را پر
+    //   می‌کند. اگر گروه پر است، throttle عادی (۲۴س) نگه داشته شود.
+    let _mvEmpty = false;
+    try {
+        const _db = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+        const _mc = moviesGroupCode();
+        _mvEmpty = !_db.some(function(x) { return x.netCode === _mc; });
+    } catch(_eE) { _mvEmpty = true; }
+    if (_mvEmpty || (Date.now() - last > MOVIES_DAY_MS)) {
         moviesSyncNow(true);   // silent
     }
 }
@@ -39936,8 +39980,21 @@ async function moviesSyncNow(silent) {
             }
         } catch(e) {}
     } catch (e) {
-        if (!silent) showToast('❌ خطا در آپدیت سرور — fallback کلاینت از TMDB');
-        moviesStatus('خطای سرور — حالت کلاینت از TMDB: ' + (e.message || e), true);
+        // 🔧 v289.101 (الزام کاربر: «بدون فیلترشکن لیست فیلم خالی می‌ماند»):
+        //   اگر edge function movies-sync مستقر نیست (HTTP 404 / «Function not
+        //   found») یا پاسخ نمی‌دهد، حتی در حالت silent یک راهنما نشان بده —
+        //   چون این ریشهٔ «لیست خالی بدون فیلترشکن» است و کاربر باید بداند
+        //   edge function را deploy کند (یا proxy-v2897 را).
+        const _em = String((e && e.message) || e || '');
+        const _notDeployed = (_em.indexOf('HTTP 404') >= 0 || _em.indexOf('Function not found') >= 0
+            || _em.indexOf('Could not find') >= 0 || _em.indexOf('Failed to fetch') >= 0
+            || _em.indexOf('HTTP 5') >= 0);
+        if (_notDeployed) {
+            showToast('⚠️ تابع movies-sync روی سرور مستقر نیست (یا قطع است) — بدون فیلترشکن لیست خالی می‌ماند. لطفاً Edge Function «movies-sync» و «proxy-v2897» را در Supabase deploy کنید.');
+        } else if (!silent) {
+            showToast('❌ خطا در آپدیت سرور — fallback کلاینت از TMDB');
+        }
+        moviesStatus('خطای سرور — حالت کلاینت از TMDB: ' + _em, true);
         // 🔧 v289.87 (الزام کاربر: «خراب است آپدیت فیلم و سریال هیچ چیزی نمی‌آورد»):
         //   ریشه — اگر edge function خطا می‌داد یا timeout می‌خورد، کلاینت هیچ‌چیز
         //   نشان نمی‌داد. حالا در صورت شکست سرور، مستقیم از TMDB (با پراکسی‌های
@@ -40324,15 +40381,14 @@ async function moviesFetchFromTmdbClient() {
         if (kind === 'movie') return base + '&primary_release_year=' + yearNow;
         return base + '&air_date.gte=' + yearNow + '-01-01&air_date.lte=' + yearNow + '-12-31';
     };
-    // 🔧 v289.87 (الزام کاربر: «خراب است آپدیت فیلم و سریال هیچ چیزی نمی‌آورد»):
-    //   ریشه — از ایران، TMDB مستقیم (api.themoviedb.org) اغلب مسدود/قطع است و
-    //   edge-function-proxy ممکن است هنوز deploy نشده باشد. پس چند مسیر پراکسی
-    //   عمومی (CORS) را هم امتحان می‌کنیم. ترتیب: مستقیم → edge proxy →
-    //   allorigins/win/get (JSON unwrapped) → allorigins/win/raw → codetabs.
-    //   allorigins/win/get یک wrapper JSON است: { contents: "<body>", status: {...} }
-    //   پس باید d.contents را JSON.parse کنیم.
+    // 🔧 v289.101 (الزام کاربر: «بدون فیلترشکن منوی فیلم خالی می‌ماند»):
+    //   از ایران، TMDB مستقیم (api.themoviedb.org) بدون فیلترشکن بلاک/قطع است.
+    //   قبلاً مستقیم اول بود → fetch تا timeout پیش‌فرضِ مرورگر هنگ می‌کرد و
+    //   زنجیره به پراکسی نمی‌رسید → لیست خالی. حالا پراکسیِ Supabase شما
+    //   (proxy-v2897) اول است (اگر deploy شده، فوری و بدون فیلترشکن جواب
+    //   می‌دهد)؛ مستقیم و پراکسی‌های عمومی بعد. + timeout ۸ثانیه‌ای برای هر مسیر.
     const buildProxiedUrls = (directUrl) => {
-        const urls = [{ url: directUrl, wrap: false }];
+        const urls = [];
         if (typeof resolveFnNameSync === 'function') {
             try {
                 const fn = resolveFnNameSync('proxy');
@@ -40343,6 +40399,7 @@ async function moviesFetchFromTmdbClient() {
                 }
             } catch(e) {}
         }
+        urls.push({ url: directUrl, wrap: false });
         // پراکسی‌های عمومی (CORS-friendly). allorigins/win/get یک wrapper JSON است.
         urls.push({ url: 'https://api.allorigins.win/get?url=' + encodeURIComponent(directUrl), wrap: true });
         urls.push({ url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(directUrl), wrap: false });
@@ -40353,7 +40410,13 @@ async function moviesFetchFromTmdbClient() {
         const paths = buildProxiedUrls(directUrl);
         for (const p of paths) {
             try {
-                const res = await fetch(p.url, { method: 'GET' });
+                // 🔧 v289.101: timeout ۸ثانیه برای هر مسیر — تا مسیرِ بلاک‌شدهٔ
+                //   مستقیم (TMDB از ایران) زنجیره را هنگ نکند و سریع به مسیرِ
+                //   بعد (پراکسی) برسد.
+                const ctl = (window.AbortController ? new AbortController() : null);
+                const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 8000) : null;
+                const res = await fetch(p.url, { method: 'GET', signal: ctl ? ctl.signal : undefined });
+                if (to) clearTimeout(to);
                 if (!res.ok) continue;
                 if (p.wrap) {
                     const wrapper = await res.json();
