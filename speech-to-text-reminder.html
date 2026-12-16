@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.101-2026-12-16-no-vpn-server-path-movies-events';
+const APP_VERSION = 'v289.102-2026-12-16-refresh-expired-anon-session-events-fix';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -24112,20 +24112,38 @@ function netBackendToggle() {
 // گره می‌خورد. از این پس RLS سخت‌گیر است: بدون هویت، هیچ ردیفی از سرور
 // به دست نمی‌آید — کلید عمومی برنامه به‌تنهایی هیچ داده‌ای نمی‌دهد.
 async function netSecureAuth() {
-    if (!NET_STATE.sb || NET_STATE.secureAuthDone) return true;
+    if (!NET_STATE.sb) return false;
     try {
+        // 🔧 v289.102 (الزام کاربر: «رویدادها نمیآید» + «بدون فیلترشکن فیلم خالی
+        //   می‌ماند» + «سرور روی آلمان هست چه ربطی به ایران دارد»):
+        //   ریشهٔ قطعی — قبلاً اگر secureAuthDone=true بود، early-return می‌کردیم.
+        //   ولی session ناشناس بعد از مدتی منقضی می‌شود (auto-refreshِ anonymous
+        //   همیشه کار نمی‌کند) و دیگر به‌روز نمی‌شد → همهٔ خواندن‌های کلاینت
+        //   (evSrvClientMirror / نظرسنجی ۱۲ثانیه‌ای / netLoadTasks / moviesEnsure)
+        //   با RLS شکست می‌خورد و خالی برمی‌گشت → رویدادها نمی‌آمد + فیلم به
+        //   fallback کلاینت (نیاز به فیلترشکن) برمی‌گشت. در حالی که evSrvInvoke
+        //   با apikey کار می‌کرد و سرور (آلمان) رویدادها/فیلم‌ها را درست می‌ساخت،
+        //   ولی کلاینت نمی‌توانست آن‌ها را بخواند. حالا همیشه session را چک
+        //   می‌کنیم: اگر نیست یا expired (expires_at < now+60s)، دوباره
+        //   signInAnonymously + net_bind.
         const gs = await NET_STATE.sb.auth.getSession();
-        if (!(gs && gs.data && gs.data.session)) {
+        const sess = gs && gs.data && gs.data.session;
+        const nowSec = Math.floor(Date.now() / 1000);
+        const expired = !sess || (sess.expires_at && Number(sess.expires_at) < nowSec + 60);
+        if (expired) {
             const si = await NET_STATE.sb.auth.signInAnonymously();
             if (si && si.error) throw new Error(si.error.message);
+            NET_STATE.secureAuthDone = false;   // بعد از sign-in تازه، net_bind دوباره لازم است
         }
-        const bd = await NET_STATE.sb.rpc('net_bind', { p_local_uid: netMyUid() });
-        if (bd && bd.error) {
-            const em = String((bd.error && bd.error.message) || bd.error);
-            if (em.indexOf('AUTH_REQUIRED') >= 0) throw new Error('ورود بی‌صدا روی سرور فعال نیست');
-            throw new Error(em);
+        if (!NET_STATE.secureAuthDone) {
+            const bd = await NET_STATE.sb.rpc('net_bind', { p_local_uid: netMyUid() });
+            if (bd && bd.error) {
+                const em = String((bd.error && bd.error.message) || bd.error);
+                if (em.indexOf('AUTH_REQUIRED') >= 0) throw new Error('ورود بی‌صدا روی سرور فعال نیست');
+                throw new Error(em);
+            }
+            NET_STATE.secureAuthDone = true;
         }
-        NET_STATE.secureAuthDone = true;
         return true;
     } catch (e) {
         const m = String((e && e.message) || e);
@@ -27334,6 +27352,9 @@ window.evSrvDiag = evSrvDiag;   // 🔧 v289.29: قابل صدا زدن از ک�
 async function evSrvBackgroundSync() {
     const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
     if (!sb) return;
+    // 🔧 v289.102: session را تازه کن قبل از کوئری — اگر منقضی شده، همهٔ
+    //   خواندن‌ها (net_events/net_tasks) با RLS شکست می‌خورد و رویدادها نمی‌آمد.
+    if (typeof netSecureAuth === 'function') { try { await netSecureAuth(); } catch(_eA) {} }
     try {
         // ① فراخوانی سرور برای fetch/ذخیره رویدادهای تازه (TTL ۳۰ دقیقه).
         //    🔧 v289.29: همیشه در اولین اتصال اجرا می‌شود (_last=0 → _now-0 > TTL).
@@ -27856,7 +27877,14 @@ async function evSrvClientMirror() {
             .eq('group_code', myCode)
             .or('starts_at.gte.' + _cut + ',starts_at.is.null')
             .order('starts_at', { ascending: true }).limit(200);
-        if (evRes.error || !evRes.data) return;
+        // 🔧 v289.102: خطای select را پنهان نکن — اگر RLS/auth شکست خورد،
+        //   console.warn + EVSRV_LAST_ERR تا ریشه مشخص شود (نه return بی‌صدا).
+        if (evRes.error) {
+            console.warn('[evSrvClientMirror] net_events select error:', evRes.error);
+            try { EVSRV_LAST_ERR = 'mirror-select: ' + String((evRes.error.message || evRes.error)).slice(0, 120); } catch(_eE) {}
+            return;
+        }
+        if (!evRes.data) return;
         const evRows = evRes.data;
         if (!evRows.length) return;
         // 🔧 v289.46: فیلتر pref — اگر تیک یک منبع خاموش است، ردیف‌های آن src را
@@ -27890,7 +27918,13 @@ async function evSrvClientMirror() {
         // ② تسک‌های آینهٔ موجود در گروه
         const tkRes = await sb.from('net_tasks').select('id,title,deadline,done,deleted,subgroup_id,persist')
             .eq('group_id', evg.id).eq('owner_id', 'ev-sync').limit(500);
-        if (tkRes.error || !tkRes.data) return;
+        // 🔧 v289.102: خطای select را پنهان نکن.
+        if (tkRes.error) {
+            console.warn('[evSrvClientMirror] net_tasks select error:', tkRes.error);
+            try { EVSRV_LAST_ERR = 'mirror-tasks-select: ' + String((tkRes.error.message || tkRes.error)).slice(0, 120); } catch(_eE) {}
+            return;
+        }
+        if (!tkRes.data) return;
         const tkRows = tkRes.data;
         const byKey = {};
         (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (!k) return; (byKey[k] = byKey[k] || []).push(t); });
@@ -27970,8 +28004,15 @@ async function evSrvClientMirror() {
         // ④ ساخت دسته‌ای تسک‌های جدید
         if (newTasks.length) {
             try {
-                await sb.from('net_tasks').insert(newTasks);
-            } catch(e) {}
+                const _ins = await sb.from('net_tasks').insert(newTasks);
+                if (_ins && _ins.error) {
+                    console.warn('[evSrvClientMirror] net_tasks insert error:', _ins.error, '(count=' + newTasks.length + ')');
+                    try { EVSRV_LAST_ERR = 'mirror-insert: ' + String((_ins.error.message || _ins.error)).slice(0, 120); } catch(_eE) {}
+                }
+            } catch(e) {
+                console.warn('[evSrvClientMirror] net_tasks insert threw:', e);
+                try { EVSRV_LAST_ERR = 'mirror-insert-threw: ' + String((e && e.message) || e).slice(0, 120); } catch(_eE) {}
+            }
         }
         // 🔧 v289.95: پرچم force-recreate را بعد از یک چرخه پاک کن — تا حذفِ
         //   دستیِ تک‌تکیِ رویدادها بعد از این دوباره احترام داده شود.
@@ -29952,6 +29993,11 @@ async function netLoadTasksAll() {
         return;
     }
     if (!NET_STATE.sb) return;
+    // 🔧 v289.102: session را تازه کن قبل از خواندن تسک‌ها — اگر منقضی شده،
+    //   SELECT با RLS شکست می‌خورد و خالی برمی‌گشت (رویدادها/فیلم‌ها نمی‌آمد).
+    //   getSession فقط local-storage read است (سبک، شبکه نمی‌زند)؛ signInAnonymously
+    //   فقط وقتی expired باشد صدا زده می‌شود.
+    if (typeof netSecureAuth === 'function') { try { await netSecureAuth(); } catch(_eA) {} }
     for (var i = 0; i < list.length; i++) {
         const gm = list[i];
         try {
