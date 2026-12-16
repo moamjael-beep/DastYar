@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.104-2026-12-16-bare-fn-names-proxy-market-product-app';
+const APP_VERSION = 'v289.105-2026-12-16-events-mirror-netSecureAuth';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -27865,6 +27865,14 @@ function evMirrorDone(dl) {
 async function evSrvClientMirror() {
     const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
     if (!sb) return;
+    // 🔧 v289.105 (الزام کاربر: «آپدیت‌های پیدا شدهٔ رویداد در گروه نمی‌آیند»):
+    //   ریشهٔ قطعی — net_events «RLS-باز» است (همیشه خوانده می‌شود، حتی با
+    //   session منقضی → منو ۷ ردیف می‌بیند) ولی net_tasks نیاز به auth دارد.
+    //   اگر session anon منقضی شده، خواندن net_tasks در همین تابع شکست می‌خورد
+    //   → early-return → هیچ آینه‌ای ساخته نمی‌شد + recovery هم اجرا نمی‌شد.
+    //   راه‌حل: قبل از خواندن، session را تازه کن (همان کاری که netLoadTasksAll
+    //   و moviesSyncNow می‌کنند ولی evSrvClientMirror نمی‌کرد).
+    if (typeof netSecureAuth === 'function') { try { await netSecureAuth(); } catch(_eA) {} }
     const myCode = evSrvCode();
     // پیدا کردن گروه رویدادها (id) — باید عضو باشیم.
     const myGroups = netMyGroups();
@@ -27922,13 +27930,17 @@ async function evSrvClientMirror() {
         const tkRes = await sb.from('net_tasks').select('id,title,deadline,done,deleted,subgroup_id,persist')
             .eq('group_id', evg.id).eq('owner_id', 'ev-sync').limit(500);
         // 🔧 v289.102: خطای select را پنهان نکن.
+        let tkRows = [];
         if (tkRes.error) {
-            console.warn('[evSrvClientMirror] net_tasks select error:', tkRes.error);
+            // 🔧 v289.105: return نکن — با tkRows=[] ادامه بده تا INSERT + recovery
+            //   اجرا شود. اگر RLS روی SELECT هم سد کرد، INSERT هم شکست می‌خورد →
+            //   recovery در پایان evSrvInvoke را اجبار می‌کند تا ev-sync با
+            //   service_role آینه‌ها را بسازد (RLS را دور می‌زند).
+            console.warn('[evSrvClientMirror] net_tasks select error (will continue → force server-side mirror):', tkRes.error);
             try { EVSRV_LAST_ERR = 'mirror-tasks-select: ' + String((tkRes.error.message || tkRes.error)).slice(0, 120); } catch(_eE) {}
-            return;
+        } else if (tkRes.data) {
+            tkRows = tkRes.data;
         }
-        if (!tkRes.data) return;
-        const tkRows = tkRes.data;
         const byKey = {};
         (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (!k) return; (byKey[k] = byKey[k] || []).push(t); });
         // 🔧 v289.95 (الزام کاربر: «اتوماتیک آمدن سرچ‌های جدید ... بعد از حذف همه»):
@@ -27992,7 +28004,11 @@ async function evSrvClientMirror() {
                     group_id: evg.id, title: want, deadline: dl || null,
                     owner_id: 'ev-sync', owner_name: 'رویدادهای سروری',
                     done: evMirrorDone(dl), completed_at: evMirrorDone(dl) ? new Date().toISOString() : null,
-                    deleted: false, subgroup_id: k
+                    deleted: false, subgroup_id: k,
+                    // 🔧 v289.105: هم‌تراز با server-side mirrorTasks (ev-sync) —
+                    //   persist=true → تسک‌های آینه هرگز توسط orphan-deletion پاک
+                    //   نمی‌شوند؛ kind='event' برای فیلتر/نمایش درست.
+                    persist: true, kind: 'event'
                 });
             }
         }
