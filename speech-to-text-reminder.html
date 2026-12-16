@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.99-2026-12-16-clear-all-movie-cache-ev-tombstone-undelete';
+const APP_VERSION = 'v289.100-2026-12-16-clear-all-hard-delete-events-recreate';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15202,7 +15202,16 @@ async function executeClearAllTasks() {
         } finally {
             _sysNetClearAllInProgress = false;
         }
-        // ② tombstone سرور fire-and-forget (نه await) — ردیف‌های قدیمی movies-sync/ev-sync
+        // ② HARD-DELETE سرور fire-and-forget — ردیف‌های قدیمی movies-sync/ev-sync
+        //   🔧 v289.100 (الزام کاربر: «رویدادها اتوماتیک هیچ تسکی اضافه نمیشود
+        //   خراب شده»): ریشه — قبلاً tombstone می‌کردیم (update deleted:true) ولی
+        //   ردیف‌های tombstoned جایگاه (group_id, subgroup_id) را تحت UNIQUE INDEX
+        //   اشغال نگه می‌داشتند. потом edge function با POST + Prefer:
+        //   resolution=ignore-duplicates آن‌ها را silent skip می‌کرد (تداخل UNIQUE)
+        //   → mirror task ساخته نمی‌شد → رویدادها برنمی‌گشتند. حالا HARD-DELETE
+        //   می‌کنیم (rows واقعاً حذف می‌شوند) → جایگاه‌ها آزاد → edge function /
+        //   evSrvClientMirror / snooker fallback / movies همگی INSERT تمیز کار
+        //   می‌کنند. (ردیف‌های deleted=true قدیمی هم پاک می‌شوند — فیلتر .eq حذف شد.)
         if (NET_STATE && NET_STATE.sb && !ghEnabled()) {
             try {
                 const ownerIds = (nc.indexOf('EVSRV') === 0) ? ['ev-sync'] : ['movies-sync'];
@@ -15210,10 +15219,9 @@ async function executeClearAllTasks() {
                 const ng = myGroups.find(function(g) { return g.code === nc; });
                 if (ng && ng.id) {
                     NET_STATE.sb.from('net_tasks')
-                        .update({ deleted: true, updated_at: new Date().toISOString() })
+                        .delete()
                         .eq('group_id', ng.id)
                         .in('owner_id', ownerIds)
-                        .eq('deleted', false)
                         .then(function() {})
                         .catch(function() {});
                 }
