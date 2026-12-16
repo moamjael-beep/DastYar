@@ -57,7 +57,8 @@
 // 🔧 v289.94-2: bump — tasks auto-restore fix: snapshot live rows before delete + cache only !deleted + delayed sync after undelete.
 // 🔧 v289.95: bump — remove delete-group from sys net hamburger menu + fast clear-all (no await) + movies auto-refresh timer (20min) + evSrv force-recreate after clear-all + cache preserve when all server rows tombstoned.
 // 🔧 v289.96: bump — CRITICAL fix: clear-all actually deletes now (suppress setDB rescue + getDB shield during clear-all via _sysNetClearAllInProgress flag — was the root cause of "tasks don't delete" + "no updates come"). Also remove delete-group from urgent group + user-created network groups; deep-protect all network groups + urgent in isSystemProtectedGroup.
-const CACHE_NAME = 'yadavar-cache-v28996';
+// 🔧 v289.97: bump — fix disrupted events/movies updates: retry loop (3s/10s/30s) for clear-all refresh + 90s cache-preserve guard (_sysNetClearedAt_) so the 12s poll can't overwrite fresh content while tombstone propagates. Weather: multi-source aggregate (BestMatch + GFS + ICON-Global → avg temps + majority-vote condition) + RainViewer precipitation radar map (rain+snow) below the 15-day meteogram.
+const CACHE_NAME = 'yadavar-cache-v28997';
 
 // نام پایگاه دادهٔ IndexedDB. این پایگاه داده بین سرویس ورکر و صفحهٔ
 // HTML مشترک است و یادآورها + تاریخچهٔ اعلان‌ها را در خود نگه می‌دارد.

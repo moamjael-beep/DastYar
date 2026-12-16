@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.96-2026-12-15-clearall-actually-deletes-delete-group-removed-from-urgent-and-user-network-groups';
+const APP_VERSION = 'v289.97-2026-12-16-events-movies-updates-fixed-multi-source-weather-aggregate-rain-radar-map';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15209,35 +15209,64 @@ async function executeClearAllTasks() {
                 }
             } catch(_eTs) {}
         }
-        // ③ بلافاصله سرچ تازه اتوماتیک
+        // ③ بلافاصله سرچ تازه اتوماتیک — با retry (اگر fetch اول شکست خورد،
+        //   تلاش مجدد در ۳ث/۱۰ث/۳۰ث). این ریشهٔ «آپدیت‌ها مختل شد» بود: قبلاً فقط
+        //   یک +۲۰۰ms تکی بود و اگر TMDB/edge-function موقتاً قطع بود، گروه خالی
+        //   می‌ماند تا تایمر دوره‌ای بعدی (۵–۳۰ دقیقه بعد).
+        // 🔧 v289.97: همچنین یک مهر زمانی _sysNetClearedAt_<nc> می‌گذاریم تا
+        //   netSyncGroupTasks بداند در ۹۰ ثانیهٔ بعد، cache محلی را با دادهٔ قدیمیِ
+        //   سرور بازنویسی نکند (جلوگیری از رقابتِ tombstone-هنوز-تکم‌نشده).
+        try { localStorage.setItem('_sysNetClearedAt_' + nc, String(Date.now())); } catch(_eCa) {}
         let _freshMsg = '';
         if (nc.indexOf('MVSRV') === 0) {
             // فیلم/سریال: fetch از TMDB + inject در گروه (بدون نیاز به پنل باز)
             _freshMsg = ' — سرچ تازهٔ فیلم در حال بارگذاری...';
-            setTimeout(function() {
+            let _mAttempts = 0;
+            const _tryMoviesRefresh = function() {
+                _mAttempts++;
                 try {
                     if (typeof moviesRefreshGroupFromClient === 'function') {
-                        moviesRefreshGroupFromClient();
+                        Promise.resolve(moviesRefreshGroupFromClient()).then(function(ok) {
+                            if (!ok && _mAttempts < 4) {
+                                setTimeout(_tryMoviesRefresh, _mAttempts === 1 ? 3000 : (_mAttempts === 2 ? 10000 : 30000));
+                            }
+                        }).catch(function() {
+                            if (_mAttempts < 4) setTimeout(_tryMoviesRefresh, 3000);
+                        });
                     } else if (typeof moviesRenderFromClientFallback === 'function') {
-                        moviesRenderFromClientFallback();
+                        try { moviesRenderFromClientFallback(); } catch(eR) {}
                     }
-                } catch(e) {}
-            }, 200);
+                } catch(e) {
+                    if (_mAttempts < 4) setTimeout(_tryMoviesRefresh, 3000);
+                }
+            };
+            setTimeout(_tryMoviesRefresh, 200);
         } else if (nc.indexOf('EVSRV') === 0) {
             // رویدادها: reset TTL تا invoke اجباری شود + پرچم force-recreate تا
             // evSrvClientMirror mirrorهای tombstoned را دوباره بسازد + backgroundSync فوری
             _freshMsg = ' — رویدادهای تازه در حال بارگذاری...';
             try { localStorage.removeItem(EVSRV_LAST_KEY); } catch(_eLk) {}
             try { localStorage.setItem('evsrv_force_recreate', String(Date.now())); } catch(_eFr) {}
-            setTimeout(function() {
+            let _eAttempts = 0;
+            const _tryEventsRefresh = function() {
+                _eAttempts++;
                 try {
-                    if (typeof evSrvBackgroundSync === 'function') {
-                        evSrvBackgroundSync();
-                    } else if (typeof evSrvAutoJoin === 'function') {
-                        evSrvAutoJoin();
-                    }
-                } catch(e) {}
-            }, 200);
+                    const _p = (typeof evSrvBackgroundSync === 'function')
+                        ? evSrvBackgroundSync()
+                        : ((typeof evSrvAutoJoin === 'function') ? evSrvAutoJoin() : null);
+                    Promise.resolve(_p).then(function() {
+                        // رویدادها idempotent هستند (TTL + mirror) — retry کمتر کافی است
+                        if (_eAttempts < 3) {
+                            setTimeout(_tryEventsRefresh, _eAttempts === 1 ? 5000 : 20000);
+                        }
+                    }).catch(function() {
+                        if (_eAttempts < 3) setTimeout(_tryEventsRefresh, 5000);
+                    });
+                } catch(e) {
+                    if (_eAttempts < 3) setTimeout(_tryEventsRefresh, 5000);
+                }
+            };
+            setTimeout(_tryEventsRefresh, 200);
         }
         showToast('✅ ' + toPersianNumber(tasks.length) + ' تسک پاک شد' + _freshMsg);
         try { validateCurrentViewAfterDataChange(); } catch(e) {}
@@ -29477,7 +29506,20 @@ function netSyncGroupTasks(g, tasks) {
             //   پاک می‌شدند. cache موجود حفظ می‌شود. فقط اگر cache خالی است، با []
             //   می‌نویسیم.
             const _allTombstoned = _liveOnly.length === 0;
-            if (!(_isSysNetGroup && _allTombstoned)) {
+            // 🔧 v289.97 (الزام کاربر: «آپدیت‌های رویدادها و فیلم و سریال مختل شده»):
+            //   در ۹۰ ثانیهٔ بعد از «حذف همه»، cache محلی را با دادهٔ سرور بازنویسی
+            //   نکن — حتی اگر سرور ردیف‌های زندهٔ قدیمی برمی‌گرداند (رقابت با
+            //   tombstone هنوز-تکم‌نشده یا tombstone ناموفق). این از پاک شدن محتوای
+            //   تازهٔ تزریق‌شده توسط نظرسنجی ۱۲ثانیه‌ای جلوگیری می‌کند. بعد از ۹۰ث
+            //   رفتار عادی برمی‌گردد (تا آن زمان tombstone تکمیل شده و refresh انجام شده).
+            let _clearedRecently = false;
+            if (_isSysNetGroup && !_allTombstoned) {
+                try {
+                    const _ca = parseInt(localStorage.getItem('_sysNetClearedAt_' + g.code) || '0', 10);
+                    _clearedRecently = _ca && ((Date.now() - _ca) < 90000);
+                } catch(_eCa) {}
+            }
+            if (!(_isSysNetGroup && _allTombstoned) && !(_isSysNetGroup && _clearedRecently)) {
                 try { localStorage.setItem(cacheKey, JSON.stringify(_liveOnly)); } catch(e2) {}
             }
         }
@@ -37145,8 +37187,15 @@ function weatherCodeInfo(code) {
 //   آرایهٔ times (که با timezone=auto محلی هستند) استخراج می‌شوند — هیچ
 //   تبدیل UTC‌ای صورت نمی‌گیرد.
 // بازگشت: { temp06, temp15, today, isTomorrow, error }
-async function fetchWeatherTemps(lat, lon) {
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat)
+async function fetchWeatherTemps(lat, lon, model) {
+    // 🔧 v289.97 (الزام کاربر: «پیش‌بینی ۱۵ روزه هواشناسی را ... از منابع متنوع‌تر
+    //   و دقیق‌تر بگیر و برآیند درست آنها را بگذار»): پارامتر model برای منابع
+    //   متنوع اضافه شد. همه از endpoint پیش‌فرض /v1/forecast با پارامتر models=
+    //   استفاده می‌کنند (تأییدشده توسط Open-Meteo). model=null → BestMatch (ترکیبی
+    //   چند مدل). model='gfs_seamless' → GFS جهانی NOAA. model='icon_global' →
+    //   ICON جهانی DWD آلمان. هر سه مستقل‌اند و برآیند (میانگین دما + رأی‌گیری
+    //   اکثریت وضعیت) در fetchWeatherTempsMulti ساخته می‌شود.
+    let url = 'https://api.open-meteo.com/v1/forecast?latitude=' + encodeURIComponent(lat)
         + '&longitude=' + encodeURIComponent(lon)
         // 🔧 v289.40: forecast_days=3 تا امروز + فردا + پس‌فردا پوشش داده شود.
         + '&hourly=temperature_2m,weather_code&timezone=auto&forecast_days=3'
@@ -37154,6 +37203,7 @@ async function fetchWeatherTemps(lat, lon) {
         //   برای ۱۶ روز (امروز + ۱۵ روز آینده). متغیرها: بیشینه/کمینه دما،
         //   کد وضعیت هوا (WMO)، مجموع بارش (mm)، احتمال بارش (%).
         + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max&forecast_days=16';
+    if (model) url += '&models=' + encodeURIComponent(model);
     const res = await fetch(url);
     if (!res.ok) throw new Error('خطای Open-Meteo: ' + res.status);
     const data = await res.json();
@@ -37234,6 +37284,102 @@ async function fetchWeatherTemps(lat, lon) {
             return out;
         })()
     };
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.97 (الزام کاربر: «پیش‌بینی ۱۵ روزه هواشناسی را از منابع متنوع‌تر
+//   و دقیق‌تر بگیر و برآیند درست آنها را بگذار»):
+//   fetchWeatherTempsMulti — از ۳ مدل جهانیِ مستقل (BestMatch + GFS +
+//   ICON-Global) به‌صورت موازی داده می‌گیرد و برآیند می‌سازد:
+//     • دماها (بیشینه/کمینه/۶صبح/۳بعدازظهر) → میانگین
+//     • کد وضعیت هوا (WMO) → رأی‌گیری اکثریت (mode)
+//     • بارش → میانگین؛ احتمال بارش → میانگین (گرد شده)
+//   اگر یک منبع قطع/خطا داد، بقیه همچنان کار می‌کنند (Promise.allSettled).
+//   خروجی همان ساختار fetchWeatherTemps است + فیلد _sources (تعداد منابع موفق)
+//   و _sourceNames (نام‌ها) برای نمایش در عنوان متئوگرام.
+// ════════════════════════════════════════════════════════════════════
+const WEATHER_MODELS = [
+    { model: null,            name: 'BestMatch (ترکیبی)' },
+    { model: 'gfs_seamless',  name: 'GFS (NOAA آمریکاست)' },
+    { model: 'icon_global',   name: 'ICON-Global (DWD آلمان)' }
+];
+function _weatherAvg(arr) {
+    if (!arr || !arr.length) return null;
+    let s = 0, c = 0;
+    for (let i = 0; i < arr.length; i++) { const v = arr[i]; if (v != null && !isNaN(v)) { s += v; c++; } }
+    return c ? (s / c) : null;
+}
+function _weatherMode(arr) {
+    if (!arr || !arr.length) return null;
+    const counts = {};
+    let best = null, bestN = 0;
+    for (let i = 0; i < arr.length; i++) {
+        const v = arr[i];
+        if (v == null) continue;
+        counts[v] = (counts[v] || 0) + 1;
+        if (counts[v] > bestN) { bestN = counts[v]; best = v; }
+    }
+    return best;
+}
+function aggregateWeatherResults(results, names) {
+    if (!results || !results.length) return null;
+    if (results.length === 1) { results[0]._sources = 1; results[0]._sourceNames = names || [results[0]._srcName || 'تک‌منبع']; return results[0]; }
+    // clone عمیق از نتیجهٔ اول به‌عنوان پایه
+    const base = JSON.parse(JSON.stringify(results[0]));
+    base._sources = results.length;
+    base._sourceNames = names || results.map(function(r) { return r._srcName || '?'; });
+    // تجمیع daily15 (هر روز: میانگین دماها + رأی وضعیت)
+    if (base.daily15 && base.daily15.length) {
+        for (let i = 0; i < base.daily15.length; i++) {
+            const tMaxes = [], tMins = [], precips = [], probs = [], codes = [];
+            for (let r = 0; r < results.length; r++) {
+                const d = results[r].daily15 && results[r].daily15[i];
+                if (!d) continue;
+                if (d.tMax != null) tMaxes.push(d.tMax);
+                if (d.tMin != null) tMins.push(d.tMin);
+                if (d.precip != null) precips.push(d.precip);
+                if (d.prob != null) probs.push(d.prob);
+                if (d.wmo != null) codes.push(d.wmo);
+            }
+            base.daily15[i].tMax = _weatherAvg(tMaxes);
+            base.daily15[i].tMin = _weatherAvg(tMins);
+            base.daily15[i].precip = _weatherAvg(precips) || 0;
+            base.daily15[i].prob = (_weatherAvg(probs) != null) ? Math.round(_weatherAvg(probs)) : null;
+            base.daily15[i].wmo = _weatherMode(codes);
+        }
+    }
+    // تجمیع ۴ باکس دما (امروز/فردا × ۶صبح/۳بعدازظهر) + نسخه‌های backward-compat
+    const _tempKeys = ['temp06Today','temp15Today','temp06Tomorrow','temp15Tomorrow','temp06','temp15'];
+    for (let k = 0; k < _tempKeys.length; k++) {
+        const vals = [];
+        for (let r = 0; r < results.length; r++) { const v = results[r][_tempKeys[k]]; if (v != null && !isNaN(v)) vals.push(v); }
+        base[_tempKeys[k]] = _weatherAvg(vals);
+    }
+    // تجمیع کدهای وضعیت (رأی‌گیری اکثریت)
+    const _codeKeys = ['code06Today','code15Today','code06Tomorrow','code15Tomorrow','code06','code15'];
+    for (let k = 0; k < _codeKeys.length; k++) {
+        const vals = [];
+        for (let r = 0; r < results.length; r++) { const v = results[r][_codeKeys[k]]; if (v != null) vals.push(v); }
+        base[_codeKeys[k]] = _weatherMode(vals);
+    }
+    return base;
+}
+async function fetchWeatherTempsMulti(lat, lon) {
+    // هر مدل را مستقل بگیر (allSettled → یک خطا کل کار را خراب نمی‌کند)
+    const settled = await Promise.allSettled(WEATHER_MODELS.map(function(m) {
+        return fetchWeatherTemps(lat, lon, m.model).then(function(r) { r._srcName = m.name; return r; });
+    }));
+    const ok = [];
+    const names = [];
+    for (let i = 0; i < settled.length; i++) {
+        if (settled[i].status === 'fulfilled' && settled[i].value) {
+            ok.push(settled[i].value);
+            names.push(WEATHER_MODELS[i].name);
+        }
+    }
+    if (!ok.length) throw new Error('هیچ منبع هواشناسی در دسترس نیست');
+    const agg = aggregateWeatherResults(ok, names);
+    return agg;
 }
 
 // اعمال رنگ‌بندی هدر: یک‌سوم سمت راست (RTL) = دمای ۶صبح، دو‌سوم چپ = ۳بعدازظهر.
@@ -37433,6 +37579,9 @@ function setWeatherHeaderMode(mode) {
 // ── نقشه و پنل ──
 let _weatherMap = null;
 let _weatherMarker = null;
+// 🔧 v289.97: نقشهٔ رادار بارش (RainViewer) — مجزا از نقشهٔ انتخاب لوکیشن.
+let _weatherRadarMap = null;
+let _weatherRadarLayers = [];   // لایه‌های رادار/ابر برای حذف و به‌روزرسانی
 
 function openWeatherPanel() {
     document.getElementById('weatherSettingsOverlay').classList.add('active');
@@ -37443,6 +37592,9 @@ function openWeatherPanel() {
     // 🔧 retry: اگر Leaflet هنوز لود نشده یا عنصر هنوز اندازه ندارد،
     // کمی صبر کن و دوباره تلاش کن (تا ۱۰ بار).
     initWeatherMapRetry();
+    // 🔧 v289.97: نقشهٔ رادار بارش (زیر متئوگرام) را هم بساز.
+    _weatherRadarInitTries = 0;
+    initWeatherRadarMapRetry();
 }
 
 // تلاشِ مقاوم برای ساخت نقشه (Leaflet ممکن است دیر لود شود).
@@ -37570,8 +37722,16 @@ function renderWeatherPanel() {
         //   پشت‌سرهم (بیشینه دما قرمز، کمینه دما بنفش، بارش آبی) + ردیف تاریخ‌های
         //   قابل انتخاب + جدول جزئیات روز انتخاب‌شده. طراحی شبیه برنامه Meteogram.
         if (ct.daily15 && ct.daily15.length) {
-            html += renderMeteogram15(ct.daily15, s.table);
+            html += renderMeteogram15(ct.daily15, s.table, { count: ct._sources || 1, names: ct._sourceNames || [] });
         }
+        // 🔧 v289.97 (الزام کاربر: «زیر ۱۵ روزه یک تصویر از نقشه کشور محل هواشناسی
+        //   با پوشش ابرهای باران‌زا و برف و غیره بگذار»): نقشهٔ رادار بارش
+        //   (RainViewer) زیر متئوگرام — رادار باران/برف + پوشش ابر مادون قرمز روی
+        //   نقشهٔ کشور/منطقهٔ محل انتخابی. در initWeatherRadarMap ساخته می‌شود.
+        html += '<div class="weather-section-title" style="margin-top:14px;">🗺️ نقشهٔ رادار بارش (باران / برف / ابر)</div>';
+        html += '<div class="weather-hint">نقشهٔ رادار هواشناسی کشور و منطقهٔ محل انتخابی شما با پوشش ابرهای باران‌زا، برف و بارش. منبع: RainViewer (رادار ترکیبی جهانی، رایگان). آخرین فریم رادار + پیش‌بینی کوتاه‌مدت نمایش داده می‌شود.</div>';
+        html += '<div id="weatherRadarMap" style="height:300px;border-radius:10px;overflow:hidden;border:1px solid #ccc;margin:6px 0;"></div>';
+        html += '<div class="weather-hint" id="weatherRadarTime" style="margin-top:2px;">⏳ در حال بارگذاری رادار بارش...</div>';
     }
     html += '<button class="btn btn-primary" style="margin:4px 0;" onclick="saveWeatherLocation()">💾 ذخیرهٔ لوکیشن و گرفتن دما</button>';
     if (hasLoc) {
@@ -37807,10 +37967,15 @@ function _meteoBarChart(values, color, label) {
         '<span class="axis-text" style="position:absolute;right:2px;bottom:2px;">0</span>' +
         '</div>';
 }
-function renderMeteogram15(daily15, table) {
+function renderMeteogram15(daily15, table, srcInfo) {
     if (!daily15 || !daily15.length) return '';
     const n = daily15.length;
     const selIdx = _meteoSelIdx(n);
+    // 🔧 v289.97: srcInfo = {count, names} — برآیند چند منبع. در عنوان نمایش داده
+    //   می‌شود تا کاربر بداند داده از چند مدل مستقل میانگین شده.
+    const _srcTag = (srcInfo && srcInfo.count > 1)
+        ? ' — برآیند ' + toPersianNumber(srcInfo.count) + ' منبع (BestMatch + GFS + ICON-Global)'
+        : '';
     // داده برای نمودارها
     const tMax = daily15.map(function(d){ return d.tMax; });
     const tMin = daily15.map(function(d){ return d.tMin; });
@@ -37846,9 +38011,99 @@ function renderMeteogram15(daily15, table) {
             '<span class="lbl">احتمال بارش</span><span class="val">' + (sel.prob!=null ? toPersianDigits(sel.prob) + '٪' : '—') + '</span><span class="rng"></span>' +
             '</div></div>';
     return '<div class="meteo-wrap">' +
-        '<div class="meteo-title">📅 پیش‌بینی ۱۵ روزه (متئوگرام)</div>' +
+        '<div class="meteo-title">📅 پیش‌بینی ۱۵ روزه (متئوگرام)' + _srcTag + '</div>' +
         daysHtml + chartMax + chartMin + chartPrecip + detailHtml +
         '</div>';
+}
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.97 (الزام کاربر: «زیر ۱۵ روزه یک تصویر از نقشه کشور محل هواشناسی
+//   با پوشش ابرهای باران‌زا و برف و غیره بگذار»):
+//   initWeatherRadarMap — یک نقشهٔ Leaflet مجزا (زیر متئوگرام) با:
+//     • لایهٔ پایهٔ OSM (رایگان، بدون کلید)
+//     • رادار بارش RainViewer (باران + برف، color=2، snow=1) — آخرین فریم
+//       past + nowcast (پیش‌بینی کوتاه‌مدت)
+//     • ماهونهٔ مادون‌قرمز RainViewer (پوشش ابر) — آخرین فریم infrared
+//   هر بار پنل باز/به‌روز می‌شود، فریم تازه از api.rainviewer.com گرفته می‌شود.
+// ════════════════════════════════════════════════════════════════════
+let _weatherRadarInitTries = 0;
+function initWeatherRadarMapRetry() {
+    _weatherRadarInitTries++;
+    if (typeof L === 'undefined') { if (_weatherRadarInitTries < 40) setTimeout(initWeatherRadarMapRetry, 200); return; }
+    const el = document.getElementById('weatherRadarMap');
+    if (!el || el.offsetHeight < 50) { if (_weatherRadarInitTries < 40) setTimeout(initWeatherRadarMapRetry, 200); return; }
+    initWeatherRadarMap();
+}
+function initWeatherRadarMap() {
+    if (typeof L === 'undefined') return;
+    const el = document.getElementById('weatherRadarMap');
+    if (!el) return;
+    // renderWeatherPanel هر بار innerHTML را بازسازی می‌کند → عنصر جدید است.
+    // نمونهٔ قدیمی Leaflet را رها کن (به عنصر نابودشده اشاره داشت).
+    _weatherRadarMap = null;
+    _weatherRadarLayers = [];
+    if (el._leaflet_id) { try { el.innerHTML = ''; el._leaflet_id = null; } catch(_e) {} }
+    const s = getWeatherState();
+    const lat = (s.lat != null) ? s.lat : 35.6892;
+    const lon = (s.lon != null) ? s.lon : 51.3890;
+    try {
+        _weatherRadarMap = L.map(el, { zoomControl: true, scrollWheelZoom: false });
+        _weatherRadarMap.setView([lat, lon], 6);
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            maxZoom: 12, attribution: '© OpenStreetMap + RainViewer', subdomains: 'abc'
+        }).addTo(_weatherRadarMap);
+    } catch(_e) { return; }
+    _loadRainViewerFrames();
+}
+async function _loadRainViewerFrames() {
+    const timeEl = document.getElementById('weatherRadarTime');
+    if (!_weatherRadarMap) return;
+    try {
+        const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
+        if (!res.ok) throw new Error('RainViewer HTTP ' + res.status);
+        const data = await res.json();
+        const host = data.host || 'https://tilecache.rainviewer.com';
+        // رادار بارش: آخرین فریم past + اولین nowcast (پیش‌بینی)
+        const radarFrames = [];
+        if (data.radar && data.radar.past && data.radar.past.length) {
+            radarFrames.push(data.radar.past[data.radar.past.length - 1]);
+        }
+        if (data.radar && data.radar.nowcast && data.radar.nowcast.length) {
+            radarFrames.push(data.radar.nowcast[0]);
+        }
+        // ماهوارهٔ مادون‌قرمز (پوشش ابر): آخرین فریم infrared
+        const satFrame = (data.satellite && data.satellite.infrared && data.satellite.infrared.length)
+            ? data.satellite.infrared[data.satellite.infrared.length - 1] : null;
+        // لایهٔ ابر (مادون‌قرمز) زیر، رادار بارش روی آن
+        if (satFrame) {
+            const satUrl = host + satFrame.path + '/256/{z}/{x}/{y}/0/0_0.png';
+            try {
+                const sl = L.tileLayer(satUrl, { opacity: 0.45, maxZoom: 12, tileSize: 256 });
+                sl.addTo(_weatherRadarMap);
+                _weatherRadarLayers.push(sl);
+            } catch(_eS) {}
+        }
+        if (radarFrames.length) {
+            const frame = radarFrames[radarFrames.length - 1];   // ترجیحاً nowcast (پیش‌بینی)
+            const radarUrl = host + frame.path + '/256/{z}/{x}/{y}/2/1_1.png';
+            try {
+                const rl = L.tileLayer(radarUrl, { opacity: 0.75, maxZoom: 12, tileSize: 256 });
+                rl.addTo(_weatherRadarMap);
+                _weatherRadarLayers.push(rl);
+            } catch(_eR) {}
+            const t = frame.time;
+            const d = t ? new Date(t * 1000) : new Date();
+            const isNowcast = !!(data.radar && data.radar.nowcast && data.radar.nowcast.length);
+            if (timeEl) {
+                timeEl.textContent = '🛰️ آخرین رادار بارش: ' + toPersianDigits(d.toLocaleString('fa-IR'))
+                    + (isNowcast ? ' (شامل پیش‌بینی کوتاه‌مدت)' : '')
+                    + ' — رنگ: باران/برف آبی، ابرها خاکستری. منبع: RainViewer';
+            }
+        } else {
+            if (timeEl) timeEl.textContent = '⚠️ فریم رادار در دسترس نیست.';
+        }
+    } catch(_e) {
+        if (timeEl) timeEl.textContent = '⚠️ بارگذاری رادار بارش ناموفق (شاید فیلتر/قطعی) — دوباره پنل را باز کنید یا آپدیت بزنید.';
+    }
 }
 // 🔧 v289.42: انتخاب روز در متئوگرام — کاربر روی هر روز ضربه می‌زند تا
 //   جزئیات آن در جدول پایین بیاید. انتخاب در localStorage ذخیره می‌شود.
@@ -37999,9 +38254,10 @@ async function saveWeatherLocation() {
         showToast('ابتدا روی نقشه ضربه بزنید تا موقعیت انتخاب شود'); return;
     }
     const lat = _weatherMap._pendingLat, lon = _weatherMap._pendingLon;
-    showToast('⏳ گرفتن دما...');
+    showToast('⏳ گرفتن دما از چند منبع...');
     try {
-        const temps = await fetchWeatherTemps(lat, lon);
+        // 🔧 v289.97: برآیند چند منبع (BestMatch + GFS + ICON-Global)
+        const temps = await fetchWeatherTempsMulti(lat, lon);
         const s = getWeatherState();
         s.lat = lat; s.lon = lon; s.cachedTemps = temps; s.fetchedAt = Date.now();
         saveWeatherState(s);
@@ -38277,9 +38533,10 @@ async function refreshWeatherData(manual) {
     //   ساده: نهایتاً هر ۱۰ دقیقه یک‌بار (auto)، مگر manual.
     if (!manual && (now - _weatherLastAutoFetch) < WEATHER_AUTO_REFRESH_MS) return; // throttle
     _weatherLastAutoFetch = now;
-    if (manual) showToast('⏳ آپدیت دما...');
+    if (manual) showToast('⏳ آپدیت دما از چند منبع...');
     try {
-        const temps = await fetchWeatherTemps(s.lat, s.lon);
+        // 🔧 v289.97: برآیند چند منبع (BestMatch + GFS + ICON-Global)
+        const temps = await fetchWeatherTempsMulti(s.lat, s.lon);
         const s2 = getWeatherState();
         s2.cachedTemps = temps; s2.fetchedAt = now;
         saveWeatherState(s2);
@@ -38323,6 +38580,9 @@ async function refreshWeatherData(manual) {
                 // اگر نقشه‌ای نبود، از نو بساز.
                 initWeatherMapRetry();
             }
+            // 🔧 v289.97: رادار بارش را هم بعد از re-render دوباره بساز (فریم تازه).
+            _weatherRadarInitTries = 0;
+            initWeatherRadarMapRetry();
         }
         if (manual) showToast('✅ دما آپدیت شد');
     } catch (e) {
@@ -40124,6 +40384,10 @@ async function moviesRefreshGroupFromClient() {
         const allRows = await moviesFetchFromTmdbClient();
         if (allRows && allRows.length) {
             try { moviesInjectClientFallbackToGroup(allRows); } catch(ei) {}
+            // 🔧 v289.97: refresh موفق بود — مهر زمانیِ «پاک‌سازی اخیر» را پاک کن
+            //   تا نظرسنجی ۱۲ثانیه‌ای بلافاصله رفتار عادی را از سر بگیرد (به جای
+            //   صبر ۹۰ثانیه‌ای). این تضمین می‌کند محتوای تازه بلافاصله sync شود.
+            try { localStorage.removeItem('_sysNetClearedAt_' + mc); } catch(_eClr) {}
             // اگر پنل فیلم باز است، re-render کن تا کارت‌های تازه بلافاصله دیده شوند
             const _body = document.getElementById('moviesBody');
             if (_body && typeof moviesRenderFromClientFallback === 'function') {
