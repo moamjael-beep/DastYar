@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.110-2026-12-17-backup-error-messages-tested';
+const APP_VERSION = 'v289.111-2026-12-17-fetch-fail-diagnosis-tested';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -32572,7 +32572,44 @@ async function contactBackupMaybeRun() {
 }
 // ─── ذخیرهٔ بک‌آپ «کل برنامه» روی سرور در قطعات ───
 //   قطعهٔ آخر با final=true فرستاده می‌شود تا سرور پاکسازی کند.
-async function contactBackupSave(payload, name) {
+// 🔧 v289.111 (عکس ۳ — «Failed to fetch»): تشخیص قطعی ریشهٔ خطای شبکه.
+//   سه آزمون، هرکدام با timeout ۸ ثانیه و AbortController:
+//   ۱) GET به ریشهٔ پروژه (REST) → اگر نرسید، آدرس/DNS/VPN مشکل است.
+//   ۲) GET بدون هدر سفارشی به endpoint تابع → بدون preflight. اگر ۴۰۴
+//      آمد، سرور سالم است ولی تابع app-backup deploy نیست.
+//   ۳) نتیجه به‌صورت متن فارسی قابل‌فهم برای toast + کارت برگردانده می‌شود.
+async function netDiagnoseFetchFail(endpoint) {
+    if (!endpoint) return '';
+    const withTimeout = async (url, opts) => {
+        const ctl = new AbortController();
+        const to = setTimeout(() => ctl.abort(), 8000);
+        try {
+            return await fetch(url, { ...opts, signal: ctl.signal });
+        } finally { clearTimeout(to); }
+    };
+    let hostOk = null;
+    try {
+        const root = endpoint.replace(/\/functions\/v1\/.*$/, '');
+        const r = await withTimeout(root + '/rest/v1/', { method: 'GET' });
+        hostOk = true;
+    } catch (e) { hostOk = false; }
+    let fnSimple = null;
+    try {
+        const r2 = await withTimeout(endpoint + '?action=get_meta', { method: 'GET' });
+        fnSimple = r2.status;
+    } catch (e) { fnSimple = null; }
+    if (!hostOk) {
+        return 'تشخیص: آدرس سرور در دسترس نیست — DNS/VPN را چک کنید یا آدرس پروژه را در «تنظیمات اتصال» از نو بگذارید';
+    }
+    if (fnSimple === 404) {
+        return 'تشخیص: سرور پاسخ می‌دهد ولی تابع app-backup روی آن deploy نیست — Edge Functions را redeploy کنید';
+    }
+    if (fnSimple === null) {
+        return 'تشخیص: سرور میزبان پاسخ می‌دهد ولی فراخوانی تابع بلاک می‌شود — CORS/فایرول/VPN؛ VPN را خاموش کنید یا شبکه را عوض کنید';
+    }
+    return 'تشخیص: شبکه پاسخ می‌دهد — دوباره تلاش کنید؛ اگر تکرار شد شبکهٔ لحظه‌ای (VPN/ضعیف) است';
+}
+async function contactBackupSave(payload, name, _unused, _isAutoRetry) {
     const endpoint = await contactBackupEndpointAsync();
     if (!endpoint) return false;
     const token = await contactBackupAccessToken();
@@ -32602,11 +32639,19 @@ async function contactBackupSave(payload, name) {
     for (let i = 0; i < total; i++) {
         const isFinal = (i === total - 1);
         try {
-            const resp = await fetch(endpoint + '?action=save_chunk', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'apikey': anonKey, 'authorization': 'Bearer ' + token },
-                body: JSON.stringify({ idx: i, data: chunks[i], name: name, final: isFinal, total: total, meta: meta })
-            });
+            // 🔧 v289.111: timeout client-side ۶۰ ثانیه — روی VPN کندِ ۱۲۲KB/s
+            //   قطعهٔ ~۹KB نباید معلق بماند؛ abort → تشخیص زیر می‌گیردش.
+            const _ctl = new AbortController();
+            const _ct = setTimeout(() => _ctl.abort(), 60000);
+            let resp;
+            try {
+                resp = await fetch(endpoint + '?action=save_chunk', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'apikey': anonKey, 'authorization': 'Bearer ' + token },
+                    body: JSON.stringify({ idx: i, data: chunks[i], name: name, final: isFinal, total: total, meta: meta }),
+                    signal: _ctl.signal
+                });
+            } finally { clearTimeout(_ct); }
             let data = null;
             try { data = await resp.json(); } catch (e) { data = null; }
             if (!data || !data.ok) {
@@ -32618,7 +32663,13 @@ async function contactBackupSave(payload, name) {
             }
             if (i === 0) firstCode = data.recovery_code;
         } catch (e) {
-            _lastSaveErr = 'شبکه (قطعهٔ ' + (i + 1) + '/' + total + '): ' + (e && e.message ? e.message : e);
+            // 🔧 v289.111 (عکس ۳: «Failed to fetch»): تشخیص قطعی ریشهٔ شبکه —
+            //   a) URL پروژه میزبان را بپرس (DNS/DNS-over-VPN)؛ b) preflight را
+            //   تست کن (fetch بدون هدر سفارشی = بدون CORS preflight).
+            //   اگر URL پاسخ می‌دهد ولی preflight نه → تابع 404 است (deploy نشده)؛
+            //   اگر خود URL هم نمی‌رسد → آدرس/شبکه (VPN/DNS/آفلاین).
+            const _netDiag = await netDiagnoseFetchFail(endpoint);
+            _lastSaveErr = 'شبکه (قطعهٔ ' + (i + 1) + '/' + total + '): ' + (e && e.message ? e.message : e) + (_netDiag ? ' — ' + _netDiag : '');
             break;
         }
     }
@@ -32628,6 +32679,16 @@ async function contactBackupSave(payload, name) {
         contactBackupSaveState(st0);
         try { localStorage.setItem('net_last_backup_err', _lastSaveErr); } catch (e) {}
         showToast('❌ بک‌آپ نشد: ' + _lastSaveErr);
+        // 🔧 v289.111: تلاش دوبارهٔ خودکار بعد از ۵ ثانیه فقط برای خطای شبکهٔ
+        //   گذرا (Failed to fetch) — حداکثر یک‌بار در هر اجرای دستی، بی‌سروصدا.
+        if (/Failed to fetch|NetworkError|network error|ERR_NAME|ERR_CONNECTION/i.test(_lastSaveErr) && !_isAutoRetry) {
+            setTimeout(async () => {
+                try {
+                    const r2 = await contactBackupSave(payload, name, null, true);
+                    if (r2) showToast('✅ بک‌آپ با تلاش دوباره موفق شد');
+                } catch (e2) {}
+            }, 5000);
+        }
         return false;
     }
     const st = contactBackupGetState();
@@ -32701,7 +32762,13 @@ async function contactBackupGetMeta() {
         if (resp.status === 401) return { ok: false, error: 'AUTH_REQUIRED', _status: 401 };
         if (data) return data;
         return { ok: false, error: 'HTTP ' + resp.status, _status: resp.status };
-    } catch (e) { return { ok: false, error: 'NETWORK: ' + ((e && e.message) || e) }; }
+    } catch (e) {
+        // 🔧 v289.111 (عکس ۳): تشخیص ریشهٔ «Failed to fetch» به getMeta هم
+        //   اضافه شد تا کارت تنظیمات بنوازد «آدرس/DNS/VPN» یا «تابع deploy
+        //   نیست» یا «CORS/بلاک» — نه فقط NETWORK خشک.
+        const _diag = await netDiagnoseFetchFail(endpoint);
+        return { ok: false, error: 'NETWORK: ' + ((e && e.message) || e) + (_diag ? ' — ' + _diag : '') };
+    }
 }
 // تنظیم بک‌آپ روزانه (روشن/خاموش).
 // 🔧 v289.110 (الزام کاربر: «درست نشد — دو عکس»): قبلاً هر شکستی فقط
@@ -33124,12 +33191,17 @@ async function loadBackupMetaIntoSettings() {
     // خطای سرور — پیام دقیق با راهنمای اقدام
     const _msg = (_err === 'FN_NOT_DEPLOYED') ? '❌ تابع app-backup روی سرور deploy نشده — فایل edge-function-app-backup.ts را در Edge Functions پروژه redeploy کنید'
         : (_err === 'AUTH_REQUIRED') ? '❌ احراز هویت رد شد (AUTH_REQUIRED) — یک‌بار قطع/وصل شبکه'
+        : /^NETWORK:/.test(_err) ? '📡 ' + escapeHtml(_err)
         : '❌ خطای سرور: ' + escapeHtml(_err);
     box.innerHTML = '<div style="font-size:12px;color:#c62828;padding:6px 0;line-height:1.7;">' + _msg +
         (_lastErr ? '<br>⚠️ آخرین بک‌آپ ناموفق: ' + escapeHtml(_lastErr) : '') +
-        '<br><span style="color:#78909c;">اگر فکر می‌کنید همه‌چیز نصب است، server-setup-comprehensive.sql (v289.110) را در SQL Editor دوباره اجرا کنید — بی‌ضرر است.</span></div>';
+        '<br><span style="color:#78909c;">اگر فکر می‌کنید همه‌چیز نصب است، server-setup-comprehensive.sql (v289.111) را در SQL Editor دوباره اجرا کنید — بی‌ضرر است.</span></div>';
+    // 🔧 v289.111: در خطای شبکه (NETWORK:)، مقدار واقعی تیک روی سرور نامعلوم است —
+    //   تیک را لمس نکن تا کاربر فکر نکند روشن/خاموش شده (لازم است بعد از رفع
+    //   شبکه getMeta دوباره اجرا شود و مقدار درست را بگذارد). در خطای دیگر مثل
+    //   قبل false می‌شود چون مطمئنیم سرور جواب داده و ردیف نیست/خطاست.
     const cb = document.getElementById('netDailyBackupChk');
-    if (cb) cb.checked = false;
+    if (cb && !/^NETWORK:/.test(_err)) cb.checked = false;
 }
 // toggler تیک بک‌آپ روزانه.
 async function toggleDailyBackup(cb) {
