@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.112-2026-12-17-direct-rpc-no-edge-required-tested';
+const APP_VERSION = 'v289.113-2026-12-17-rpc-data-shape-tested';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -32620,18 +32620,27 @@ async function netBackupRpc(fnName, args, noAuth) {
     const token = noAuth ? '' : await contactBackupAccessToken();
     if (!noAuth && !token) return { ok: false, error: 'NO_TOKEN' };
     try {
+        // 🔧 v289.113 (عکس ۵: «RPC: نامشخص» + «NETWORK: پاسایی نرسید»):
+        //   supabase-js rpc() برمی‌گرداند { data, error, status } — خروجیِ
+        //   RPCِ دیتابیس در r.data است نه خودِ r. v289.112 خودِ r را
+        //   می‌خواند → ok پیدا نمی‌شد → «نامشخص». حالا r.data مبناست.
         const r = await NET_STATE.sb.rpc(fnName, args);
         if (r && r.error) {
             const em = String((r.error && r.error.message) || r.error);
             if (/function.*does not exist|PGRST202/i.test(em)) return { ok: false, error: 'RPC_NOT_IN_SQL', _status: 404 };
             if (em.indexOf('AUTH_REQUIRED') >= 0) return { ok: false, error: 'AUTH_REQUIRED', _status: 401 };
-            // اگر خود RPC ساختار {ok:false,error:'NO_BACKUP'} برگرداند، همان را
-            // حفظ کن (کارت meta NO_BACKUP را می‌شناسد)؛ فقط رشتهٔ خطای نامعلوم
-            // پیشوند RPC می‌گیرد.
-            if (r && r.ok === false && typeof r.error === 'string') return r;
             return { ok: false, error: 'RPC: ' + em };
         }
-        return (r && typeof r === 'object' && !Array.isArray(r)) ? r : { ok: true, data: r };
+        const d = (r && r.data !== undefined) ? r.data : r;
+        if (d && typeof d === 'object' && !Array.isArray(d)) {
+            // RPC خودش {ok:false,error:...} ساخت — همان را حفظ کن (NO_BACKUP و…)
+            if (d.ok === false && typeof d.error === 'string') return d;
+            // خطای رسیده به‌عنوان data ولی بدون ok (edge-style یا پاکت ناقص)
+            if (d.error && d.ok === undefined) return { ok: false, error: 'RPC: ' + String(d.error) };
+            return d;   // {ok:true, recovery_code,...}
+        }
+        // data=null بدون خطا — موفق تلقی نکن؛ SQL اجرا نشده احتمال قوی
+        return { ok: false, error: 'RPC: پاسخ خالی (data=null — server-setup-comprehensive.sql را در SQL Editor اجرا کنید)', _status: (r && r.status) || 0 };
     } catch (e) {
         return { ok: false, error: 'NETWORK: ' + ((e && e.message) || e) };
     }
