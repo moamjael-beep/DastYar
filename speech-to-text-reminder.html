@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.113-2026-12-17-rpc-data-shape-tested';
+const APP_VERSION = 'v289.114-2026-12-17-market-rpc-no-edge-tested';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -41625,6 +41625,8 @@ function gmCatalogEntry(sym) {
 //   اگر تنظیمات شبکه نباشد، رشتهٔ خالی برمی‌گردد → fetch ایرانی شکست
 //   می‌خورد و کارت پیام خطا نشان می‌دهد.
 const GM_IR_FN = 'market-proxy';
+// 🔧 v289.114: پرچم «SQL بخش ۸ اجرا نشده» — پیام راهنما فقط یکبار در هر refresh نشان داده شود.
+var gmMarketRpcSqlHintShown = false;
 function gmIrProxyUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
@@ -41714,9 +41716,76 @@ async function refreshGlobalMarket(manual, silent) {
     }
     // 🔧 v289.45: رندر تدریجی — هر نماد به‌محض رسیدن، کارت خودش را به‌روز می‌کند.
     //   این تابع async است: fetch + cache + render یک نماد. خطا fail-silent است.
+    // 🔧 v289.114 (عکس ۶ — «خطا در آپدیت» بازار): مسیر اولِ همهٔ نمادها حالا
+    //   RPC مستقیم دیتابیس net_market_quote است (pg_net، بدون edge — مثل
+    //   بکاپ v289.112+). تابع edge «market-proxy» فقط fallback ماند؛ روی
+    //   پروژه‌های بدون-deploy بازار دیگر نمی‌میرد.
+    async function netMarketQuoteRpc(sym, kind, limit) {
+        if (typeof netBackupRpc !== 'function') return { ok: false, error: 'NO_RPC_HELPER' };
+        const r = await netBackupRpc('net_market_quote', { p_symbol: sym, p_kind: kind, p_limit: limit });
+        if (r && r.ok === false && typeof r.error === 'string') {
+            const em = r.error;
+            // خطاهای منبع نبود مشکلی از خواسته نیست — همان پاس شود تا edge امتحان شود
+            return r;
+        }
+        return r || { ok: false, error: 'RPC: پاسخ خالی' };
+    }
+    // تبدیل خروجی net_market_quote به شکل fetchOne (tick/klines)
+    function netMarketRpcToResult(sym, d, fallbackSource) {
+        return {
+            sym,
+            tick: {
+                lastPrice: String(d.last),
+                priceChangePercent: String(d.ch24)
+            },
+            klines: Array.isArray(d.klines) ? d.klines : [],
+            glSource: d.source || fallbackSource || '',
+            irSource: d.source || ''
+        };
+    }
     async function fetchOne(sym) {
         const c = gmCatalogEntry(sym);
         let result;
+        // 🔧 v289.114: مسیر ۱ — RPC دیتابیس (pg_net) برای همهٔ منابع.
+        //   wallex/yahoo از مرورگر CORS بسته دارند؛ بایننس هم برای IP ایران
+        //   451 می‌دهد → همه از سرور می‌آیند. خطا → مسیر ۲ edge (اگر deploy
+        //   شده باشد) → خطای نهایی روی کارت.
+        try {
+            const rpcKind = (c.src === 'ir') ? 'ir' : ((c.src === 'yahoo') ? 'yahoo' : 'binance');
+            const d = await netMarketQuoteRpc(sym, rpcKind, KL_LIMIT);
+            if (d && d.ok) {
+                result = netMarketRpcToResult(sym, d, c.src);
+            } else if (d && d.error === 'PG_NET_MISSING') {
+                // دیتابیس pg_net ندارد → امتحان edge کن (قدیمی‌ها)
+                console.warn('[gm] pg_net missing → edge fallback');
+            } else if (d && (d.error === 'RPC_NOT_IN_SQL' || /does not exist|پاسخ خالی/i.test(String(d.error)))) {
+                // SQL جدید اجرا نشده → پیام راهنمای SQL (همان الگوی بکاپ)
+                if (manual && !gmMarketRpcSqlHintShown) {
+                    showToast('⚠️ بازار: server-setup-comprehensive.sql جدید (بخش ۸) را در SQL Editor اجرا کنید', 4200);
+                }
+                gmMarketRpcSqlHintShown = true;
+            } else if (d && d.error) {
+                // خطای منبع (WALLEX_UNREACHABLE / YAHOO_UNREACHABLE / ...) →
+                // اول edge، بعد اگر نبود خود error نهایی
+            }
+        } catch (e) { /* RPC fail → edge */ }
+        if (result) {
+            const s2 = gmGetState();
+            if (!s2.cache || typeof s2.cache !== 'object') s2.cache = {};
+            s2.cache[sym] = {
+                last: result.tick.lastPrice,
+                pct: result.tick.priceChangePercent,
+                klines: result.klines || [],
+                source: result.irSource || result.glSource || '',
+                ts: Date.now()
+            };
+            gmSaveState(s2);
+            if (document.getElementById('globalMarketOverlay').classList.contains('active')) {
+                renderGmOneFromCache(sym);
+            }
+            return result;
+        }
+        // ── مسیر ۲: edge قدیمی market-proxy (اگر deploy شده باشد) ──
         if (c.src === 'ir') {
             if (!irProxy) throw new Error('تنظیمات شبکه (Supabase URL) موجود نیست — برای نماد تومانی، ابتدا شبکه را پیکربندی کنید');
             const [tickRes, klRes] = await Promise.all([
