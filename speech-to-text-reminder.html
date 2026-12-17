@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.108-2026-12-17-five-bugfixes-tested';
+const APP_VERSION = 'v289.109-2026-12-17-backup-connection-tested';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -32164,14 +32164,36 @@ async function contactBackupEndpointAsync() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
     if (!url) return '';
-    const fn = await resolveFnName(CONTACT_BACKUP_FN);
-    return url.replace(/\/$/, '') + '/functions/v1/' + fn;
+    // 🔧 v289.109 (الزام کاربر: «بک آپ اتوماتیک و دستی روی سرور خراب است»):
+    //   ریشه — resolveFnName از cache کاربر (yadavar_fn_resolve_v3) می‌خواند؛
+    //   اگر روزی مقدار آلوده/نسخه‌دار (مثل 'v2897') در آن بود، endpoint به
+    //   تابع ناموجود می‌رفت → «بک‌آپ برنامه خطا» همیشه. مثل FN_NAME_HARDCODED
+    //   (که product-search/app-backup/... را hardcode می‌کند)، بک‌آپ هم به
+    //   نام سادهٔ قطعی می‌رود؛ cache فقط برای override صریح کاربر خوانده می‌شود
+    //   و اگر مقدار cache نامعتبر/با شمارهٔ نسخه بود نادیده گرفته می‌شود.
+    const _stFn = (st && st.appBackupFn) || '';
+    if (_stFn && /^app-backup(-[\w-]+)?$/i.test(_stFn)) {
+        return url.replace(/\/$/, '') + '/functions/v1/' + _stFn;
+    }
+    return url.replace(/\/$/, '') + '/functions/v1/app-backup';
 }
 async function contactBackupAccessToken() {
     if (!NET_STATE || !NET_STATE.sb || !NET_STATE.sb.auth) return '';
+    // 🔧 v289.109: توکنِ session منقضی → RPC با AUTH_REQUIRED شکست می‌خورد و
+    //   بک‌آپ «همیشه خطا» می‌زد. مثل netSecureAuth: اگر session نیست یا
+    //   expires_at رد شده، اول signInAnonymously تازه کن بعد توکن بده.
     try {
         const gs = await NET_STATE.sb.auth.getSession();
-        return (gs && gs.data && gs.data.session && gs.data.session.access_token) || '';
+        const sess = gs && gs.data && gs.data.session;
+        const nowSec = Math.floor(Date.now() / 1000);
+        const expired = !sess || (sess.expires_at && Number(sess.expires_at) < nowSec + 60);
+        if (expired) {
+            const si = await NET_STATE.sb.auth.signInAnonymously();
+            if (si && si.error) return '';
+            const gs2 = await NET_STATE.sb.auth.getSession();
+            return (gs2 && gs2.data && gs2.data.session && gs2.data.session.access_token) || '';
+        }
+        return (sess && sess.access_token) || '';
     } catch (e) { return ''; }
 }
 function contactBackupGetState() {
@@ -33066,14 +33088,24 @@ async function toggleDailyBackup(cb) {
 }
 // دکمهٔ «بک‌آپ همین حالا» در تنظیمات اتصال.
 async function backupNowFromSettings() {
-    if (!(await netEnsureConnected())) { showToast('⚠️ شبکه وصل نیست'); return; }
-    if (typeof netSecureAuth === 'function') { try { await netSecureAuth(); } catch (e) { return; } }
+    // 🔧 v289.109 (الزام کاربر: «بک آپ دستی روی سرور خراب است»): قبلاً اگر
+    //   netSecureAuth شکست می‌خورد، بی‌هیچ پیامی فقط return می‌شد — کاربر هیچ
+    //   بازخوردی نمی‌دید و فکر می‌کرد دکمه خراب است. حالا پیام دقیق + راهنما.
+    if (!(await netEnsureConnected())) { showToast('⚠️ شبکه وصل نیست — ' + ((NET_STATE.lastErr && NET_STATE.lastErr.hint) || 'تنظیمات اتصال را چک کنید')); return; }
+    if (typeof netSecureAuth === 'function') {
+        try { await netSecureAuth(); }
+        catch (e) {
+            showToast('⚠️ احراز هویت شبکه ناموفق — ' + ((e && e.message) || e));
+            return;
+        }
+    }
     const payload = buildAppBackupPayload();
     const st = (typeof netSettings === 'function' && netSettings()) || {};
     const name = st.name || 'کاربر';
     showToast('⏳ در حال بک‌آپ کل برنامه...');
     const ok = await contactBackupSave(payload, name);
     if (ok) await loadBackupMetaIntoSettings();
+    else showToast('❌ بک‌آپ نشد — جزئیات خطا همین حالا نشان داده شد (تابع app-backup deploy است؟ SQL جامع اجرا شده؟)');
 }
 
 // ══════════════════════════════════════════════════════════════════
