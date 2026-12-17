@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.107-2026-12-17-evsync-migration-independent-tested';
+const APP_VERSION = 'v289.108-2026-12-17-five-bugfixes-tested';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -27876,8 +27876,26 @@ async function evSrvClientMirror() {
     const myCode = evSrvCode();
     // پیدا کردن گروه رویدادها (id) — باید عضو باشیم.
     const myGroups = netMyGroups();
-    const evg = myGroups.find(function(g) { return g.code === myCode; });
-    if (!evg || !evg.id) return;
+    let evg = myGroups.find(function(g) { return g.code === myCode; });
+    if (!evg || !evg.id) {
+        // 🔧 v289.108 (الزام کاربر: «آپدیت‌های رویداد را پیدا میکند ولی در گروه
+        //   اضافه نمیشود»): ریشه — اگر evg.id نبود (localStorage بعد از ریست یا
+        //   session تازه)، تابع بی‌صدا return می‌کرد → رویدادها پیدا می‌شدند (net_events
+        //   خوانده می‌شد) ولی آینه هیچ‌وقت ساخته نمی‌شد. حالا با RPC net_evensure
+        //   گروه+عضویت را مطمئن می‌کنیم و id را می‌گیریم (مثل moviesEnsureGroupInClient).
+        try {
+            const _er = await sb.rpc('net_evensure', {
+                p_code: myCode, p_local_uid: netMyUid(), p_name: (NET_STATE.myName || 'کاربر'), p_group_name: 'رویدادها (شبکه‌ای)'
+            });
+            if (_er && _er.data && _er.data.ok) {
+                evg = { id: _er.data.id, code: myCode, name: _er.data.name || 'رویدادها (شبکه‌ای)' };
+                if (typeof netEnsureGroupInMain === 'function') {
+                    netEnsureGroupInMain({ id: _er.data.id, code: myCode, name: _er.data.name || 'رویدادها (شبکه‌ای)' }, true);
+                }
+            }
+        } catch(_eEv) {}
+        if (!evg || !evg.id) return;
+    }
     try {
         // ① رویدادهای آیندهٔ این کاربر
         const _cut = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
@@ -28580,6 +28598,11 @@ async function netLoadMembers() {
     if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.members = (gr && gr.members) || []; netCacheMembers(g.code, NET_STATE.members); return; }
     if (!NET_STATE.sb) return;
     try {
+        // 🔧 v289.108 (الزام کاربر: «اعضای گروه شبکه‌ای که ساختم نشان نمیدهد»):
+        //   ریشه — session anonymous منقضی → SELECT خالی/خطا → لیست اعضا خالی
+        //   نمایش داده می‌شد (netRenderMembersList از NET_STATE.members می‌خواند).
+        //   مثل netLoadTasksAll/evSrvClientMirror، قبل از کوئری session را تازه کن.
+        if (typeof netSecureAuth === 'function') { try { await netSecureAuth(); } catch(_eSa) {} }
         // 🔧 v289.82 (الزام کاربر: «اسم من و سایر اعضای گروهی که ساختم در منوی
         //   شبکه قسمت اعضا خالی است»): ریشه — اگر g.id نبود یا با کد یکی بود
         //   (یعنی UUID واقعی سرور هنوز گرفته نشده)، کوئری .eq('group_id', g.id)
@@ -28617,6 +28640,17 @@ async function netLoadMembers() {
             return;
         }
         const r = await NET_STATE.sb.from('net_members').select('*').eq('group_id', realId);
+        // 🔧 v289.108: اگر خطا هست یا خالی برگشت و cache محلی اعضا داریم، cache
+        //   را نگه دار (نمایش آفلاین) — قبلاً mem=[] جایگزین می‌شد و «اعضا خالی»
+        //   دیده می‌شد. cache بعد از اتصال موفق خودش به‌روز می‌شود.
+        if (r.error) {
+            try {
+                const _mg = netMyGroups().find(function(x) { return x.code === g.code; });
+                if (_mg && _mg.members && _mg.members.length) { NET_STATE.members = _mg.members; netRenderMembersList(); }
+                else console.warn('[netLoadMembers] select error:', r.error);
+            } catch(_eMc) {}
+            return;
+        }
         if (!r.error) {
             let mem = r.data || [];
             // 🔧 v289.76 (الزام کاربر: «در قسمت اعضا در منوی شبکه هم همین اشتباه
@@ -32495,7 +32529,24 @@ async function contactBackupMaybeRun() {
         (!payload.accounting || !payload.accounting.docs || !payload.accounting.docs.length)) return;
     const st = (typeof netSettings === 'function' && netSettings()) || {};
     const name = st.name || 'کاربر';
-    await contactBackupSave(payload, name);
+    // 🔧 v289.108 (الزام کاربر: «پیام اشکال در بک آپ روی صفحه میآید»):
+    //   ریشه — اگر بک‌آپ شکست می‌خورد (تابع app-backup 404 / RPC نیست / قطعی)،
+    //   lastRun ذخیره نمی‌شد → تایمرِ ۱۰ دقیقه‌ای و بوتِ ۳۰ثانیه‌ای هر بار دوباره
+    //   تلاش + دوباره toast خطا می‌زد → اسپم دائمی روی صفحه. حالا شکست هم
+    //   lastErrAt را ثبت می‌کند (با backoff ۶ ساعته): تا ۶ ساعت تلاش بعدی
+    //   انجام نمی‌شود و toast تکرار نمی‌شود. موفقیت عادی lastRun (۲۴س) می‌گذارد.
+    const _bs = contactBackupGetState();
+    const _lastErrAt = _bs.lastErrAt || 0;
+    const _backoffMs = 6 * 60 * 60 * 1000;
+    if (_lastErrAt && (Date.now() - _lastErrAt) < _backoffMs) return;
+    const _okB = await contactBackupSave(payload, name);
+    if (!_okB) {
+        _bs.lastErrAt = Date.now();
+        contactBackupSaveState(_bs);
+    } else if (_bs.lastErrAt) {
+        delete _bs.lastErrAt;
+        contactBackupSaveState(_bs);
+    }
 }
 // ─── ذخیرهٔ بک‌آپ «کل برنامه» روی سرور در قطعات ───
 //   قطعهٔ آخر با final=true فرستاده می‌شود تا سرور پاکسازی کند.
@@ -40097,6 +40148,25 @@ async function moviesSyncNow(silent) {
             showToast('❌ خطا در آپدیت سرور — fallback کلاینت از TMDB');
         }
         moviesStatus('خطای سرور — حالت کلاینت از TMDB: ' + _em, true);
+        // 🔧 v289.108 (الزام کاربر: «پیام خطایی که عکسش را فرستادم هنوز برای
+        //   آپدیت منو فیلم میآید»): در حالت silent (نظرسنجی پس‌زمینهٔ ۳۰ دقیقه‌ای
+        //   و sync خودکار)، متن قرمز خطا را بعد از ۳۰ ثانیه پاک کن تا روی منو
+        //   نماند — قبلاً moviesStatus(…, true) قرمز دائمی می‌گذاشت و کاربر هر
+        //   بار منوی فیلم را با خطای قدیمی می‌دید (حتی وقتی cache آفلاین خوب بود).
+        //   خطا فقط وقتی «ماندگار» است که کاربر خودش دکمهٔ «آپدیت الآن» زده
+        //   (silent=false) تا نتیجهٔ عمل دستی‌اش را ببیند.
+        if (silent) {
+            try {
+                setTimeout(function() {
+                    try { moviesStatus('', false); } catch(_eSt) {}
+                    // اگر بعد از پاک‌شدن متن، cache محلی هست، وضعیت آفلاین درست را بگذار
+                    try {
+                        const _cch = (typeof moviesLoadCache === 'function') ? moviesLoadCache() : null;
+                        if (_cch && _cch.length) moviesStatus('📡 ' + toPersianNumber(_cch.filter(function(t){return !t.deleted;}).length) + ' فیلم/سریال از حافظه گوشی', false);
+                    } catch(_eCs) {}
+                }, 30000);
+            } catch(_eTo) {}
+        }
         // 🔧 v289.87 (الزام کاربر: «خراب است آپدیت فیلم و سریال هیچ چیزی نمی‌آورد»):
         //   ریشه — اگر edge function خطا می‌داد یا timeout می‌خورد، کلاینت هیچ‌چیز
         //   نشان نمی‌داد. حالا در صورت شکست سرور، مستقیم از TMDB (با پراکسی‌های
