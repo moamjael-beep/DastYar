@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.109-2026-12-17-backup-connection-tested';
+const APP_VERSION = 'v289.110-2026-12-17-backup-error-messages-tested';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -32593,6 +32593,12 @@ async function contactBackupSave(payload, name) {
         kvCount: payload.kvCount, netGroups: payload.netGroups, size: totalSize
     };
     let firstCode = null;
+    // 🔧 v289.110 (الزام کاربر: «درست نشد — دو عکس»): قبلاً خطای هر قطعه
+    //   toast خودش را می‌گرفت و toast نهایی جای آن را می‌گرفت → کاربر هرگز
+    //   متن واقعی را نمی‌دید. حالا خطا فقط جمع می‌شود و یک toast نهایی با
+    //   متن کامل نشان داده می‌شود؛ متن در state + localStorage ذخیره می‌شود
+    //   تا در کارت «تنظیمات اتصال» هم دیده شود.
+    let _lastSaveErr = '';
     for (let i = 0; i < total; i++) {
         const isFinal = (i === total - 1);
         try {
@@ -32601,21 +32607,35 @@ async function contactBackupSave(payload, name) {
                 headers: { 'Content-Type': 'application/json', 'apikey': anonKey, 'authorization': 'Bearer ' + token },
                 body: JSON.stringify({ idx: i, data: chunks[i], name: name, final: isFinal, total: total, meta: meta })
             });
-            const data = await resp.json();
-            if (!data.ok) {
-                showToast('⚠️ بک‌آپ برنامه خطا (قطعه ' + (i+1) + '/' + total + '): ' + (data.error || 'نامشخص'));
-                return false;
+            let data = null;
+            try { data = await resp.json(); } catch (e) { data = null; }
+            if (!data || !data.ok) {
+                if (resp.status === 404) _lastSaveErr = 'تابع app-backup روی سرور deploy نشده — در Edge Functions پروژه redeploy کنید (نام: app-backup)';
+                else if (resp.status === 401) _lastSaveErr = 'توکن احراز هویت رد شد (AUTH_REQUIRED)';
+                else if (resp.status === 413) _lastSaveErr = 'قطعهٔ بک‌آپ خیلی بزرگ است (>1MB)';
+                else _lastSaveErr = 'قطعهٔ ' + (i + 1) + '/' + total + ': ' + ((data && (data.error || data.msg || data.message)) || ('HTTP ' + resp.status));
+                break;
             }
             if (i === 0) firstCode = data.recovery_code;
         } catch (e) {
-            showToast('⚠️ بک‌آپ برنامه (قطعه ' + (i+1) + '): ' + (e.message || ''));
-            return false;
+            _lastSaveErr = 'شبکه (قطعهٔ ' + (i + 1) + '/' + total + '): ' + (e && e.message ? e.message : e);
+            break;
         }
+    }
+    if (_lastSaveErr) {
+        const st0 = contactBackupGetState();
+        st0.lastErr = _lastSaveErr; st0.lastErrAt = Date.now();
+        contactBackupSaveState(st0);
+        try { localStorage.setItem('net_last_backup_err', _lastSaveErr); } catch (e) {}
+        showToast('❌ بک‌آپ نشد: ' + _lastSaveErr);
+        return false;
     }
     const st = contactBackupGetState();
     st.lastRun = Date.now(); st.recoveryCode = firstCode; st.savedName = name;
     st.savedCount = payload.count; st.savedSize = totalSize; st.savedChunks = total;
+    delete st.lastErr; delete st.lastErrAt;
     contactBackupSaveState(st);
+    try { localStorage.removeItem('net_last_backup_err'); } catch (e) {}
     // نمایش کد یکتا اگر اولین بک‌آپ است (ردیف مالک تازه ساخته شده).
     const meta2 = await contactBackupGetMeta();
     if (meta2 && meta2.ok && firstCode) {
@@ -32661,11 +32681,13 @@ async function contactBackupRestore(name, code) {
     } catch (e) { return { ok: false, error: e.message || '' }; }
 }
 // گرفتن متادیتای بک‌آپ (کد یکتا + نام + شمارش + daily flag) — سبک.
+// 🔧 v289.110: خطا (404/401/RPC) را با status برمی‌گرداند تا کارت تنظیمات
+//   «بک‌آپی موجود نیست» را به‌اشتباه در حالت خطای سرور نشان ندهد (عکس ۱).
 async function contactBackupGetMeta() {
     const endpoint = await contactBackupEndpointAsync();
-    if (!endpoint) return null;
+    if (!endpoint) return { ok: false, error: 'NO_ENDPOINT' };
     const token = await contactBackupAccessToken();
-    if (!token) return null;
+    if (!token) return { ok: false, error: 'NO_TOKEN' };
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
     try {
         const resp = await fetch(endpoint + '?action=get_meta', {
@@ -32673,15 +32695,25 @@ async function contactBackupGetMeta() {
             headers: { 'Content-Type': 'application/json', 'apikey': anonKey, 'authorization': 'Bearer ' + token },
             body: '{}'
         });
-        return await resp.json();
-    } catch (e) { return null; }
+        let data = null;
+        try { data = await resp.json(); } catch (e) { data = null; }
+        if (resp.status === 404) return { ok: false, error: 'FN_NOT_DEPLOYED', _status: 404 };
+        if (resp.status === 401) return { ok: false, error: 'AUTH_REQUIRED', _status: 401 };
+        if (data) return data;
+        return { ok: false, error: 'HTTP ' + resp.status, _status: resp.status };
+    } catch (e) { return { ok: false, error: 'NETWORK: ' + ((e && e.message) || e) }; }
 }
 // تنظیم بک‌آپ روزانه (روشن/خاموش).
+// 🔧 v289.110 (الزام کاربر: «درست نشد — دو عکس»): قبلاً هر شکستی فقط
+//   «false» برمی‌گرداند → toggle پیام کلیشه‌ای «ابتدا وصل شوید» می‌داد حتی
+//   وقتی اتصال برقرار بود (عکس ۲ دقیقاً همین بود). حالا شیء نتیجه با متن
+//   خطای واقعی (404 تابع deployنشده / 401 توکن / خطای RPC) برگردانده
+//   می‌شود تا toggle پیام درست نشان دهد.
 async function contactBackupSetDaily(enabled) {
     const endpoint = await contactBackupEndpointAsync();
-    if (!endpoint) return false;
+    if (!endpoint) return { ok: false, error: 'شبکه پیکربندی نشده' };
     const token = await contactBackupAccessToken();
-    if (!token) { showToast('⚠️ توکن موجود نیست — ابتدا وصل شوید'); return false; }
+    if (!token) return { ok: false, error: 'توکن احراز هویت موجود نیست — یک‌بار قطع/وصل شبکه' };
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
     try {
         const resp = await fetch(endpoint + '?action=set_daily', {
@@ -32689,16 +32721,21 @@ async function contactBackupSetDaily(enabled) {
             headers: { 'Content-Type': 'application/json', 'apikey': anonKey, 'authorization': 'Bearer ' + token },
             body: JSON.stringify({ enabled: enabled })
         });
-        const data = await resp.json();
+        let data = null;
+        try { data = await resp.json(); } catch (e) { data = null; }
         if (data && data.ok) {
             // ذخیره در net_settings هم (برای contactBackupShouldRun).
             const st = (typeof netSettings === 'function' && netSettings()) || {};
             st.dailyBackup = enabled;
             localStorage.setItem('net_settings', JSON.stringify(st));
-            return true;
+            return { ok: true };
         }
-        return false;
-    } catch (e) { return false; }
+        let err = (data && (data.error || data.msg || data.message)) || '';
+        if (resp.status === 404) err = 'تابع app-backup روی سرور deploy نشده — در Edge Functions پروژه redeploy کنید';
+        else if (resp.status === 401) err = 'توکن احراز هویت رد شد (AUTH_REQUIRED)';
+        else if (!err) err = 'HTTP ' + resp.status;
+        return { ok: false, error: err };
+    } catch (e) { return { ok: false, error: 'شبکه: ' + ((e && e.message) || e) }; }
 }
 // باز کردن پنل بازیابی «کل برنامه» از سرور (از منوی ☰ — حالت اطلاعات).
 // 🔧 v289.7b: مودال جداگانه حذف شد. این تابع اکنون به «تنظیمات اتصال»
@@ -32991,7 +33028,7 @@ async function _accRestoreExecute() {
 
     // ═══ مرحله ۱: خاموش کردن بک‌آپ خودکار روزانه (سرور + محلی) ═══
     let dailyOff = false;
-    try { dailyOff = await contactBackupSetDaily(false); } catch (e) {}
+    try { const _d = await contactBackupSetDaily(false); dailyOff = !!(_d && _d.ok); } catch (e) {}
 
     // ═══ مرحله ۲: پاک‌سازی کامل localStorage ═══
     const _keepUid = net.uid;
@@ -33015,7 +33052,7 @@ async function _accRestoreExecute() {
 
     // ═══ مرحله ۴: تلاش دوباره برای خاموش کردن بک‌آپ سرور (اگر اولین بار نشد) ═══
     if (!dailyOff) {
-        try { dailyOff = await contactBackupSetDaily(false); } catch (e) {}
+        try { const _d = await contactBackupSetDaily(false); dailyOff = !!(_d && _d.ok); } catch (e) {}
     }
 
     // ═══ مرحله ۵: راه‌اندازی مجدد ساختارهای پایه برنامه ═══
@@ -33059,31 +33096,52 @@ async function loadBackupMetaIntoSettings() {
     const box = document.getElementById('netBackupMetaBox');
     if (!box) return;
     const meta = await contactBackupGetMeta();
-    if (!meta || !meta.ok) {
-        box.innerHTML = '<div style="font-size:12px;color:#78909c;padding:6px 0;">بک‌آپی روی سرور موجود نیست. تیک «بک‌آپ روزانه» را بزنید یا یک بک‌آپ دستی بگیرید تا کد یکتا ساخته شود.</div>';
+    // 🔧 v289.110 (عکس ۱): سه حالت را جدا کن — (الف) بک‌آپ موجود نیست،
+    //   (ب) خطای سرور/تابع deployنشده (404/401/RPC) که قبلاً به‌اشتباه
+    //   «بک‌آپی موجود نیست» جلوه می‌کرد، (ج) موفق + نمایش خطای آخر بک‌آپ.
+    if (meta && meta.ok) {
+        const last = meta.last_backup_at ? toJalaliLong(new Date(meta.last_backup_at)) : '—';
+        box.innerHTML = '<div style="font-size:12px;line-height:1.9;">' +
+            '<div>🔑 کد یکتای اکانت: <b style="font-family:monospace;direction:ltr;font-size:14px;letter-spacing:2px;background:#f5f5f5;padding:2px 8px;border-radius:4px;">' + escapeHtml(meta.recovery_code || '') + '</b></div>' +
+            '<div>👤 نام اکانت: <b>' + escapeHtml(meta.display_name || '') + '</b></div>' +
+            '<div>📋 آخرین بک‌آپ: ' + escapeHtml(last) + ' (' + toPersianNumber(meta.item_count || 0) + ' یادآور، ' + toPersianNumber(meta.chunk_count || 0) + ' قطعه)</div>' +
+            '</div>';
+        const cb = document.getElementById('netDailyBackupChk');
+        if (cb) cb.checked = !!meta.daily_backup_enabled;
+        return;
+    }
+    const _err = (meta && meta.error) || '';
+    const _lastErr = (() => { try { return localStorage.getItem('net_last_backup_err') || ''; } catch (e) { return ''; } })();
+    if (_err === 'NO_BACKUP' || _err === 'NO_TOKEN' || _err === 'NO_ENDPOINT' || !meta) {
+        box.innerHTML = '<div style="font-size:12px;color:#78909c;padding:6px 0;">' +
+            'بک‌آپی روی سرور موجود نیست. تیک «بک‌آپ روزانه» را بزنید یا یک بک‌آپ دستی بگیرید تا کد یکتا ساخته شود.' +
+            (_lastErr ? '<br><span style="color:#c62828;">⚠️ آخرین بک‌آپ ناموفق: ' + escapeHtml(_lastErr) + '</span>' : '') +
+            '</div>';
         const cb = document.getElementById('netDailyBackupChk');
         if (cb) cb.checked = false;
         return;
     }
-    const last = meta.last_backup_at ? toJalaliLong(new Date(meta.last_backup_at)) : '—';
-    box.innerHTML = '<div style="font-size:12px;line-height:1.9;">' +
-        '<div>🔑 کد یکتای اکانت: <b style="font-family:monospace;direction:ltr;font-size:14px;letter-spacing:2px;background:#f5f5f5;padding:2px 8px;border-radius:4px;">' + escapeHtml(meta.recovery_code || '') + '</b></div>' +
-        '<div>👤 نام اکانت: <b>' + escapeHtml(meta.display_name || '') + '</b></div>' +
-        '<div>📋 آخرین بک‌آپ: ' + escapeHtml(last) + ' (' + toPersianNumber(meta.item_count || 0) + ' یادآور، ' + toPersianNumber(meta.chunk_count || 0) + ' قطعه)</div>' +
-        '</div>';
+    // خطای سرور — پیام دقیق با راهنمای اقدام
+    const _msg = (_err === 'FN_NOT_DEPLOYED') ? '❌ تابع app-backup روی سرور deploy نشده — فایل edge-function-app-backup.ts را در Edge Functions پروژه redeploy کنید'
+        : (_err === 'AUTH_REQUIRED') ? '❌ احراز هویت رد شد (AUTH_REQUIRED) — یک‌بار قطع/وصل شبکه'
+        : '❌ خطای سرور: ' + escapeHtml(_err);
+    box.innerHTML = '<div style="font-size:12px;color:#c62828;padding:6px 0;line-height:1.7;">' + _msg +
+        (_lastErr ? '<br>⚠️ آخرین بک‌آپ ناموفق: ' + escapeHtml(_lastErr) : '') +
+        '<br><span style="color:#78909c;">اگر فکر می‌کنید همه‌چیز نصب است، server-setup-comprehensive.sql (v289.110) را در SQL Editor دوباره اجرا کنید — بی‌ضرر است.</span></div>';
     const cb = document.getElementById('netDailyBackupChk');
-    if (cb) cb.checked = !!meta.daily_backup_enabled;
+    if (cb) cb.checked = false;
 }
 // toggler تیک بک‌آپ روزانه.
 async function toggleDailyBackup(cb) {
     const enabled = !!cb.checked;
     showToast(enabled ? '⏳ روشن‌کردن بک‌آپ روزانه...' : '⏳ خاموش‌کردن بک‌آپ روزانه...');
-    const ok = await contactBackupSetDaily(enabled);
-    if (ok) {
+    const r = await contactBackupSetDaily(enabled);
+    if (r && r.ok) {
         showToast(enabled ? '✅ بک‌آپ روزانه روشن شد — هر ۲۴ ساعت یک‌بار کل برنامه بک‌آپ گرفته می‌شود' : '✅ بک‌آپ روزانه خاموش شد');
     } else {
         cb.checked = !enabled;  // برگردان
-        showToast('⚠️ خطا در تنظیم بک‌آپ روزانه — ابتدا وصل شوید');
+        // 🔧 v289.110: پیام دقیق به‌جای «ابتدا وصل شوید» کلیشه‌ای (عکس ۲)
+        showToast('⚠️ تنظیم بک‌آپ روزانه نشد: ' + ((r && r.error) || 'نامشخص'));
     }
 }
 // دکمهٔ «بک‌آپ همین حالا» در تنظیمات اتصال.
@@ -33104,8 +33162,10 @@ async function backupNowFromSettings() {
     const name = st.name || 'کاربر';
     showToast('⏳ در حال بک‌آپ کل برنامه...');
     const ok = await contactBackupSave(payload, name);
-    if (ok) await loadBackupMetaIntoSettings();
-    else showToast('❌ بک‌آپ نشد — جزئیات خطا همین حالا نشان داده شد (تابع app-backup deploy است؟ SQL جامع اجرا شده؟)');
+    // 🔧 v289.110: خودِ contactBackupSave حالا toast دقیق با متن خطای واقعی
+    //   نشان می‌دهد؛ اینجا فقط متای کارت را تازه می‌کنیم تا پیام وضعیت سرور
+    //   (همان کارت) به‌روز شود.
+    await loadBackupMetaIntoSettings();
 }
 
 // ══════════════════════════════════════════════════════════════════
