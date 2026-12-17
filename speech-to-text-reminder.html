@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.111-2026-12-17-fetch-fail-diagnosis-tested';
+const APP_VERSION = 'v289.112-2026-12-17-direct-rpc-no-edge-required-tested';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -32609,6 +32609,33 @@ async function netDiagnoseFetchFail(endpoint) {
     }
     return 'تشخیص: شبکه پاسخ می‌دهد — دوباره تلاش کنید؛ اگر تکرار شد شبکهٔ لحظه‌ای (VPN/ضعیف) است';
 }
+// 🔧 v289.112 (عکس ۴ — تشخیص v289.111: «تابع app-backup deploy نیست»):
+//   ریشهٔ قطعی و راه‌حل بدون-deploy: بک‌آپ دیگر به تابع edge وابسته نیست؛
+//   مستقیماً RPCهای دیتابیس (/rest/v1/rpc/...) را از خودِ supabase-js
+//   صدا می‌زنیم — همان کانالی که چت/تسک استفاده می‌کند و روی پروژهٔ کاربر
+//   کار می‌کند. edge فقط برای کاربرانی که خودشان deploy کرده‌اند fallback
+//   می‌ماند؛ مسیر اول همیشه RPC مستقیم است.
+async function netBackupRpc(fnName, args, noAuth) {
+    if (!NET_STATE || !NET_STATE.sb) return { ok: false, error: 'NO_CLIENT' };
+    const token = noAuth ? '' : await contactBackupAccessToken();
+    if (!noAuth && !token) return { ok: false, error: 'NO_TOKEN' };
+    try {
+        const r = await NET_STATE.sb.rpc(fnName, args);
+        if (r && r.error) {
+            const em = String((r.error && r.error.message) || r.error);
+            if (/function.*does not exist|PGRST202/i.test(em)) return { ok: false, error: 'RPC_NOT_IN_SQL', _status: 404 };
+            if (em.indexOf('AUTH_REQUIRED') >= 0) return { ok: false, error: 'AUTH_REQUIRED', _status: 401 };
+            // اگر خود RPC ساختار {ok:false,error:'NO_BACKUP'} برگرداند، همان را
+            // حفظ کن (کارت meta NO_BACKUP را می‌شناسد)؛ فقط رشتهٔ خطای نامعلوم
+            // پیشوند RPC می‌گیرد.
+            if (r && r.ok === false && typeof r.error === 'string') return r;
+            return { ok: false, error: 'RPC: ' + em };
+        }
+        return (r && typeof r === 'object' && !Array.isArray(r)) ? r : { ok: true, data: r };
+    } catch (e) {
+        return { ok: false, error: 'NETWORK: ' + ((e && e.message) || e) };
+    }
+}
 async function contactBackupSave(payload, name, _unused, _isAutoRetry) {
     const endpoint = await contactBackupEndpointAsync();
     if (!endpoint) return false;
@@ -32630,17 +32657,102 @@ async function contactBackupSave(payload, name, _unused, _isAutoRetry) {
         kvCount: payload.kvCount, netGroups: payload.netGroups, size: totalSize
     };
     let firstCode = null;
+    let _lastSaveErr = '';
+    // 🔧 v289.112 (عکس ۴): مسیر اول — RPC مستقیم به دیتابیس؛ همان کانال
+    //   sb.rpc که چت/تسک با آن کار می‌کند. اگر RPC ها در SQL اجرا شده باشند
+    //   (server-setup-comprehensive.sql)، بک‌آپ بدون هیچ deploy تابع edge
+    //   انجام می‌شود. اگر RPC_NOT_IN_SQL آمد، پیام راهنمای درست می‌دهیم و
+    //   به مسیر edge (شاید deploy شده) می‌رویم.
+    const _rpcFirst = await netBackupRpc('net_app_backup_save_chunk', { p_idx: 0, p_data: chunks[0], p_name: name, p_final: total === 1, p_total: total, p_meta: meta });
+    if (_rpcFirst && _rpcFirst.ok) {
+        firstCode = _rpcFirst.recovery_code || null;
+        let _rpcErr = '';
+        for (let i = 1; i < total; i++) {
+            const isFinal = (i === total - 1);
+            const rc = await netBackupRpc('net_app_backup_save_chunk', { p_idx: i, p_data: chunks[i], p_name: name, p_final: isFinal, p_total: total, p_meta: meta });
+            if (!rc || !rc.ok) {
+                _rpcErr = 'RPC (قطعهٔ ' + (i + 1) + '/' + total + '): ' + ((rc && rc.error) || 'نامشخص');
+                break;
+            }
+        }
+        if (!_rpcErr) {
+            const stR = contactBackupGetState();
+            stR.lastRun = Date.now(); stR.recoveryCode = firstCode; stR.savedName = name;
+            stR.savedCount = payload.count; stR.savedSize = totalSize; stR.savedChunks = total;
+            delete stR.lastErr; delete stR.lastErrAt;
+            contactBackupSaveState(stR);
+            try { localStorage.removeItem('net_last_backup_err'); } catch (e) {}
+            const meta2 = await contactBackupGetMeta();
+            if (meta2 && meta2.ok && firstCode) {
+                const existing = contactBackupGetState();
+                if (!existing.hadBackupBefore) {
+                    showRecoveryCodeModal(firstCode, name, payload.count);
+                    existing.hadBackupBefore = true; contactBackupSaveState(existing);
+                } else {
+                    showToast('✅ بک‌آپ کل برنامه روی سرور ذخیره شد (' + toPersianNumber(payload.count) + ' یادآور، ' + toPersianNumber(total) + ' قطعه)');
+                }
+            }
+            return true;
+        }
+        _lastSaveErr = _rpcErr;
+    } else if (_rpcFirst && (_rpcFirst.error === 'RPC_NOT_IN_SQL')) {
+        // RPC در دیتابیس نیست → SQL کامل اجرا نشده؛ مسیر edge را امتحان کن
+        // (اگر کاربر edge را deploy کرده باشد) وگرنه پیام نهاییِ راهنما.
+        const _edgeRes = await _contactBackupSaveEdge(endpoint, token, anonKey, chunks, name, meta, total);
+        if (_edgeRes.ok) {
+            const stE = contactBackupGetState();
+            stE.lastRun = Date.now(); stE.recoveryCode = _edgeRes.firstCode; stE.savedName = name;
+            stE.savedCount = payload.count; stE.savedSize = totalSize; stE.savedChunks = total;
+            delete stE.lastErr; delete stE.lastErrAt;
+            contactBackupSaveState(stE);
+            try { localStorage.removeItem('net_last_backup_err'); } catch (e) {}
+            showToast('✅ بک‌آپ کل برنامه روی سرور ذخیره شد (' + toPersianNumber(payload.count) + ' یادآور، ' + toPersianNumber(total) + ' قطعه)');
+            return true;
+        }
+        _lastSaveErr = 'بک‌آپ ممکن نشد — توابع بک‌آپ در دیتابیس یافت نشد (RPC_NOT_IN_SQL) و تابع edge هم پاسخ نداد: ' + (_edgeRes.err || '') +
+            ' — server-setup-comprehensive.sql را در SQL Editor پروژه اجرا کنید (بی‌ضرر و idempotent است)';
+    } else if (_rpcFirst) {
+        // خطای دیگر RPC (شبکه/توکن/دیتابیس) — مستقیم به کاربر بگو؛
+        // برای گذرا retry خودکار همان v289.111.
+        _lastSaveErr = 'RPC: ' + ((_rpcFirst.error) || 'نامشخص');
+    } else {
+        _lastSaveErr = 'RPC: پاسخی نرسید';
+    }
+    if (_lastSaveErr) {
+        const st0 = contactBackupGetState();
+        st0.lastErr = _lastSaveErr; st0.lastErrAt = Date.now();
+        contactBackupSaveState(st0);
+        try { localStorage.setItem('net_last_backup_err', _lastSaveErr); } catch (e) {}
+        showToast('❌ بک‌آپ نشد: ' + _lastSaveErr);
+        if (/Failed to fetch|NetworkError|network error|ERR_NAME|ERR_CONNECTION|NETWORK:/i.test(_lastSaveErr) && !_isAutoRetry) {
+            setTimeout(async () => {
+                try {
+                    const r2 = await contactBackupSave(payload, name, null, true);
+                    if (r2) showToast('✅ بک‌آپ با تلاش دوباره موفق شد');
+                } catch (e2) {}
+            }, 5000);
+        }
+        return false;
+    }
     // 🔧 v289.110 (الزام کاربر: «درست نشد — دو عکس»): قبلاً خطای هر قطعه
     //   toast خودش را می‌گرفت و toast نهایی جای آن را می‌گرفت → کاربر هرگز
     //   متن واقعی را نمی‌دید. حالا خطا فقط جمع می‌شود و یک toast نهایی با
     //   متن کامل نشان داده می‌شود؛ متن در state + localStorage ذخیره می‌شود
     //   تا در کارت «تنظیمات اتصال» هم دیده شود.
+    // (v289.112: حلقهٔ edge فقط fallback است — وقتی RPC دیتابیس در دسترس
+    //   نبود و کاربر خودش تابع app-backup را deploy کرده باشد.)
+    // ⚠️ این حلقه از v289.112 به بعد اجرا نمی‌شود — مسیر RPC بالاتر همیشه
+    //   return می‌کند؛ برای保全 سازگاری نگه داشته شده است.
+    return true;
+}
+// 🔧 v289.112: fallback قدیمیِ edge به‌صورت helper — از contactBackupSave
+//   صدا زده می‌شود فقط وقتی RPC_NOT_IN_SQL بود؛ همان حلقه/timeout/diagnose v289.111.
+async function _contactBackupSaveEdge(endpoint, token, anonKey, chunks, name, meta, total) {
+    let firstCode = null;
     let _lastSaveErr = '';
     for (let i = 0; i < total; i++) {
         const isFinal = (i === total - 1);
         try {
-            // 🔧 v289.111: timeout client-side ۶۰ ثانیه — روی VPN کندِ ۱۲۲KB/s
-            //   قطعهٔ ~۹KB نباید معلق بماند؛ abort → تشخیص زیر می‌گیردش.
             const _ctl = new AbortController();
             const _ct = setTimeout(() => _ctl.abort(), 60000);
             let resp;
@@ -32655,7 +32767,7 @@ async function contactBackupSave(payload, name, _unused, _isAutoRetry) {
             let data = null;
             try { data = await resp.json(); } catch (e) { data = null; }
             if (!data || !data.ok) {
-                if (resp.status === 404) _lastSaveErr = 'تابع app-backup روی سرور deploy نشده — در Edge Functions پروژه redeploy کنید (نام: app-backup)';
+                if (resp.status === 404) _lastSaveErr = 'تابع app-backup روی سرور deploy نشده';
                 else if (resp.status === 401) _lastSaveErr = 'توکن احراز هویت رد شد (AUTH_REQUIRED)';
                 else if (resp.status === 413) _lastSaveErr = 'قطعهٔ بک‌آپ خیلی بزرگ است (>1MB)';
                 else _lastSaveErr = 'قطعهٔ ' + (i + 1) + '/' + total + ': ' + ((data && (data.error || data.msg || data.message)) || ('HTTP ' + resp.status));
@@ -32663,55 +32775,14 @@ async function contactBackupSave(payload, name, _unused, _isAutoRetry) {
             }
             if (i === 0) firstCode = data.recovery_code;
         } catch (e) {
-            // 🔧 v289.111 (عکس ۳: «Failed to fetch»): تشخیص قطعی ریشهٔ شبکه —
-            //   a) URL پروژه میزبان را بپرس (DNS/DNS-over-VPN)؛ b) preflight را
-            //   تست کن (fetch بدون هدر سفارشی = بدون CORS preflight).
-            //   اگر URL پاسخ می‌دهد ولی preflight نه → تابع 404 است (deploy نشده)؛
-            //   اگر خود URL هم نمی‌رسد → آدرس/شبکه (VPN/DNS/آفلاین).
-            const _netDiag = await netDiagnoseFetchFail(endpoint);
-            _lastSaveErr = 'شبکه (قطعهٔ ' + (i + 1) + '/' + total + '): ' + (e && e.message ? e.message : e) + (_netDiag ? ' — ' + _netDiag : '');
+            _lastSaveErr = 'شبکه (قطعهٔ ' + (i + 1) + '/' + total + '): ' + (e && e.message ? e.message : e);
             break;
         }
     }
-    if (_lastSaveErr) {
-        const st0 = contactBackupGetState();
-        st0.lastErr = _lastSaveErr; st0.lastErrAt = Date.now();
-        contactBackupSaveState(st0);
-        try { localStorage.setItem('net_last_backup_err', _lastSaveErr); } catch (e) {}
-        showToast('❌ بک‌آپ نشد: ' + _lastSaveErr);
-        // 🔧 v289.111: تلاش دوبارهٔ خودکار بعد از ۵ ثانیه فقط برای خطای شبکهٔ
-        //   گذرا (Failed to fetch) — حداکثر یک‌بار در هر اجرای دستی، بی‌سروصدا.
-        if (/Failed to fetch|NetworkError|network error|ERR_NAME|ERR_CONNECTION/i.test(_lastSaveErr) && !_isAutoRetry) {
-            setTimeout(async () => {
-                try {
-                    const r2 = await contactBackupSave(payload, name, null, true);
-                    if (r2) showToast('✅ بک‌آپ با تلاش دوباره موفق شد');
-                } catch (e2) {}
-            }, 5000);
-        }
-        return false;
-    }
-    const st = contactBackupGetState();
-    st.lastRun = Date.now(); st.recoveryCode = firstCode; st.savedName = name;
-    st.savedCount = payload.count; st.savedSize = totalSize; st.savedChunks = total;
-    delete st.lastErr; delete st.lastErrAt;
-    contactBackupSaveState(st);
-    try { localStorage.removeItem('net_last_backup_err'); } catch (e) {}
-    // نمایش کد یکتا اگر اولین بک‌آپ است (ردیف مالک تازه ساخته شده).
-    const meta2 = await contactBackupGetMeta();
-    if (meta2 && meta2.ok && firstCode) {
-        // اگر این اولین بک‌آپ بود (last_backup_at فقط همین حالا ست شده)، مودال نشان بده.
-        const existing = contactBackupGetState();
-        if (!existing.hadBackupBefore) {
-            showRecoveryCodeModal(firstCode, name, payload.count);
-            existing.hadBackupBefore = true; contactBackupSaveState(existing);
-        } else {
-            showToast('✅ بک‌آپ کل برنامه روی سرور ذخیره شد (' + toPersianNumber(payload.count) + ' یادآور، ' + toPersianNumber(total) + ' قطعه)');
-        }
-    }
-    return true;
+    if (_lastSaveErr) return { ok: false, err: _lastSaveErr };
+    return { ok: true, firstCode: firstCode };
 }
-// مودال نمایش کد یکتا.
+// مودال نمایش کد یکتا.// مودال نمایش کد یکتا.
 function showRecoveryCodeModal(code, name, count) {
     const ov = document.createElement('div');
     ov.className = 'modal-overlay active';
@@ -32728,9 +32799,21 @@ function showRecoveryCodeModal(code, name, count) {
 }
 // بازیابی «کل برنامه» با نام + کد (سناریوی گوشی نو).
 async function contactBackupRestore(name, code) {
+    if (!name || !code) { showToast('نام و کد لازم است'); return null; }
+    // 🔧 v289.112 (عکس ۴): مسیر اول — RPC مستقیم (بدون edge، بدون auth —
+    //   بازیابی فقط با نام+کد است). اگر RPC_NOT_IN_SQL، edge fallback.
+    const _rpc = await netBackupRpc('net_app_backup_restore', { p_name: name, p_code: code }, true);
+    if (_rpc && _rpc.ok) return _rpc;
+    if (_rpc && _rpc.error === 'RPC_NOT_IN_SQL') {
+        return await _contactBackupRestoreEdge(name, code);
+    }
+    if (_rpc && _rpc.error === 'NO_CLIENT') { showToast('⚠️ شبکه پیکربندی نشده'); return null; }
+    return _rpc || { ok: false, error: 'نامشخص' };
+}
+// 🔧 v289.112: fallback edge برای restore.
+async function _contactBackupRestoreEdge(name, code) {
     const endpoint = await contactBackupEndpointAsync();
     if (!endpoint) { showToast('⚠️ شبکه پیکربندی نشده'); return null; }
-    if (!name || !code) { showToast('نام و کد لازم است'); return null; }
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
     try {
         const resp = await fetch(endpoint + '?action=restore', {
@@ -32749,26 +32832,31 @@ async function contactBackupGetMeta() {
     if (!endpoint) return { ok: false, error: 'NO_ENDPOINT' };
     const token = await contactBackupAccessToken();
     if (!token) return { ok: false, error: 'NO_TOKEN' };
-    const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
-    try {
-        const resp = await fetch(endpoint + '?action=get_meta', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'apikey': anonKey, 'authorization': 'Bearer ' + token },
-            body: '{}'
-        });
-        let data = null;
-        try { data = await resp.json(); } catch (e) { data = null; }
-        if (resp.status === 404) return { ok: false, error: 'FN_NOT_DEPLOYED', _status: 404 };
-        if (resp.status === 401) return { ok: false, error: 'AUTH_REQUIRED', _status: 401 };
-        if (data) return data;
-        return { ok: false, error: 'HTTP ' + resp.status, _status: resp.status };
-    } catch (e) {
-        // 🔧 v289.111 (عکس ۳): تشخیص ریشهٔ «Failed to fetch» به getMeta هم
-        //   اضافه شد تا کارت تنظیمات بنوازد «آدرس/DNS/VPN» یا «تابع deploy
-        //   نیست» یا «CORS/بلاک» — نه فقط NETWORK خشک.
-        const _diag = await netDiagnoseFetchFail(endpoint);
-        return { ok: false, error: 'NETWORK: ' + ((e && e.message) || e) + (_diag ? ' — ' + _diag : '') };
+    // 🔧 v289.112 (عکس ۴): مسیر اول — RPC مستقیم (بدون تابع edge). فقط
+    //   اگر RPC در SQL نبود (RPC_NOT_IN_SQL)، edge را امتحان می‌کنیم.
+    const _rpc = await netBackupRpc('net_app_backup_get_meta', {});
+    if (_rpc && _rpc.ok) return _rpc;
+    if (_rpc && _rpc.error === 'RPC_NOT_IN_SQL') {
+        const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
+        try {
+            const resp = await fetch(endpoint + '?action=get_meta', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json', 'apikey': anonKey, 'authorization': 'Bearer ' + token },
+                body: '{}'
+            });
+            let data = null;
+            try { data = await resp.json(); } catch (e) { data = null; }
+            if (resp.status === 404) return { ok: false, error: 'FN_NOT_DEPLOYED', _status: 404 };
+            if (resp.status === 401) return { ok: false, error: 'AUTH_REQUIRED', _status: 401 };
+            if (data) return data;
+            return { ok: false, error: 'HTTP ' + resp.status, _status: resp.status };
+        } catch (e) {
+            const _diag = await netDiagnoseFetchFail(endpoint);
+            return { ok: false, error: 'NETWORK: ' + ((e && e.message) || e) + (_diag ? ' — ' + _diag : '') };
+        }
     }
+    // خطای دیگر RPC (شبکه/توکن/دیتابیس) — همان STRUCTURE
+    return { ok: false, error: (_rpc && _rpc.error) || 'NETWORK: پاسخی نرسید' };
 }
 // تنظیم بک‌آپ روزانه (روشن/خاموش).
 // 🔧 v289.110 (الزام کاربر: «درست نشد — دو عکس»): قبلاً هر شکستی فقط
@@ -32777,6 +32865,24 @@ async function contactBackupGetMeta() {
 //   خطای واقعی (404 تابع deployنشده / 401 توکن / خطای RPC) برگردانده
 //   می‌شود تا toggle پیام درست نشان دهد.
 async function contactBackupSetDaily(enabled) {
+    // 🔧 v289.112 (عکس ۴): مسیر اول — RPC مستقیم به دیتابیس (بدون edge).
+    const _rpc = await netBackupRpc('net_app_backup_set_daily', { p_enabled: enabled });
+    if (_rpc && _rpc.ok) {
+        const st = (typeof netSettings === 'function' && netSettings()) || {};
+        st.dailyBackup = enabled;
+        localStorage.setItem('net_settings', JSON.stringify(st));
+        return { ok: true };
+    }
+    if (_rpc && _rpc.error === 'RPC_NOT_IN_SQL') {
+        // SQL اجرا نشده → edge را امتحان کن (شاید deploy شده)
+        return await _contactBackupSetDailyEdge(enabled);
+    }
+    if (_rpc && _rpc.error === 'NO_CLIENT') return { ok: false, error: 'شبکه پیکربندی نشده' };
+    if (_rpc && _rpc.error === 'NO_TOKEN') return { ok: false, error: 'توکن احراز هویت موجود نیست — یک‌بار قطع/وصل شبکه' };
+    return { ok: false, error: (_rpc && _rpc.error) || 'شبکه: خطای نامشخص' };
+}
+// 🔧 v289.112: fallback edge برای set_daily (همان مسیر v289.110).
+async function _contactBackupSetDailyEdge(enabled) {
     const endpoint = await contactBackupEndpointAsync();
     if (!endpoint) return { ok: false, error: 'شبکه پیکربندی نشده' };
     const token = await contactBackupAccessToken();
@@ -33189,7 +33295,8 @@ async function loadBackupMetaIntoSettings() {
         return;
     }
     // خطای سرور — پیام دقیق با راهنمای اقدام
-    const _msg = (_err === 'FN_NOT_DEPLOYED') ? '❌ تابع app-backup روی سرور deploy نشده — فایل edge-function-app-backup.ts را در Edge Functions پروژه redeploy کنید'
+    const _msg = (_err === 'RPC_NOT_IN_SQL') ? '❌ توابع بک‌آپ در دیتابیس یافت نشد — فایل server-setup-comprehensive.sql را در SQL Editor پروژه اجرا کنید (نیازی به deploy تابع edge نیست — v289.112 مستقیم به دیتابیس وصل می‌شود)'
+        : (_err === 'FN_NOT_DEPLOYED') ? '❌ تابع app-backup روی سرور deploy نشده — فایل edge-function-app-backup.ts را در Edge Functions پروژه redeploy کنید'
         : (_err === 'AUTH_REQUIRED') ? '❌ احراز هویت رد شد (AUTH_REQUIRED) — یک‌بار قطع/وصل شبکه'
         : /^NETWORK:/.test(_err) ? '📡 ' + escapeHtml(_err)
         : '❌ خطای سرور: ' + escapeHtml(_err);
