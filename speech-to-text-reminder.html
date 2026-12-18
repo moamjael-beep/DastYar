@@ -11802,7 +11802,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.119-2026-12-18-restore-header-audit-fixes-ui';
+const APP_VERSION = 'v289.120-2026-12-18-radar-openmeteo-market-pgnet-queue-audit';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -39325,6 +39325,9 @@ let _weatherMarker = null;
 // 🔧 v289.97: نقشهٔ رادار بارش (RainViewer) — مجزا از نقشهٔ انتخاب لوکیشن.
 let _weatherRadarMap = null;
 let _weatherRadarLayers = [];   // لایه‌های رادار/ابر برای حذف و به‌روزرسانی
+let _weatherRadarKey = '';      // 🔧 v289.120: کلید موقعیت آخرین مدل رسم‌شده
+let _weatherRadarLegendHtml = '';
+let _weatherRadarTimeTxt = '';
 
 function openWeatherPanel() {
     document.getElementById('weatherSettingsOverlay').classList.add('active');
@@ -39384,6 +39387,15 @@ function renderWeatherPanel() {
     if (existingMap) {
         savedMapEl = existingMap;
         savedMapEl.parentNode && savedMapEl.parentNode.removeChild(savedMapEl);
+    }
+    // 🔧 v289.120: نقشهٔ رادار را هم مثل نقشهٔ اصلی نگه دار تا با هر re-render
+    //   (تغییر جدول/حالت هدر/آپدیت) نابود و از صفر ساخته نشود.
+    let savedRadarEl = null;
+    const existingRadar = document.getElementById('weatherRadarMap');
+    if (existingRadar && _weatherRadarMap && _weatherRadarMap.getContainer
+        && _weatherRadarMap.getContainer() === existingRadar) {
+        savedRadarEl = existingRadar;
+        existingRadar.parentNode && existingRadar.parentNode.removeChild(existingRadar);
     }
     let html = '';
     html += '<div class="weather-hint">روی نقشه ضربه بزنید تا لوکیشن انتخاب شود، بعد «ذخیرهٔ لوکیشن» را بزنید. سپس دمای ۶ صبح و ۳ بعدازظهر این مکان گرفته می‌شود و پس‌زمینهٔ هدر بر اساس آن رنگ می‌گیرد.</div>';
@@ -39472,7 +39484,7 @@ function renderWeatherPanel() {
         //   (RainViewer) زیر متئوگرام — رادار باران/برف + پوشش ابر مادون قرمز روی
         //   نقشهٔ کشور/منطقهٔ محل انتخابی. در initWeatherRadarMap ساخته می‌شود.
         html += '<div class="weather-section-title" style="margin-top:14px;">🗺️ نقشهٔ رادار بارش (باران / برف / ابر)</div>';
-        html += '<div class="weather-hint">نقشهٔ رادار هواشناسی کشور و منطقهٔ محل انتخابی شما با پوشش ابرهای باران‌زا، برف و بارش. منبع: RainViewer (رادار ترکیبی جهانی، رایگان). آخرین فریم رادار + پیش‌بینی کوتاه‌مدت نمایش داده می‌شود.</div>';
+        html += '<div class="weather-hint">نقشهٔ بارش و ابر روی کشور و منطقهٔ محل انتخابی شما. رادار RainViewer در بعضی مناطق (از جمله ایران) پوشش ندارد؛ برای همان مناطق لایهٔ مدل بارش/ابر Open-Meteo به‌صورت خودکار روی نقشه رسم می‌شود. آخرین فریم رادار + مدل لحظه‌ای.</div>';
         html += '<div id="weatherRadarMap" style="height:300px;border-radius:10px;overflow:hidden;border:1px solid #ccc;margin:6px 0;"></div>';
         html += '<div class="weather-hint" id="weatherRadarTime" style="margin-top:2px;">⏳ در حال بارگذاری رادار بارش...</div>';
     }
@@ -39513,6 +39525,18 @@ function renderWeatherPanel() {
             newMapHolder.parentNode.replaceChild(savedMapEl, newMapHolder);
         }
     }
+    if (savedRadarEl) {
+        const newRadarHolder = document.getElementById('weatherRadarMap');
+        if (newRadarHolder && newRadarHolder.parentNode) {
+            newRadarHolder.parentNode.replaceChild(savedRadarEl, newRadarHolder);
+        } else {
+            // بخش رادار در HTML جدید نیست (مثلاً cachedTemps پاک شده)
+            savedRadarEl.parentNode && savedRadarEl.parentNode.removeChild(savedRadarEl);
+            _weatherRadarMap = null; _weatherRadarLayers = []; _weatherRadarKey = '';
+        }
+    }
+    // 🔧 v289.120: متن وضعیت/راهنمای رادار (که در re-render بازسازی می‌شود) برگردانده شود
+    _wxSyncRadarInfo();
     renderWeatherTable();
 }
 
@@ -39780,30 +39804,77 @@ function initWeatherRadarMap() {
     if (typeof L === 'undefined') return;
     const el = document.getElementById('weatherRadarMap');
     if (!el) return;
-    // renderWeatherPanel هر بار innerHTML را بازسازی می‌کند → عنصر جدید است.
-    // نمونهٔ قدیمی Leaflet را رها کن (به عنصر نابودشده اشاره داشت).
+    const s = getWeatherState();
+    const lat = (s.lat != null) ? Number(s.lat) : 35.6892;
+    const lon = (s.lon != null) ? Number(s.lon) : 51.3890;
+    // 🔧 v289.120: اگر همان عنصر/همان نمونهٔ Leaflet زنده است، بازسازی نکن؛
+    //   فقط اندازه/مرکز را به‌روز کن و اگر لوکیشن عوض شده مدل را دوباره بکش.
+    if (_weatherRadarMap && _weatherRadarMap.getContainer
+        && _weatherRadarMap.getContainer() === el
+        && document.documentElement.contains(el)) {
+        try {
+            _weatherRadarMap.invalidateSize();
+            const c = _weatherRadarMap.getCenter();
+            if (Math.abs(c.lat - lat) > 0.01 || Math.abs(c.lng - lon) > 0.01) {
+                _weatherRadarMap.setView([lat, lon], 6);
+            }
+        } catch(_eR) {}
+        const key = lat.toFixed(3) + ',' + lon.toFixed(3);
+        _wxSyncRadarInfo();
+        if (key !== _weatherRadarKey) {
+            _weatherRadarKey = key;
+            try { _drawWeatherModelOverlay(); } catch(_eM) {}
+        }
+        return;
+    }
     _weatherRadarMap = null;
     _weatherRadarLayers = [];
+    _weatherRadarKey = '';
+    _weatherRadarLegendHtml = '';
+    _weatherRadarTimeTxt = '';
     if (el._leaflet_id) { try { el.innerHTML = ''; el._leaflet_id = null; } catch(_e) {} }
-    const s = getWeatherState();
-    const lat = (s.lat != null) ? s.lat : 35.6892;
-    const lon = (s.lon != null) ? s.lon : 51.3890;
     try {
         _weatherRadarMap = L.map(el, { zoomControl: true, scrollWheelZoom: false });
         _weatherRadarMap.setView([lat, lon], 6);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
             maxZoom: 12, attribution: '© OpenStreetMap + RainViewer', subdomains: 'abc'
         }).addTo(_weatherRadarMap);
-    } catch(_e) { return; }
+    } catch(_e) { _weatherRadarMap = null; return; }
+    _weatherRadarKey = lat.toFixed(3) + ',' + lon.toFixed(3);
     _loadRainViewerFrames();
 }
+let _weatherRadarReqSeq = 0;
+function _wxSetRadarTime(txt) {
+    _weatherRadarTimeTxt = txt || '';
+    const el = document.getElementById('weatherRadarTime');
+    if (el) el.textContent = txt;
+}
+function _wxSyncRadarInfo() {
+    const tEl = document.getElementById('weatherRadarTime');
+    if (tEl && _weatherRadarTimeTxt) tEl.textContent = _weatherRadarTimeTxt;
+    if (!_weatherRadarLegendHtml) return;
+    let leg = document.getElementById('iranPrecipLegend');
+    if (!leg && tEl && tEl.parentNode) {
+        leg = document.createElement('div');
+        leg.id = 'iranPrecipLegend';
+        leg.style.cssText = 'margin-top:4px;font-size:10px;color:#555;display:flex;gap:10px;flex-wrap:wrap;align-items:center;';
+        tEl.parentNode.insertBefore(leg, tEl.nextSibling);
+    }
+    if (leg) leg.innerHTML = _weatherRadarLegendHtml;
+}
 async function _loadRainViewerFrames() {
-    const timeEl = document.getElementById('weatherRadarTime');
-    if (!_weatherRadarMap) return;
+    const mapRef = _weatherRadarMap;
+    if (!mapRef) return;
+    const reqSeq = ++_weatherRadarReqSeq;
+    const alive = function() {
+        return _weatherRadarMap === mapRef && reqSeq === _weatherRadarReqSeq
+            && mapRef.getContainer && document.documentElement.contains(mapRef.getContainer());
+    };
     try {
         const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
         if (!res.ok) throw new Error('RainViewer HTTP ' + res.status);
         const data = await res.json();
+        if (!alive()) return;
         const host = data.host || 'https://tilecache.rainviewer.com';
         // رادار بارش: آخرین فریم past + اولین nowcast (پیش‌بینی)
         const radarFrames = [];
@@ -39821,7 +39892,7 @@ async function _loadRainViewerFrames() {
             const satUrl = host + satFrame.path + '/256/{z}/{x}/{y}/0/0_0.png';
             try {
                 const sl = L.tileLayer(satUrl, { opacity: 0.45, maxZoom: 12, tileSize: 256 });
-                sl.addTo(_weatherRadarMap);
+                sl.addTo(mapRef);
                 _weatherRadarLayers.push(sl);
             } catch(_eS) {}
         }
@@ -39829,62 +39900,127 @@ async function _loadRainViewerFrames() {
             const frame = radarFrames[radarFrames.length - 1];   // ترجیحاً nowcast (پیش‌بینی)
             const radarUrl = host + frame.path + '/256/{z}/{x}/{y}/2/1_1.png';
             try {
-                const rl = L.tileLayer(radarUrl, { opacity: 0.75, maxZoom: 12, tileSize: 256 });
-                rl.addTo(_weatherRadarMap);
+                const rl = L.tileLayer(radarUrl, { opacity: 0.68, maxZoom: 12, tileSize: 256 });
+                rl.addTo(mapRef);
                 _weatherRadarLayers.push(rl);
             } catch(_eR) {}
             const t = frame.time;
             const d = t ? new Date(t * 1000) : new Date();
             const isNowcast = !!(data.radar && data.radar.nowcast && data.radar.nowcast.length);
-            if (timeEl) {
-                timeEl.textContent = '🛰️ آخرین رادار بارش: ' + toPersianDigits(d.toLocaleString('fa-IR'))
-                    + (isNowcast ? ' (شامل پیش‌بینی کوتاه‌مدت)' : '')
-                    + ' — رنگ: باران/برف آبی، ابرها خاکستری. منبع: RainViewer';
-            }
+            _wxSetRadarTime('🛰️ رادار RainViewer (مناطق دارای پوشش): ' + toPersianDigits(d.toLocaleString('fa-IR'))
+                + (isNowcast ? ' (شامل پیش‌بینی کوتاه‌مدت)' : '')
+                + ' — مناطقی که رادار پوشش ندارد (از جمله ایران) با مدل بارش/ابر Open-Meteo پر می‌شود.');
         } else {
-            if (timeEl) timeEl.textContent = '⚠️ فریم رادار در دسترس نیست.';
+            _wxSetRadarTime('⚠️ فریم رادار RainViewer در دسترس نیست — لایهٔ مدل بارش/ابر Open-Meteo نمایش داده می‌شود.');
         }
-        // 🔧 v289.116 (الزام کاربر: «کلی باران و برف الان روی ایران هست ولی
-        //   روی نقشه ایران هیچ نیست»): ریشه — رادار RainViewer روی ایران گپ
-        //   واقعی دارد (تست زنده: تایل تهران/باکو/مسکو خالی؛ استانبول/دبی پر)
-        //   و لایهٔ ماهوارهٔ infrared این روزها هم خالی برمی‌گردد. پس برای
-        //   ایران لایهٔ بارشِ مدلِ Open-Meteo را خودمان می‌کشیم: گرید ~۸×۱۰
-        //   نقطه روی ایران + کلاتر (نیم‌شفاف‌ها) رسم روی canvas Leaflet.
-        //   Open-Meteo CORS=* دارد → مستقیم از مرورگر (بدون پراکسی).
-        try { await _drawIranPrecipOverlay(); } catch(_eP) {}
     } catch(_e) {
-        if (timeEl) timeEl.textContent = '⚠️ بارگذاری رادار بارش ناموفق (شاید فیلتر/قطعی) — دوباره پنل را باز کنید یا آپدیت بزنید.';
+        if (alive()) _wxSetRadarTime('⚠️ رادار RainViewer در دسترس نیست — لایهٔ مدل بارش/ابر Open-Meteo نمایش داده می‌شود.');
     }
+    // 🔧 v289.120 (فیکس «روی نقشه ایران هیچ نیست»): رادار RainViewer روی ایران/
+    //   باکو/مسکو گپ واقعی دارد (تایل خالی ~۳۳۴ بایت؛ تست زنده). حالا مستقل از
+    //   موفقیت RainViewer، مدل Open-Meteo را با گرید پویا روی canvas می‌کشیم:
+    //   بارش (آبی/برف) + ابرها — برای هر موقعیتی که کاربر انتخاب کند.
+    if (!alive()) return;
+    try { await _drawWeatherModelOverlay(); } catch(_eP) {}
 }
+
 // ════════════════════════════════════════════════════════════════════
-// 🔧 v289.116: لایهٔ بارش ایران (Open-Meteo grid → canvas Leaflet)
-//   گرید lat 24..40 × lon 44..64 (ایران + حاشیه) — current precipitation
-//   rain/showers/snowfall → دایره‌های رنگی روی canvas با شعاع متناسب.
-//   باران آبی، رگبار آبی روشن، برف سفید-آبی. منبع: Open-Meteo (CORS=*).
+// 🔧 v289.120: لایهٔ مدل بارش/ابر Open-Meteo (پوشش گپ رادار RainViewer)
+//   گرید ۱۰×۱۲ ≈ ۱۲۰ نقطه حول موقعیت انتخابی (±۱۲° عرض، ±۱۴° طول)
+//   با یک fetch (CORS آزاد). درون‌یابی دوخطی روی canvas → L.imageOverlay:
+//     • لایهٔ ابر: خاکستری-آبی نیم‌شفاف بر اساس cloud_cover
+//     • لایهٔ بارش: آبی (رگبار/باران) → آبی تیره/بنفش (شدید) و سفید-آبی (برف)
+//   اگر بارشی نباشد ولی ابر باشد، ابر نمایش داده می‌شود + پیام صریح.
 // ════════════════════════════════════════════════════════════════════
-async function _drawIranPrecipOverlay() {
-    if (!_weatherRadarMap || typeof L === 'undefined') return;
-    // گرید ۵×۵ نقطه (lat 24..40، lon 44..64) = ۲۵ نقطه → یک fetch
-    // گرید صریح ~۲۸ نقطه روی ایران (lat×lon جفت‌های صریح — Open-Meteo تعداد
-    // برابر lat/lon می‌خواهد، ضربِ خودکار نمی‌کند)
-    const grid = [
-        [25, 57], [25, 61], [25, 63],          // هرمز/سیستان جنوب
-        [27, 54], [27, 57], [27, 60], [27, 63],// جنوب
-        [29, 49], [29, 52], [29, 55], [29, 58], [29, 61], // خوزستان→کرمان
-        [31, 48], [31, 51], [31, 54], [31, 57], [31, 60], // لرستان→یزد
-        [33, 46], [33, 49], [33, 52], [33, 55], [33, 58], // کرمانشاه→کرمان
-        [35, 45], [35, 48], [35, 51], [35, 54], [35, 57], // کردستان→سمنان
-        [37, 45], [37, 48], [37, 51], [37, 54], // آذربایجان→خراسان
-        [39, 46], [39, 48], [39, 51],          // شمال‌غربی
-    ];
-    const latStr = grid.map(function(g) { return g[0]; }).join(',');
-    const lonStr = grid.map(function(g) { return g[1]; }).join(',');
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + latStr
-        + '&longitude=' + lonStr
+let _weatherModelSeq = 0;
+function _wxModelClean() {
+    if (!_weatherRadarMap) return;
+    _weatherRadarLayers = (_weatherRadarLayers || []).filter(function(l) {
+        if (l && l._wxModel) { try { _weatherRadarMap.removeLayer(l); } catch(_e) {} return false; }
+        return true;
+    });
+}
+function _wxModelColor(amt, snowFrac) {
+    if (!(amt > 0.04)) return [0, 0, 0, 0];
+    const a = Math.min(0.78, 0.28 + Math.min(amt, 4) * 0.16);
+    if (snowFrac > 0.5) {
+        if (amt >= 1.0) return [255, 255, 255, a];
+        if (amt >= 0.3) return [224, 242, 254, a];
+        return [186, 230, 253, Math.min(0.7, a)];
+    }
+    if (amt >= 2.5) return [109, 40, 217, a];
+    if (amt >= 1.2) return [29, 78, 216, a];
+    if (amt >= 0.5) return [37, 99, 235, a];
+    if (amt >= 0.2) return [59, 130, 246, a];
+    return [125, 211, 252, Math.min(0.72, a)];
+}
+function _wxModelCanvas(grid, rows, cols, kind) {
+    const W = kind === 'cloud' ? 180 : 240;
+    const H = kind === 'cloud' ? 150 : 200;
+    const cv = document.createElement('canvas');
+    cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d');
+    if (!ctx) return '';
+    const img = ctx.createImageData(W, H);
+    const data = img.data;
+    function sample(arr, fx, fy) {
+        const x0 = Math.max(0, Math.min(cols - 1, Math.floor(fx)));
+        const y0 = Math.max(0, Math.min(rows - 1, Math.floor(fy)));
+        const x1 = Math.min(cols - 1, x0 + 1), y1 = Math.min(rows - 1, y0 + 1);
+        const tx = fx - x0, ty = fy - y0;
+        const v00 = arr[y0 * cols + x0] || 0, v10 = arr[y0 * cols + x1] || 0;
+        const v01 = arr[y1 * cols + x0] || 0, v11 = arr[y1 * cols + x1] || 0;
+        const a0 = v00 + (v10 - v00) * tx, a1 = v01 + (v11 - v01) * tx;
+        return a0 + (a1 - a0) * ty;
+    }
+    for (let py = 0; py < H; py++) {
+        const gy = (1 - py / (H - 1)) * (rows - 1);   // بالا = شمال
+        for (let px = 0; px < W; px++) {
+            const gx = (px / (W - 1)) * (cols - 1);
+            const idx = (py * W + px) * 4;
+            if (kind === 'cloud') {
+                const c = sample(grid.cloud, gx, gy);
+                if (c > 6) {
+                    data[idx] = 228; data[idx + 1] = 235; data[idx + 2] = 246;
+                    data[idx + 3] = Math.round(Math.min(150, c * 1.5));
+                }
+            } else {
+                const amt = sample(grid.precip, gx, gy);
+                const sf = sample(grid.snow, gx, gy);
+                const col = _wxModelColor(amt, sf);
+                data[idx] = col[0]; data[idx + 1] = col[1]; data[idx + 2] = col[2];
+                data[idx + 3] = Math.round(col[3] * 255);
+            }
+        }
+    }
+    ctx.putImageData(img, 0, 0);
+    try { return cv.toDataURL('image/png'); } catch(_eD) { return ''; }
+}
+async function _drawWeatherModelOverlay() {
+    const mapRef = _weatherRadarMap;
+    if (!mapRef || typeof L === 'undefined') return;
+    const seq = ++_weatherModelSeq;
+    const s = getWeatherState();
+    const clat = (s.lat != null) ? Number(s.lat) : 35.6892;
+    const clon = (s.lon != null) ? Number(s.lon) : 51.3890;
+    const NLAT = 10, NLON = 12;
+    const halfLat = 12, halfLon = 14;
+    const latMin = Math.max(-60, clat - halfLat), latMax = Math.min(70, clat + halfLat);
+    const lonMin = Math.max(-180, clon - halfLon), lonMax = Math.min(180, clon + halfLon);
+    const lats = [], lons = [];
+    for (let i = 0; i < NLAT; i++) {
+        const la = latMin + (latMax - latMin) * i / (NLAT - 1);
+        for (let j = 0; j < NLON; j++) {
+            const lo = lonMin + (lonMax - lonMin) * j / (NLON - 1);
+            lats.push(la.toFixed(3)); lons.push(lo.toFixed(3));
+        }
+    }
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lats.join(',')
+        + '&longitude=' + lons.join(',')
         + '&current=precipitation,rain,showers,snowfall,cloud_cover'
-        + '&timezone=Asia%2FTehran';
+        + '&timezone=auto';
     const ctl = (window.AbortController ? new AbortController() : null);
-    const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 9000) : null;
+    const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 12000) : null;
     let data = null;
     try {
         const res = await fetch(url, { signal: ctl ? ctl.signal : undefined });
@@ -39892,64 +40028,80 @@ async function _drawIranPrecipOverlay() {
         if (!res.ok) return;
         data = await res.json();
     } catch(_eF) { if (to) clearTimeout(to); return; }
-    // Open-Meteo با چند lat/lon آرایه برمی‌گرداند
+    if (seq !== _weatherModelSeq || _weatherRadarMap !== mapRef) return;
+    if (!mapRef.getContainer || !document.documentElement.contains(mapRef.getContainer())) return;
     const arr = Array.isArray(data) ? data : [data];
-    const pts = [];
-    for (const d of arr) {
-        const cur = (d && d.current) || {};
-        const lat = d && d.latitude, lon = d && d.longitude;
-        if (lat == null || lon == null) continue;
-        const precip = Number(cur.precipitation || 0);
-        const snow = Number(cur.snowfall || 0);
-        const showers = Number(cur.showers || 0);
+    if (arr.length !== NLAT * NLON) return;
+    const px = NLAT * NLON;
+    const grid = {
+        precip: new Float32Array(px),
+        snow: new Float32Array(px),
+        cloud: new Float32Array(px)
+    };
+    let precipPts = 0, snowPts = 0, cloudPts = 0, maxAmt = 0, obsTime = '';
+    for (let k = 0; k < px; k++) {
+        const d = arr[k] || {};
+        const cur = d.current || {};
+        const p = Number(cur.precipitation || 0);
         const rain = Number(cur.rain || 0);
-        const amt = precip + showers + snow;
-        if (amt <= 0.05) continue;
-        const isSnow = snow > 0.05 && snow >= rain;
-        const isShower = !isSnow && showers > rain;
-        pts.push({ lat: lat, lon: lon, amt: amt, isSnow: isSnow, isShower: isShower,
-                   cloud: Number(cur.cloud_cover || 0) });
+        const showers = Number(cur.showers || 0);
+        const snow = Number(cur.snowfall || 0);
+        const cloud = Number(cur.cloud_cover || 0);
+        const total = p > 0.001 ? p : Math.max(rain + showers, snow > 0.001 ? snow : 0);
+        const snowFrac = (snow > 0.02 && (rain + showers) < 0.05) ? 1 : 0;
+        grid.precip[k] = total;
+        grid.snow[k] = snowFrac;
+        grid.cloud[k] = Math.max(0, Math.min(100, cloud));
+        if (total > 0.04) { precipPts++; if (total > maxAmt) maxAmt = total; if (snowFrac) snowPts++; }
+        if (cloud > 15) cloudPts++;
+        if (!obsTime && cur.time) obsTime = String(cur.time);
     }
-    if (!pts.length) return;
-    // حذف لایهٔ قبلی (اگر پنل refresh شد)
-    _weatherRadarLayers.filter(function(l) { return l._iranPrecip; })
-        .forEach(function(l) { try { _weatherRadarMap.removeLayer(l); } catch(_e) {} });
-    _weatherRadarLayers = _weatherRadarLayers.filter(function(l) { return !l._iranPrecip; });
-    // رسم با L.circleMarker روی یک LayerGroup (ساده و قابل‌اعتماد)
-    const grp = L.layerGroup();
-    const z0 = (_weatherRadarMap.getZoom ? _weatherRadarMap.getZoom() : 6);
-    // 🔧 v289.117: شعاع دینامیک — در زوم پایین (کل کشور) دایره‌ها کوچک‌تر تا
-    //   یک‌دیگر را نپوشانند؛ در زوم بالا بزرگ‌تر. مبنا: zoom 6 = نصف قبلی.
-    const zf = Math.pow(1.25, z0 - 6);                    // هر زوم +۲۵٪
-    for (const p of pts) {
-        const mm = Math.min(p.amt, 8);                    // سقف نمایش
-        const radius = Math.round((14000 + mm * 15000) * zf);   // ~۱۴-۱۳۴ km × عامل زوم
-        let color, fill;
-        if (p.isSnow) { color = '#dff3ff'; fill = 'rgba(225,240,255,0.75)'; }
-        else if (p.isShower) { color = '#7ec8ff'; fill = 'rgba(126,200,255,0.55)'; }
-        else { color = '#1976d2'; fill = 'rgba(25,118,210,0.5)'; }
-        L.circle([p.lat, p.lon], {
-            radius: radius, color: color, weight: 1.5, fillColor: fill, fillOpacity: 0.55
-        }).addTo(grp);
+    _wxModelClean();
+    const bounds = [[latMin, lonMin], [latMax, lonMax]];
+    if (cloudPts > 0) {
+        try {
+            const cl = L.imageOverlay(_wxModelCanvas(grid, NLAT, NLON, 'cloud'), bounds, {
+                opacity: 0.72, interactive: false, className: 'wx-overlay-cloud'
+            });
+            cl._wxModel = true; cl._wxCloud = true;
+            cl.addTo(mapRef); _weatherRadarLayers.push(cl);
+        } catch(_eC) {}
     }
-    grp._iranPrecip = true;
-    grp.addTo(_weatherRadarMap);
-    _weatherRadarLayers.push(grp);
-    // legend (اگر نیست) — زیر نقشه
-    const leg = document.getElementById('iranPrecipLegend');
+    if (precipPts > 0) {
+        try {
+            const pl = L.imageOverlay(_wxModelCanvas(grid, NLAT, NLON, 'precip'), bounds, {
+                opacity: 0.85, interactive: false, className: 'wx-overlay-precip'
+            });
+            pl._wxModel = true; pl._wxPrecip = true;
+            pl.addTo(mapRef); _weatherRadarLayers.push(pl);
+        } catch(_eP) {}
+    }
+    // legend + status (id قبلی حفظ شد تا ارجاع‌های احتمالی نشکند)
+    let leg = document.getElementById('iranPrecipLegend');
     if (!leg) {
         const tEl = document.getElementById('weatherRadarTime');
         if (tEl && tEl.parentNode) {
-            const div = document.createElement('div');
-            div.id = 'iranPrecipLegend';
-            div.style.cssText = 'margin-top:4px;font-size:10px;color:#555;'
-                + 'display:flex;gap:10px;flex-wrap:wrap;';
-            div.innerHTML = '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(25,118,210,0.6)"></i> باران</span>'
-                + '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(126,200,255,0.6)"></i> رگبار</span>'
-                + '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(225,240,255,0.85);border:1px solid #9cf"></i> برف</span>'
-                + '<span style="color:#999">ایران: مدل Open-Meteo (سایر مناطق: رادار RainViewer)</span>';
-            tEl.parentNode.insertBefore(div, tEl.nextSibling);
+            leg = document.createElement('div');
+            leg.id = 'iranPrecipLegend';
+            leg.style.cssText = 'margin-top:4px;font-size:10px;color:#555;display:flex;gap:10px;flex-wrap:wrap;align-items:center;';
+            tEl.parentNode.insertBefore(leg, tEl.nextSibling);
         }
+    }
+    if (leg) {
+        const timeTxt = obsTime ? (' (' + obsTime.replace('T', ' ') + ')') : '';
+        let summary;
+        if (precipPts > 0) {
+            summary = toPersianDigits(precipPts) + ' نقطه بارش (بیشینه ' + toPersianDigits(maxAmt.toFixed(1)) + ' mm)' +
+                (snowPts > 0 ? ' · ' + toPersianDigits(snowPts) + ' نقطه برف' : '');
+        } else {
+            summary = 'بارش فعالی در مدل ثبت نشد';
+        }
+        leg.innerHTML =
+            '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3b82f6"></i> باران</span>' +
+            '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e0f2fe;border:1px solid #9cf"></i> برف</span>' +
+            '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(228,235,246,0.95);border:1px solid #bbb"></i> ابر</span>' +
+            '<span style="color:#777;">مدل Open-Meteo' + timeTxt + ': ' + summary + ' — مناطق دارای پوشش رادار: RainViewer</span>';
+        _weatherRadarLegendHtml = leg.innerHTML;
     }
 }
 // 🔧 v289.42: انتخاب روز در متئوگرام — کاربر روی هر روز ضربه می‌زند تا
@@ -40558,7 +40710,10 @@ const GM_CATALOG = [
 function gmGetState() {
     let s;
     try { s = JSON.parse(localStorage.getItem(GM_KEY) || '{}'); } catch (e) { s = {}; }
-    if (!Array.isArray(s.symbols) || s.symbols.length === 0) {
+    if (!s || typeof s !== 'object') s = {};
+    // 🔧 v289.120: فقط اگر آرایهٔ symbols اصلاً ذخیره نشده باشد پیش‌فرض بگذار؛
+    //   آرایهٔ خالی (کاربر همه را حذف کرده) نباید با رفرش دوباره پر شود.
+    if (!Array.isArray(s.symbols)) {
         s.symbols = ['BTCUSDT', 'PAXGUSDT', 'USDTTMN']; // پیش‌فرض: بیت‌کوین، طلا، تتر ایران
     }
     // 🔧 v288.0-۳: مهاجرت قدیمی‌ها — USDCUSDT قدیمی → USDTTMN واقعی ایران.
@@ -42685,6 +42840,8 @@ function toggleGmSymbol(sym) {
     renderGlobalMarketPanel();
     // 🔧 v288.2-۱: فقط از کش نمایش بده؛ رفرش در پس‌زمینه.
     renderGmFromCache();
+    // 🔧 v289.120: نماد تازه‌اضافه‌شده کش ندارد → همان لحظه رفرش پس‌زمینه.
+    if (i < 0) { try { refreshGlobalMarket(false, true); } catch(_e) {} }
 }
 
 function addGmCustom() {
@@ -42700,7 +42857,7 @@ function addGmCustom() {
     let sym = raw;
     if (raw.toUpperCase().startsWith('Y:')) {
         src = 'yahoo';
-        sym = raw.slice(2).trim();
+        sym = raw.slice(2).trim().toUpperCase();
     }
     if (src === 'binance') {
         sym = sym.toUpperCase();
@@ -42742,7 +42899,16 @@ function removeGmSymbol(sym) {
 }
 
 function gmCatalogEntry(sym) {
-    return GM_CATALOG.find(c => c.sym === sym) || { sym, name: sym, icon: '📈', unit: '$', src: 'binance' };
+    const hit = GM_CATALOG.find(c => c.sym === sym);
+    if (hit) return hit;
+    // 🔧 v289.120: کاتالوگ سفارشی (مثل Y:AAPL) هم باید source/name/icon درست
+    //   داشته باشد؛ قبلاً همیشه binance فرض می‌شد و نمادهای Yahoo خراب می‌شدند.
+    try {
+        const s = gmGetState();
+        const c = (Array.isArray(s.customCatalog) ? s.customCatalog : []).find(x => x && x.sym === sym);
+        if (c) return c;
+    } catch(_e) {}
+    return { sym, name: sym, icon: '📈', unit: '$', src: 'binance' };
 }
 
 // 🔧 v288.0-۳: آدرس Edge Function پروکسی بازار ایران.
@@ -42818,7 +42984,7 @@ async function refreshGlobalMarket(manual, silent) {
     if (!manual && !silent && (now - (window[lastKey] || 0)) < 60000) return;
     if (!manual && silent && (now - (window[lastKey] || 0)) < GM_AUTO_MS) return;
     window[lastKey] = now;
-    if (manual) showToast('⏳ آپدیت بازار...');
+    if (manual && !silent) showToast('⏳ آپدیت بازار...');
     // 🔧 v288.0-۳: نمادها بر اساس منبع (binance | ir) تفکیک می‌شوند.
     //   - binance: مستقیم از api.binance.com (CORS آزاد)
     //   - ir: از Edge Function market-proxy (CORS منابع ایرانی بسته)
@@ -42857,13 +43023,16 @@ async function refreshGlobalMarket(manual, silent) {
         //   فوراً خطا برگردان تا مسیر edge/کلاینت بی‌درنگ ادامه یابد.
         let r = await netBackupRpc('net_market_quote', { p_symbol: sym, p_kind: kind, p_limit: limit, p_phase: 0 });
         if (r && r.error === 'RPC_NOT_IN_SQL') return r;   // بدون retry — SQL نیست
-        if (r && r.pending === true && r.retry_ms) {
-            await new Promise(function(res) { setTimeout(res, Math.min(Number(r.retry_ms) || 3000, 5000)); });
+        // 🔧 v289.120: تا ۳ بار فاز ۱ را بعد از pending تکرار کن (صف pg_net ممکن
+        //   است کمی بیشتر از ۲ ثانیه طول بکشد؛ قبلاً بعد ۲ تلاش به edge ۴۰۴
+        //   می‌افتاد و خطا نشان می‌داد).
+        let _gmRetry = 0;
+        while (r && r.pending === true && _gmRetry < 3) {
+            const waitMs = Math.min(Math.max(Number(r.retry_ms) || 2000, 500), 5000);
+            await new Promise(function(res) { setTimeout(res, waitMs); });
             r = await netBackupRpc('net_market_quote', { p_symbol: sym, p_kind: kind, p_limit: limit, p_phase: 1 });
-            if (r && r.pending === true && r.retry_ms) {
-                await new Promise(function(res) { setTimeout(res, Math.min(Number(r.retry_ms) || 3000, 5000)); });
-                r = await netBackupRpc('net_market_quote', { p_symbol: sym, p_kind: kind, p_limit: limit, p_phase: 1 });
-            }
+            if (r && r.error === 'RPC_NOT_IN_SQL') return r;
+            _gmRetry++;
         }
         if (r && r.ok === false && typeof r.error === 'string') {
             const em = r.error;
@@ -42902,7 +43071,7 @@ async function refreshGlobalMarket(manual, silent) {
                 console.warn('[gm] pg_net missing → edge fallback');
             } else if (d && (d.error === 'RPC_NOT_IN_SQL' || /does not exist|پاسخ خالی/i.test(String(d.error)))) {
                 // SQL جدید اجرا نشده → پیام راهنمای SQL (همان الگوی بکاپ)
-                if (manual && !gmMarketRpcSqlHintShown) {
+                if (manual && !silent && !gmMarketRpcSqlHintShown) {
                     showToast('⚠️ بازار: server-setup-comprehensive.sql جدید (بخش ۸) را در SQL Editor اجرا کنید', 4200);
                 }
                 gmMarketRpcSqlHintShown = true;
@@ -43026,6 +43195,7 @@ async function refreshGlobalMarket(manual, silent) {
     // اجرای همهٔ نمادها به‌صورت موازی، ولی هر کدام به‌محض تمام شدن رندر می‌شوند.
     const results = await Promise.allSettled(s.symbols.map(sym => fetchOne(sym)));
     let okCount = 0;
+    let _gmLastRefreshErr = '';
     for (let idx = 0; idx < results.length; idx++) {
         const r = results[idx];
         const sym = s.symbols[idx];
@@ -43033,7 +43203,9 @@ async function refreshGlobalMarket(manual, silent) {
             okCount++;
         } else {
             // خطا: کش قبلی را نگه می‌داریم (اگر هست)، فقط خطای موقت است.
-            if (manual) {
+            const _em = (r.reason && r.reason.message) ? String(r.reason.message) : String(r.reason || 'خطای نامشخص');
+            if (!_gmLastRefreshErr) _gmLastRefreshErr = _em;
+            if (manual && !silent) {
                 // در حالت دستی، خطا را روی کارت نشان بده
                 const chgEl = document.getElementById('gmchg-' + sym);
                 const loadEl = document.getElementById('gmload-' + sym);
@@ -43050,7 +43222,11 @@ async function refreshGlobalMarket(manual, silent) {
     try { gmSyncToServer(gmGetState()); } catch(e) {}
     // 🔧 v289.45: رندر تدریجی — هر نماد در fetchOne مستقیم رندر شد، اینجا نیازی
     //   به renderGmFromCache() نیست. فقط sync سرور در پایان.
-    if (manual) showToast(okCount > 0 ? '✅ بازار آپدیت شد' : '❌ خطا در آپدیت');
+    // 🔧 v289.120: پیام خطای واقعی آخرین شکست را هم نشان بده (قبلاً فقط «خطا»).
+    if (manual && !silent) {
+        if (okCount > 0) showToast('✅ بازار آپدیت شد');
+        else showToast('❌ خطا در آپدیت بازار' + (_gmLastRefreshErr ? ' — ' + _gmLastRefreshErr.slice(0, 90) : ''));
+    }
 }
 
 // 🔧 v289.27: sync نمادهای انتخابی + آخرین قیمت به سرور (net_symbols, per-user).
@@ -43065,8 +43241,14 @@ async function gmSyncToServer(state) {
     const symbols = Array.isArray(state.symbols) ? state.symbols : [];
     const cache = state.cache || {};
     try {
-        // ① upsert نمادهای انتخابی (حذف قدیمی‌ها با replace در سطح کلاینت)
-        const rows = symbols.map(sym => {
+        if (!symbols.length) {
+            // کاربر همه را حذف کرده — در سرور هم پاک کن
+            await sb.from('net_symbols').delete().eq('user_id', uid);
+            return;
+        }
+        // 🔧 v289.120: اول upsert (بدون پنجرهٔ خالی/از دست رفتن داده)، بعد
+        //   ردیف‌های حذف‌شده را پاک کن. RLS/cache سرور خراب نمی‌شود.
+        const rows = symbols.map(function(sym) {
             const c = gmCatalogEntry(sym);
             const e = cache[sym];
             return {
@@ -43081,15 +43263,27 @@ async function gmSyncToServer(state) {
                 updated_at: e && e.ts ? new Date(e.ts).toISOString() : new Date().toISOString()
             };
         });
-        if (rows.length) {
-            // 先 delete all of this user's rows, then insert — ساده و idempotent.
+        const up = await sb.from('net_symbols').upsert(rows, { onConflict: 'user_id,symbol' });
+        if (up && up.error) {
+            console.warn('[gmSync] upsert err:', up.error.message);
+            // fallback: delete-all + insert (رفتار قبلی)
             await sb.from('net_symbols').delete().eq('user_id', uid);
             const r = await sb.from('net_symbols').insert(rows);
             if (r.error) console.warn('[gmSync] insert err:', r.error.message);
-        } else {
-            // کاربر همه را حذف کرده — در سرور هم پاک کن
-            await sb.from('net_symbols').delete().eq('user_id', uid);
+            return;
         }
+        // حذف نمادهایی که دیگر در فهرست کاربر نیستند
+        try {
+            const have = await sb.from('net_symbols').select('symbol').eq('user_id', uid);
+            if (have && !have.error && Array.isArray(have.data)) {
+                const keep = {};
+                symbols.forEach(function(sm) { keep[sm] = true; });
+                const stale = have.data.map(function(x) { return x.symbol; }).filter(function(sm) { return sm && !keep[sm]; });
+                for (const sm of stale) {
+                    await sb.from('net_symbols').delete().eq('user_id', uid).eq('symbol', sm);
+                }
+            }
+        } catch(_eC) {}
     } catch(e) { /* fail-silent */ }
 }
 
@@ -43101,41 +43295,48 @@ async function gmLoadFromServer() {
     const uid = (typeof netMyUid === 'function') ? netMyUid() : '';
     if (!uid) return false;
     try {
-        const r = await sb.from('net_symbols').select('symbol,price,change_pct,updated_at').eq('user_id', uid);
+        const r = await sb.from('net_symbols')
+            .select('symbol,name,icon,unit,src,price,change_pct,updated_at')
+            .eq('user_id', uid);
         if (r.error || !r.data || !r.data.length) return false;
+        const rows = r.data.filter(function(x) { return x && x.symbol; });
+        if (!rows.length) return false;
+        // آیا کاربر روی این دستگاه واقعاً فهرست نمادها را ذخیره کرده است؟
+        let raw = null;
+        try { raw = JSON.parse(localStorage.getItem(GM_KEY) || 'null'); } catch(_eR) { raw = null; }
+        const hasLocalSymbols = !!(raw && Array.isArray(raw.symbols) && raw.symbols.length > 0);
         const s = gmGetState();
-        // فقط اگر localStorage خالی است، از سرور بازسازی کن (دستگاه اول مقدم است)
-        if (Array.isArray(s.symbols) && s.symbols.length > 0) {
-            // قیمت‌های تازه را در کش بریز (اگر جدیدتر از کش محلی است)
-            const cache = s.cache || {};
-            for (const row of r.data) {
-                const e = cache[row.symbol];
-                const serverTs = row.updated_at ? Date.parse(row.updated_at) : 0;
-                if (!e || serverTs > (e.ts || 0)) {
-                    cache[row.symbol] = {
-                        last: row.price != null ? String(row.price) : '',
-                        pct: row.change_pct != null ? String(row.change_pct) : '',
-                        klines: (e && e.klines) || [],
-                        source: (e && e.source) || '',
-                        ts: serverTs || Date.now()
-                    };
+        const cache = (s.cache && typeof s.cache === 'object') ? s.cache : {};
+        if (!Array.isArray(s.customCatalog)) s.customCatalog = [];
+        if (!hasLocalSymbols) {
+            // 🔧 v289.120: دستگاه جدید/حافظهٔ پاک — فهرست سرور مبناست (قبلاً
+            //   gmGetState پیش‌فرض‌ها را می‌گذاشت و این شرط هیچ‌وقت اجرا نمی‌شد).
+            s.symbols = rows.map(function(x) { return x.symbol; });
+        }
+        let changed = false;
+        for (const row of rows) {
+            // متادیتای نمادهای سفارشی (خارج از کاتالوگ ثابت) را هم بازیابی کن
+            if (!GM_CATALOG.some(function(gc) { return gc.sym === row.symbol; })) {
+                if (!s.customCatalog.some(function(c) { return c && c.sym === row.symbol; })) {
+                    s.customCatalog.push({
+                        sym: row.symbol, name: row.name || row.symbol,
+                        icon: row.icon || '📈', unit: row.unit || '$', src: row.src || 'binance'
+                    });
+                    changed = true;
                 }
             }
-            s.cache = cache;
-            gmSaveState(s);
-            return true;
-        }
-        // localStorage خالی — از سرور بازسازی کن
-        s.symbols = r.data.map(x => x.symbol);
-        const cache = {};
-        for (const row of r.data) {
-            cache[row.symbol] = {
-                last: row.price != null ? String(row.price) : '',
-                pct: row.change_pct != null ? String(row.change_pct) : '',
-                klines: [],
-                source: '',
-                ts: row.updated_at ? Date.parse(row.updated_at) : Date.now()
-            };
+            const e = cache[row.symbol];
+            const serverTs = row.updated_at ? Date.parse(row.updated_at) : 0;
+            if (!e || serverTs > (e.ts || 0)) {
+                cache[row.symbol] = {
+                    last: row.price != null ? String(row.price) : '',
+                    pct: row.change_pct != null ? String(row.change_pct) : '',
+                    klines: (e && e.klines) || [],
+                    source: (e && e.source) || row.src || '',
+                    ts: serverTs || Date.now()
+                };
+                changed = true;
+            }
         }
         s.cache = cache;
         gmSaveState(s);
