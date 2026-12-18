@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.115-2026-12-18-market-pgnet-fix';
+const APP_VERSION = 'v289.116-2026-12-18-two-phase-movies-iran-rain';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -38826,8 +38826,108 @@ async function _loadRainViewerFrames() {
         } else {
             if (timeEl) timeEl.textContent = '⚠️ فریم رادار در دسترس نیست.';
         }
+        // 🔧 v289.116 (الزام کاربر: «کلی باران و برف الان روی ایران هست ولی
+        //   روی نقشه ایران هیچ نیست»): ریشه — رادار RainViewer روی ایران گپ
+        //   واقعی دارد (تست زنده: تایل تهران/باکو/مسکو خالی؛ استانبول/دبی پر)
+        //   و لایهٔ ماهوارهٔ infrared این روزها هم خالی برمی‌گردد. پس برای
+        //   ایران لایهٔ بارشِ مدلِ Open-Meteo را خودمان می‌کشیم: گرید ~۸×۱۰
+        //   نقطه روی ایران + کلاتر (نیم‌شفاف‌ها) رسم روی canvas Leaflet.
+        //   Open-Meteo CORS=* دارد → مستقیم از مرورگر (بدون پراکسی).
+        try { await _drawIranPrecipOverlay(); } catch(_eP) {}
     } catch(_e) {
         if (timeEl) timeEl.textContent = '⚠️ بارگذاری رادار بارش ناموفق (شاید فیلتر/قطعی) — دوباره پنل را باز کنید یا آپدیت بزنید.';
+    }
+}
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.116: لایهٔ بارش ایران (Open-Meteo grid → canvas Leaflet)
+//   گرید lat 24..40 × lon 44..64 (ایران + حاشیه) — current precipitation
+//   rain/showers/snowfall → دایره‌های رنگی روی canvas با شعاع متناسب.
+//   باران آبی، رگبار آبی روشن، برف سفید-آبی. منبع: Open-Meteo (CORS=*).
+// ════════════════════════════════════════════════════════════════════
+async function _drawIranPrecipOverlay() {
+    if (!_weatherRadarMap || typeof L === 'undefined') return;
+    // گرید ۵×۵ نقطه (lat 24..40، lon 44..64) = ۲۵ نقطه → یک fetch
+    // گرید صریح ~۲۸ نقطه روی ایران (lat×lon جفت‌های صریح — Open-Meteo تعداد
+    // برابر lat/lon می‌خواهد، ضربِ خودکار نمی‌کند)
+    const grid = [
+        [25, 57], [25, 61], [25, 63],          // هرمز/سیستان جنوب
+        [27, 54], [27, 57], [27, 60], [27, 63],// جنوب
+        [29, 49], [29, 52], [29, 55], [29, 58], [29, 61], // خوزستان→کرمان
+        [31, 48], [31, 51], [31, 54], [31, 57], [31, 60], // لرستان→یزد
+        [33, 46], [33, 49], [33, 52], [33, 55], [33, 58], // کرمانشاه→کرمان
+        [35, 45], [35, 48], [35, 51], [35, 54], [35, 57], // کردستان→سمنان
+        [37, 45], [37, 48], [37, 51], [37, 54], // آذربایجان→خراسان
+        [39, 46], [39, 48], [39, 51],          // شمال‌غربی
+    ];
+    const latStr = grid.map(function(g) { return g[0]; }).join(',');
+    const lonStr = grid.map(function(g) { return g[1]; }).join(',');
+    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + latStr
+        + '&longitude=' + lonStr
+        + '&current=precipitation,rain,showers,snowfall,cloud_cover'
+        + '&timezone=Asia%2FTehran';
+    const ctl = (window.AbortController ? new AbortController() : null);
+    const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 9000) : null;
+    let data = null;
+    try {
+        const res = await fetch(url, { signal: ctl ? ctl.signal : undefined });
+        if (to) clearTimeout(to);
+        if (!res.ok) return;
+        data = await res.json();
+    } catch(_eF) { if (to) clearTimeout(to); return; }
+    // Open-Meteo با چند lat/lon آرایه برمی‌گرداند
+    const arr = Array.isArray(data) ? data : [data];
+    const pts = [];
+    for (const d of arr) {
+        const cur = (d && d.current) || {};
+        const lat = d && d.latitude, lon = d && d.longitude;
+        if (lat == null || lon == null) continue;
+        const precip = Number(cur.precipitation || 0);
+        const snow = Number(cur.snowfall || 0);
+        const showers = Number(cur.showers || 0);
+        const rain = Number(cur.rain || 0);
+        const amt = precip + showers + snow;
+        if (amt <= 0.05) continue;
+        const isSnow = snow > 0.05 && snow >= rain;
+        const isShower = !isSnow && showers > rain;
+        pts.push({ lat: lat, lon: lon, amt: amt, isSnow: isSnow, isShower: isShower,
+                   cloud: Number(cur.cloud_cover || 0) });
+    }
+    if (!pts.length) return;
+    // حذف لایهٔ قبلی (اگر پنل refresh شد)
+    _weatherRadarLayers.filter(function(l) { return l._iranPrecip; })
+        .forEach(function(l) { try { _weatherRadarMap.removeLayer(l); } catch(_e) {} });
+    _weatherRadarLayers = _weatherRadarLayers.filter(function(l) { return !l._iranPrecip; });
+    // رسم با L.circleMarker روی یک LayerGroup (ساده و قابل‌اعتماد)
+    const grp = L.layerGroup();
+    for (const p of pts) {
+        const mm = Math.min(p.amt, 8);                    // سقف نمایش
+        const radius = 24000 + mm * 26000;                // ~۲۴-۲۳۲ km
+        let color, fill;
+        if (p.isSnow) { color = '#dff3ff'; fill = 'rgba(225,240,255,0.75)'; }
+        else if (p.isShower) { color = '#7ec8ff'; fill = 'rgba(126,200,255,0.55)'; }
+        else { color = '#1976d2'; fill = 'rgba(25,118,210,0.5)'; }
+        L.circle([p.lat, p.lon], {
+            radius: radius, color: color, weight: 1.5, fillColor: fill, fillOpacity: 0.55
+        }).addTo(grp);
+    }
+    grp._iranPrecip = true;
+    grp.addTo(_weatherRadarMap);
+    _weatherRadarLayers.push(grp);
+    // legend (اگر نیست) — زیر نقشه
+    const leg = document.getElementById('iranPrecipLegend');
+    if (!leg) {
+        const tEl = document.getElementById('weatherRadarTime');
+        if (tEl && tEl.parentNode) {
+            const div = document.createElement('div');
+            div.id = 'iranPrecipLegend';
+            div.style.cssText = 'margin-top:4px;font-size:10px;color:#555;'
+                + 'display:flex;gap:10px;flex-wrap:wrap;';
+            div.innerHTML = '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(25,118,210,0.6)"></i> باران</span>'
+                + '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(126,200,255,0.6)"></i> رگبار</span>'
+                + '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(225,240,255,0.85);border:1px solid #9cf"></i> برف</span>'
+                + '<span style="color:#999">ایران: مدل Open-Meteo (سایر مناطق: رادار RainViewer)</span>';
+            tEl.parentNode.insertBefore(div, tEl.nextSibling);
+        }
     }
 }
 // 🔧 v289.42: انتخاب روز در متئوگرام — کاربر روی هر روز ضربه می‌زند تا
@@ -40422,10 +40522,10 @@ async function moviesSyncNow(silent) {
         //   چند دقیقه با silent=true صدا زده می‌شود؛ اگر هر بار toast بزند،
         //   مدام تکرار می‌شد. در حالت silent فقط moviesStatus (خط پایین) به‌روز
         //   می‌شود تا خطا بدون آزار قابل دیدن باشد.
-        if (_notDeployed && !silent) {
-            showToast('⚠️ تابع movies-sync روی سرور مستقر نیست (یا قطع است) — بدون فیلترشکن لیست خالی می‌ماند. لطفاً Edge Function «movies-sync» و «proxy» را در Supabase deploy کنید.');
-        } else if (!silent) {
-            showToast('❌ خطا در آپدیت سرور — fallback کلاینت از TMDB');
+        // 🔧 v289.116: toast «edge مستقر نیست» حذف شد — مسیر TMDB مستقیمِ
+        //   کلاینت (کش ۱۰ دقیقه) منبع اصلی است و edge لازم نیست.
+        if (!silent) {
+            showToast('📡 در حال دریافت مستقیم از TMDB...');
         }
         moviesStatus('خطای سرور — حالت کلاینت از TMDB: ' + _em, true);
         // 🔧 v289.108 (الزام کاربر: «پیام خطایی که عکسش را فرستادم هنوز برای
@@ -40839,24 +40939,15 @@ async function moviesFetchFromTmdbClient() {
     //   زنجیره به پراکسی نمی‌رسید → لیست خالی. حالا پراکسیِ Supabase شما
     //   (proxy) اول است (اگر deploy شده، فوری و بدون فیلترشکن جواب
     //   می‌دهد)؛ مستقیم و پراکسی‌های عمومی بعد. + timeout ۸ثانیه‌ای برای هر مسیر.
+    // 🔧 v289.116 (الزام کاربر: «تابع proxy روی سرور فقط برای منوی بدون
+    //   فیلتر است — برای هیچ بخش برنامه استفاده نکن»): edge «proxy» از
+    //   منوی فیلم حذف شد. تست زنده: TMDB خودش access-control-allow-origin:*
+    //   می‌دهد → مرورگر مستقیم می‌تواند. پراکسی‌های عمومی قبلی هم در تست
+    //   زنده همه مرده/کلیددار بودند (allorigins 520، codetabs 521،
+    //   corsproxy.io 401، r.jina.ai 401) → حذف شدند تا زنجیره هنگ نکند.
+    //   فقط مستقیم + timeout کوتاه ۶s.
     const buildProxiedUrls = (directUrl) => {
-        const urls = [];
-        if (typeof resolveFnNameSync === 'function') {
-            try {
-                const fn = resolveFnNameSync('proxy');
-                const st = (typeof netSettings === 'function' && netSettings()) || null;
-                const sbUrl = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
-                if (fn && sbUrl) {
-                    urls.push({ url: sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?url=' + encodeURIComponent(directUrl), wrap: false });
-                }
-            } catch(e) {}
-        }
-        urls.push({ url: directUrl, wrap: false });
-        // پراکسی‌های عمومی (CORS-friendly). allorigins/win/get یک wrapper JSON است.
-        urls.push({ url: 'https://api.allorigins.win/get?url=' + encodeURIComponent(directUrl), wrap: true });
-        urls.push({ url: 'https://api.allorigins.win/raw?url=' + encodeURIComponent(directUrl), wrap: false });
-        urls.push({ url: 'https://api.codetabs.com/v1/proxy/?quest=' + encodeURIComponent(directUrl), wrap: false });
-        return urls;
+        return [{ url: directUrl, wrap: false }];
     };
     const fetchJsonViaProxy = async (directUrl) => {
         const paths = buildProxiedUrls(directUrl);
@@ -40866,7 +40957,7 @@ async function moviesFetchFromTmdbClient() {
                 //   مستقیم (TMDB از ایران) زنجیره را هنگ نکند و سریع به مسیرِ
                 //   بعد (پراکسی) برسد.
                 const ctl = (window.AbortController ? new AbortController() : null);
-                const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 8000) : null;
+                const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 6000) : null;
                 const res = await fetch(p.url, { method: 'GET', signal: ctl ? ctl.signal : undefined });
                 if (to) clearTimeout(to);
                 if (!res.ok) continue;
@@ -41722,7 +41813,20 @@ async function refreshGlobalMarket(manual, silent) {
     //   پروژه‌های بدون-deploy بازار دیگر نمی‌میرد.
     async function netMarketQuoteRpc(sym, kind, limit) {
         if (typeof netBackupRpc !== 'function') return { ok: false, error: 'NO_RPC_HELPER' };
-        const r = await netBackupRpc('net_market_quote', { p_symbol: sym, p_kind: kind, p_limit: limit });
+        // 🔧 v289.116 (پروتکل دو-فازی): فراخوانی اول فقط درخواست‌ها را در
+        //   صف pg_net می‌گذارد و فوراً {pending:true, retry_ms:3000} برمی‌گرداند
+        //   (ریشه: poll داخل RPC از سقف زمان PostgREST می‌زد → statement
+        //   timeout). بعد از ~۳ ثانیه دوباره RPC می‌زنیم و جواب از کش سرور
+        //   کامل می‌آید. حداکثر ۲ دور retry.
+        let r = await netBackupRpc('net_market_quote', { p_symbol: sym, p_kind: kind, p_limit: limit, p_phase: 0 });
+        if (r && r.pending === true && r.retry_ms) {
+            await new Promise(function(res) { setTimeout(res, Math.min(Number(r.retry_ms) || 3000, 5000)); });
+            r = await netBackupRpc('net_market_quote', { p_symbol: sym, p_kind: kind, p_limit: limit, p_phase: 1 });
+            if (r && r.pending === true && r.retry_ms) {
+                await new Promise(function(res) { setTimeout(res, Math.min(Number(r.retry_ms) || 3000, 5000)); });
+                r = await netBackupRpc('net_market_quote', { p_symbol: sym, p_kind: kind, p_limit: limit, p_phase: 1 });
+            }
+        }
         if (r && r.ok === false && typeof r.error === 'string') {
             const em = r.error;
             // خطاهای منبع نبود مشکلی از خواسته نیست — همان پاس شود تا edge امتحان شود
