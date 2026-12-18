@@ -10844,7 +10844,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.116-2026-12-18-two-phase-movies-iran-rain';
+const APP_VERSION = 'v289.117-2026-12-18-overload-drop-cache-keep';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -32627,7 +32627,9 @@ async function netBackupRpc(fnName, args, noAuth) {
         const r = await NET_STATE.sb.rpc(fnName, args);
         if (r && r.error) {
             const em = String((r.error && r.error.message) || r.error);
-            if (/function.*does not exist|PGRST202/i.test(em)) return { ok: false, error: 'RPC_NOT_IN_SQL', _status: 404 };
+            // 🔧 v289.117: «not unique» (42725/PGRST203) هم یعنی SQL ناقص/
+            //   overload قدیمی مانده — مثل RPC_NOT_IN_SQL رفتار کن (edge ادامه)
+            if (/function.*does not exist|PGRST202|not unique|PGRST203|42725|Could not choose a best candidate/i.test(em)) return { ok: false, error: 'RPC_NOT_IN_SQL', _status: 404 };
             if (em.indexOf('AUTH_REQUIRED') >= 0) return { ok: false, error: 'AUTH_REQUIRED', _status: 401 };
             return { ok: false, error: 'RPC: ' + em };
         }
@@ -38899,9 +38901,13 @@ async function _drawIranPrecipOverlay() {
     _weatherRadarLayers = _weatherRadarLayers.filter(function(l) { return !l._iranPrecip; });
     // رسم با L.circleMarker روی یک LayerGroup (ساده و قابل‌اعتماد)
     const grp = L.layerGroup();
+    const z0 = (_weatherRadarMap.getZoom ? _weatherRadarMap.getZoom() : 6);
+    // 🔧 v289.117: شعاع دینامیک — در زوم پایین (کل کشور) دایره‌ها کوچک‌تر تا
+    //   یک‌دیگر را نپوشانند؛ در زوم بالا بزرگ‌تر. مبنا: zoom 6 = نصف قبلی.
+    const zf = Math.pow(1.25, z0 - 6);                    // هر زوم +۲۵٪
     for (const p of pts) {
         const mm = Math.min(p.amt, 8);                    // سقف نمایش
-        const radius = 24000 + mm * 26000;                // ~۲۴-۲۳۲ km
+        const radius = Math.round((14000 + mm * 15000) * zf);   // ~۱۴-۱۳۴ km × عامل زوم
         let color, fill;
         if (p.isSnow) { color = '#dff3ff'; fill = 'rgba(225,240,255,0.75)'; }
         else if (p.isShower) { color = '#7ec8ff'; fill = 'rgba(126,200,255,0.55)'; }
@@ -40441,7 +40447,9 @@ async function moviesSyncNow(silent) {
     try {
         // فراخوانی Edge Function با ?uid=
         const ctl = (window.AbortController ? new AbortController() : null);
-        const to = ctl ? setTimeout(function() { ctl.abort(); }, 300000) : null;  // ۵ دقیقه (IMDB scrape + ترجمه کند)
+        // 🔧 v289.117: ۳۰۰s → ۲۵s — وقتی edge مستقر نیست، کاربر نباید ۵ دقیقه
+        //   پشت «در حال آپدیت» قفل شود؛ ۲۵ ثانیه بعد fallback کلاینت می‌آید.
+        const to = ctl ? setTimeout(function() { ctl.abort(); }, 25000) : null;
         const res = await fetch(fnUrl + '?uid=' + encodeURIComponent(uid) + '&name=' + encodeURIComponent((NET_STATE.myName || 'کاربر')), {
             headers: { 'apikey': (typeof evSrvKey === 'function' ? evSrvKey() : '') }
         });
@@ -41192,9 +41200,19 @@ async function moviesRenderFromClientFallback() {
             rows = rows.filter(r => r.kind === _moviesFilter);
         }
         if (!rows.length) {
-            // 🔧 v289.59: پیام دقیق‌تر — تشخیص شکست fetch از نتیجهٔ واقعاً خالی
+            // 🔧 v289.117 (فیکس «منوی فیلم خراب است»): TMDB هم ناموفق →
+            //   کشِ محلیِ آخرینِ موفق را اگر هست نمایش بده (مثل آفلاین)،
+            //   نه صفحهٔ خالی/خطا. فقط اگر کش هم نیست پیام خطا.
+            const cch = (typeof moviesLoadCache === 'function') ? moviesLoadCache() : null;
+            let crows = (cch || []).filter(function(t) { return !t.deleted; });
+            if (_moviesFilter !== 'all') crows = crows.filter(function(t) { return t.kind === _moviesFilter; });
+            if (crows.length) {
+                moviesRenderCards(crows, body, true);
+                moviesStatus('📡 ' + toPersianNumber(crows.length) + ' فیلم/سریال از حافظهٔ گوشی (TMDB هم در دسترس نبود)', false);
+                return;
+            }
             const msg = _moviesClientCacheFailed
-                ? '⚠️ دریافت از TMDB ناموفق بود (احتمالاً مسدودی شبکه). بعداً دوباره «آپدیت» را بزنید — یا تابع movies-sync را deploy کنید تا از سرور بیاید.'
+                ? '⚠️ دریافت از TMDB ناموفق بود (احتمالاً مسدودی شبکه). بعداً دوباره «آپدیت» را بزنید.'
                 : 'هیچ آیتمی پیدا نشد. بعداً دوباره «آپدیت» را بزنید.';
             body.innerHTML = '<div style="color:#999;text-align:center;padding:20px;">' + msg + '</div>';
             moviesStatus(msg, true);
@@ -41818,7 +41836,11 @@ async function refreshGlobalMarket(manual, silent) {
         //   (ریشه: poll داخل RPC از سقف زمان PostgREST می‌زد → statement
         //   timeout). بعد از ~۳ ثانیه دوباره RPC می‌زنیم و جواب از کش سرور
         //   کامل می‌آید. حداکثر ۲ دور retry.
+        // 🔧 v289.117 (فیکس «همه چیز خراب است»): اگر SQLِ جدید نصب نیست
+        //   (RPC_NOT_IN_SQL / not-unique از overload قدیمی)، بدون هنگِ retry
+        //   فوراً خطا برگردان تا مسیر edge/کلاینت بی‌درنگ ادامه یابد.
         let r = await netBackupRpc('net_market_quote', { p_symbol: sym, p_kind: kind, p_limit: limit, p_phase: 0 });
+        if (r && r.error === 'RPC_NOT_IN_SQL') return r;   // بدون retry — SQL نیست
         if (r && r.pending === true && r.retry_ms) {
             await new Promise(function(res) { setTimeout(res, Math.min(Number(r.retry_ms) || 3000, 5000)); });
             r = await netBackupRpc('net_market_quote', { p_symbol: sym, p_kind: kind, p_limit: limit, p_phase: 1 });
