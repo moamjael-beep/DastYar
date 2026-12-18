@@ -77,25 +77,43 @@
      نه fallback. راه‌حل: ۱) integrity کاملاً حذف شد (ریشهٔ مشکل). ۲) fallback
      زنجیره‌ای نگه داشته شد. ۳) نقشه فقط یک‌بار ساخته می‌شود و در closeWeatherPanel
      destroy نمی‌شود (فقط مخفی) — یک شات ثابت تا حرکت داده شود. -->
-<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
-<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" crossorigin=""
-        onerror="_leafletFallback()"></script>
+<!-- 🔧 v289.118: Leaflet به‌صورت محلی (vendor/leaflet) بارگذاری می‌شود — بدون CDN
+     و بدون خطای CSP یا قطعی آفلاین. z-index/fallback زنجیره‌ای (unpkg → jsDelivr →
+     cdnjs) فقط اگر فایل محلی موجود نبود. مهم: تعریف fallback *قبل از* تگ اسکریپت
+     اصلی است تا onerror هرگز «_leafletFallback is not defined» ندهد. -->
+<link rel="stylesheet" href="vendor/leaflet/leaflet.css" onerror="_leafletCssFallback()">
 <script>
-// 🔧 v289.46: fallback زنجیره‌ای برای Leaflet — اگر jsDelivr خطا داد،
-//   unpkg، سپس cdnjs را امتحان کن. بدون integrity تا حداقل نقشه کار کند.
+function _leafletCssFallback() {
+    if (document.getElementById('_leafletFallbackCss')) return;
+    var l = document.createElement('link');
+    l.id = '_leafletFallbackCss';
+    l.rel = 'stylesheet';
+    l.href = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
+    document.head.appendChild(l);
+}
 function _leafletFallback() {
-    if (typeof L !== 'undefined') return; // قبلاً لود شده
-    var s = document.createElement('script');
-    s.src = 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
-    s.onerror = function() {
-        if (typeof L !== 'undefined') return;
-        var s2 = document.createElement('script');
-        s2.src = 'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js';
-        document.head.appendChild(s2);
-    };
-    document.head.appendChild(s);
+    if (typeof L !== 'undefined' || window.__leafletFallbackLoading) return; // قبلاً لود شده
+    window.__leafletFallbackLoading = true;
+    var srcs = [
+        'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js',
+        'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js'
+    ];
+    var i = 0;
+    function next() {
+        if (typeof L !== 'undefined' || i >= srcs.length) return;
+        var s = document.createElement('script');
+        s.src = srcs[i++];
+        s.onerror = next;
+        s.onload = function() {
+            try { if (typeof map !== 'undefined' && map && map.invalidateSize) map.invalidateSize(); } catch (e) {}
+        };
+        document.head.appendChild(s);
+    }
+    next();
 }
 </script>
+<script src="vendor/leaflet/leaflet.js" onerror="_leafletFallback()"></script>
 <!-- متا تگ‌های زیر برای حالت «افزودن به صفحهٔ اصلی» در iOS و Android
      هستند تا برنامه مثل یک اپلیکیشن واقعی رفتار کند. -->
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -5505,6 +5523,285 @@ body.locked .header-actions button {
 .net-call-btn.mute.on { background: #E65100; }
 @keyframes netRingPulse { 0%,100% { transform: scale(1); } 50% { transform: scale(1.12); } }
 .net-call-scrim.ringing .net-call-avatar { animation: netRingPulse 1s ease-in-out infinite; }
+
+/* ════════════════════════════════════════════════════════════════════
+   ✨ v289.118 — لایهٔ جلوهٔ بصری (Polish Layer)
+   هدف: حفظ کامل هویت بصری (آبی #1976D2، کارت‌های رنگی گروه‌ها، چیدمان
+   راست‌به‌چپ و موبایل‌محور) + ظرافت بیشتر در سایه‌ها، گردی گوشه‌ها،
+   تایپوگرافی، حالت‌های hover/focus و انیمیشن‌های نرم.
+   همهٔ قوانین این بخش «افزودنی» هستند و رفتار یا ساختار را عوض نمی‌کنند.
+   ════════════════════════════════════════════════════════════════════ */
+:root {
+    --radius-sm: 10px;
+    --radius-md: 14px;
+    --radius-lg: 18px;
+    --line-soft: rgba(15, 23, 42, 0.08);
+    --shadow-xs: 0 1px 2px rgba(15, 23, 42, 0.06);
+    --shadow-sm: 0 2px 8px rgba(15, 23, 42, 0.07), 0 1px 2px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 8px 24px -8px rgba(15, 23, 42, 0.22), 0 2px 6px rgba(15, 23, 42, 0.06);
+    --shadow-lg: 0 22px 56px -12px rgba(15, 23, 42, 0.32), 0 8px 18px rgba(15, 23, 42, 0.10);
+    --ease-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+    --focus-ring: 0 0 0 3px rgba(25, 118, 210, 0.35);
+}
+
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+    background:
+        radial-gradient(1100px 420px at 50% -140px, rgba(25, 118, 210, 0.10), transparent 70%),
+        var(--bg);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+    padding-bottom: calc(36px + env(safe-area-inset-bottom, 0px));
+}
+
+/* ─── هدر اصلی ─────────────────────────────────────────────────────── */
+.header {
+    background: linear-gradient(135deg, #1E88E5 0%, var(--primary) 42%, var(--primary-dark) 100%);
+    box-shadow: 0 6px 24px rgba(13, 71, 161, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.16);
+}
+.header h1 {
+    font-size: 18px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18);
+}
+.header-weekday { font-weight: 600; opacity: 0.95; }
+.header-date { opacity: 0.84; font-variant-numeric: tabular-nums; }
+.header-actions { gap: 7px; }
+.icon-btn.share-btn {
+    background: rgba(255, 255, 255, 0.16);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.22), 0 2px 8px rgba(0, 0, 0, 0.16);
+    transition: transform 0.18s var(--ease-soft), background 0.2s ease, box-shadow 0.2s ease;
+}
+.icon-btn.share-btn:hover { background: rgba(255, 255, 255, 0.28); }
+.icon-btn.share-btn:active { transform: scale(0.9); }
+.icon-btn.add-btn {
+    background: #ffffff;
+    color: var(--primary);
+    font-weight: 700;
+    font-size: 24px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22), inset 0 -2px 0 rgba(13, 71, 161, 0.12);
+    transition: transform 0.18s var(--ease-soft), box-shadow 0.2s ease;
+}
+.icon-btn.add-btn:hover { box-shadow: 0 6px 20px rgba(0, 0, 0, 0.28); }
+
+/* ─── کانتینر و لیست گروه‌ها ──────────────────────────────────────── */
+.container { padding: 14px 14px 8px; gap: 10px; max-width: 780px; margin: 0 auto; }
+@media (min-width: 780px) { .container { padding: 20px 18px 10px; } }
+
+.group-item {
+    border-radius: var(--radius-lg);
+    padding: 16px 18px;
+    margin-bottom: 2px;
+    box-shadow:
+        0 10px 24px -12px rgba(15, 23, 42, 0.42),
+        0 2px 6px rgba(15, 23, 42, 0.10),
+        inset 0 1px 0 rgba(255, 255, 255, 0.28),
+        inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+    transition: transform 0.18s var(--ease-soft), box-shadow 0.22s ease, filter 0.2s ease;
+    overflow: hidden;
+}
+.group-item > * { position: relative; z-index: 1; }
+.group-item::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0) 40%, rgba(0, 0, 0, 0.10) 100%);
+    pointer-events: none;
+    z-index: 0;
+}
+@media (hover: hover) {
+    .group-item:hover {
+        transform: translateY(-1px);
+        box-shadow:
+            0 14px 30px -12px rgba(15, 23, 42, 0.48),
+            0 3px 8px rgba(15, 23, 42, 0.12),
+            inset 0 1px 0 rgba(255, 255, 255, 0.32),
+            inset 0 -1px 0 rgba(0, 0, 0, 0.14);
+    }
+}
+.group-item:active { transform: scale(0.985); }
+.group-item .group-list-icon {
+    background: rgba(255, 255, 255, 0.24);
+    border: 1.5px solid rgba(255, 255, 255, 0.34);
+    box-shadow: inset 0 1px 2px rgba(255, 255, 255, 0.25), 0 2px 6px rgba(0, 0, 0, 0.18);
+}
+.group-item .group-name { font-weight: 800; letter-spacing: -0.1px; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.18); }
+/* 🔧 v289.118: شمارنده و دکمهٔ یادداشت به‌صورت یک قرص واحد دیده شوند؛
+   حلقهٔ inset جداگانه روی هر نیمه درز وسط قرص را نمایان می‌کرد. */
+.group-item .group-count,
+.group-item .group-task-count,
+.group-item .group-notes-btn {
+    background: rgba(255, 255, 255, 0.24);
+    box-shadow: none;
+    font-variant-numeric: tabular-nums;
+}
+.group-item .group-notes-btn:hover { background: rgba(255, 255, 255, 0.42); }
+/* 🔧 v289.118: اصلاح گردی گوشه‌های RTL در قرص «تعداد + یادداشت» — قبلاً نیم‌دایره‌ها
+   برعکس بودند (گوشه‌های تیز بیرون و گردی‌ها در محل اتصال) و قرص به دو نیم‌دایره
+   جدا با پس‌زمینهٔ مستطیلی شکسته می‌شد. */
+.group-item .group-count-notes-wrapper {
+    border-radius: 999px;
+    overflow: hidden;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14), inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+.group-item .group-count-notes-wrapper .group-count {
+    border-radius: 0 50% 50% 0;   /* سمت راست (بیرونی) گرد — در RTL اولین فرزند */
+    margin-right: 0;
+}
+.group-item .group-count-notes-wrapper .group-notes-btn {
+    border-radius: 50% 0 0 50%;   /* سمت چپ (بیرونی) گرد — در RTL دومین فرزند */
+}
+.group-item.add-group { border-radius: var(--radius-lg); }
+
+/* هدر چسبان داخل گروه */
+.group-tasks-header {
+    border-radius: var(--radius-lg);
+    box-shadow: 0 10px 26px -12px rgba(15, 23, 42, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    border: 1px solid rgba(255, 255, 255, 0.18);
+    margin-bottom: 12px;
+}
+
+/* ─── کارت‌های تسک ────────────────────────────────────────────────── */
+.item {
+    border-radius: var(--radius-md);
+    box-shadow: 0 4px 12px -4px rgba(15, 23, 42, 0.22), 0 1px 3px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+    transition: order 0.5s, transform 0.2s var(--ease-soft), box-shadow 0.2s ease, opacity 0.3s;
+}
+@media (hover: hover) {
+    .item:hover { box-shadow: 0 8px 18px -6px rgba(15, 23, 42, 0.28), 0 2px 5px rgba(15, 23, 42, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.26); }
+}
+.item.expanded {
+    border-radius: var(--radius-md);
+    box-shadow: 0 12px 28px -10px rgba(15, 23, 42, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+}
+.item-remaining { background: rgba(255, 255, 255, 0.24); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.14); font-variant-numeric: tabular-nums; }
+.action-btn { transition: transform 0.15s var(--ease-soft), background 0.2s ease; }
+.action-btn:active { transform: scale(0.94); }
+
+/* ─── حالت خالی ───────────────────────────────────────────────────── */
+.empty {
+    background: rgba(255, 255, 255, 0.7);
+    border: 1px dashed rgba(15, 23, 42, 0.14);
+    border-radius: var(--radius-lg);
+    margin: 8px 2px;
+    padding: 56px 22px;
+    box-shadow: var(--shadow-xs);
+}
+.empty-icon { filter: saturate(0.9); }
+
+/* ─── دکمهٔ شناور افزودن ──────────────────────────────────────────── */
+.floating-add-btn {
+    bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 10px 26px -6px rgba(25, 118, 210, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* ─── مودال‌ها ────────────────────────────────────────────────────── */
+.modal-overlay {
+    background: rgba(10, 18, 32, 0.52);
+    backdrop-filter: blur(6px) saturate(1.1);
+    -webkit-backdrop-filter: blur(6px) saturate(1.1);
+}
+.modal {
+    border-radius: 22px;
+    padding: 24px 22px;
+    box-shadow: var(--shadow-lg), 0 0 0 1px rgba(15, 23, 42, 0.05);
+    animation: slideUp 0.28s var(--ease-soft);
+}
+.modal h2 { font-weight: 800; letter-spacing: -0.2px; margin-bottom: 18px; }
+.modal-input, .modal-textarea, .modal select, .modal input[type="text"], .modal input[type="number"], .modal input[type="date"], .modal input[type="time"], .modal input[type="datetime-local"] {
+    border-radius: 12px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+.modal-input:focus, .modal-textarea:focus, .modal select:focus, .modal input:focus {
+    border-color: var(--primary);
+    background: #ffffff;
+    box-shadow: var(--focus-ring);
+}
+.modal-buttons { gap: 10px; margin-top: 14px; }
+.btn {
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-weight: 700;
+    transition: transform 0.15s var(--ease-soft), box-shadow 0.2s ease, filter 0.2s ease;
+}
+.btn:active { transform: scale(0.97); }
+.btn-primary {
+    background: linear-gradient(135deg, #2196F3 0%, var(--primary) 55%, var(--primary-dark) 100%);
+    box-shadow: 0 6px 16px -4px rgba(25, 118, 210, 0.5);
+}
+.btn-primary:hover { filter: brightness(1.04); box-shadow: 0 8px 20px -4px rgba(25, 118, 210, 0.6); }
+.btn-secondary { background: #eef2f7; color: #334155; }
+.btn-secondary:hover { background: #e2e8f0; }
+.quick-btn {
+    border-radius: 999px;
+    border: 1px solid #dbeafe;
+    background: #eff6ff;
+    color: #1565C0;
+    font-weight: 600;
+    padding: 7px 13px;
+    transition: background 0.18s ease, transform 0.15s var(--ease-soft);
+}
+.quick-btn:hover { background: #dbeafe; }
+.quick-btn:active { transform: scale(0.96); }
+
+/* ─── منوی همبرگری ────────────────────────────────────────────────── */
+.hamburger-card {
+    border-radius: 18px;
+    box-shadow: var(--shadow-lg), 0 0 0 1px rgba(15, 23, 42, 0.06);
+    background: rgba(255, 255, 255, 0.98);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+}
+.hamburger-section-head { background: #f6f9fd; font-weight: 800; }
+.hamburger-item { transition: background 0.15s ease, padding-right 0.18s var(--ease-soft); }
+@media (hover: hover) {
+    .hamburger-item:hover { background: #f2f6fb; }
+}
+
+/* ─── Toast و بنر اعلان ───────────────────────────────────────────── */
+.toast {
+    background: rgba(17, 24, 39, 0.94);
+    box-shadow: var(--shadow-md);
+    padding: 12px 20px;
+    border-radius: 999px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    line-height: 1.7;
+    font-weight: 500;
+    border: 1px solid rgba(255, 255, 255, 0.08);
+}
+.inpage-notif-banner { box-shadow: 0 10px 30px rgba(15, 23, 42, 0.35); }
+
+/* ─── فوتر اعتبار ─────────────────────────────────────────────────── */
+.credit-footer { padding-bottom: calc(44px + env(safe-area-inset-bottom, 0px)); }
+
+/* ─── اسکرول‌بار ظریف ─────────────────────────────────────────────── */
+* { scrollbar-width: thin; scrollbar-color: rgba(100, 116, 139, 0.38) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 999px; border: 2px solid transparent; background-clip: padding-box; }
+::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.55); background-clip: padding-box; }
+::-webkit-scrollbar-track { background: transparent; }
+
+/* ─── دسترس‌پذیری: حلقهٔ فوکوس فقط برای کیبورد ────────────────────── */
+button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring) !important;
+}
+
+/* ─── احترام به کاهش انیمیشن ─────────────────────────────────────── */
+@media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
 </style>
 </head>
 <body>
@@ -10844,7 +11141,7 @@ body.locked .header-actions button {
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.117-2026-12-18-overload-drop-cache-keep';
+const APP_VERSION = 'v289.118-2026-12-18-polish-ui-and-fixes';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
