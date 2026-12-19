@@ -183,6 +183,8 @@ Resources:`;for(let t of c){if(!t||typeof t!=`string`)throw Error(`@supabase/aut
    ════════════════════════════════════════════════════════════════════
    همهٔ قواعد بصری (رنگ، اندازه، فاصله، انیمیشن) در این بخش است.
    رنگ‌های اصلی در :root تعریف شده‌اند تا در همه‌جا قابل استفاده باشند.
+   📌 v289.121: یک لایهٔ polish در انتهای همین بخش (قبل از بستن تگ style)
+   اضافه شده که ظاهر همهٔ منوها/صفحه‌های داخلی را یکدست می‌کند.
    ════════════════════════════════════════════════════════════════════ */
 * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
     /* متغیرهای رنگ اصلی برنامه. اگر می‌خواهید رنگ‌های برنامه را تغییر
@@ -6447,6 +6449,1906 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
     border-color: rgba(255, 255, 255, 0.1);
 }
 
+/* ════════════════════════════════════════════════════════════════════
+   ✨ v289.121 — پاس کامل UI روی همهٔ منوها و صفحه‌های داخلی
+   ⚠️ هدر اصلی برنامه (‎.header‎ و فرزندانش) در این لایه هیچ override
+   ندارد؛ اندازه، رنگ و چیدمان آن دقیقاً همان v289.117 است.
+   تمرکز این لایه:
+     • یکدست‌سازی کارت‌ها، فاصله‌ها، گوشه‌ها و سایه‌ها در تمام پنل‌ها
+     • خوانایی بهتر جدول‌ها، فرم‌ها، ورودی‌ها و دکمه‌ها
+     • حالت‌های خالی و نوارهای پیشرفت/وضعیت مرتب‌تر
+     • اسکرول‌بار یکدست و واکنش‌گرایی موبایل/دسکتاپ
+   هیچ شناسه، کلاس منطقی یا هندلری تغییر نمی‌کند؛ فقط ظاهر.
+   ════════════════════════════════════════════════════════════════════ */
+
+/* ─── ۱) صفحهٔ قفل انقضا ───────────────────────────────────────────── */
+#lockScreen.lock-screen {
+    background:
+        radial-gradient(900px 460px at 50% -8%, rgba(66, 165, 245, 0.22), transparent 62%),
+        linear-gradient(150deg, #101625 0%, #1a2038 52%, #0f3460 100%);
+    padding: 28px 22px calc(36px + env(safe-area-inset-bottom, 0px));
+}
+#lockScreen .lock-icon {
+    width: 96px;
+    height: 96px;
+    border-radius: 30px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 50px;
+    margin-bottom: 18px;
+    background: rgba(255, 255, 255, 0.08);
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 18px 44px -14px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+#lockScreen .lock-instagram-link {
+    font-size: 24px;
+    padding: 11px 28px;
+    margin-bottom: 20px;
+    border: 1.5px solid rgba(225, 48, 108, 0.62);
+    border-radius: 999px;
+    background: rgba(225, 48, 108, 0.14);
+    box-shadow: 0 10px 26px -12px rgba(225, 48, 108, 0.65);
+    direction: ltr;
+    line-height: 1.5;
+}
+#lockScreen .lock-warning-text {
+    max-width: 440px;
+    padding: 16px 18px;
+    margin-bottom: 22px;
+    font-size: 14px;
+    line-height: 2.1;
+    color: rgba(255, 255, 255, 0.9);
+    background: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.11);
+    border-radius: 18px;
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+}
+#lockScreen .lock-backup-btn {
+    padding: 14px 34px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #42A5F5 0%, #1976D2 55%, #0D47A1 100%);
+    box-shadow: 0 14px 30px -10px rgba(33, 150, 243, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* ─── ۲) پوستهٔ مشترک مودال‌ها، دکمه‌ها و ورودی‌ها ─────────────────── */
+.modal-overlay .modal {
+    border-radius: 22px;
+    box-shadow: 0 28px 70px -24px rgba(2, 8, 20, 0.65), 0 0 0 1px rgba(15, 23, 42, 0.05);
+}
+.modal-overlay .modal-buttons { gap: 10px; margin-top: 12px; }
+.modal-overlay .modal-buttons .btn {
+    min-height: 44px;
+    border-radius: 13px;
+    font-size: 13.5px;
+    font-weight: 700;
+}
+.modal-overlay .modal-buttons .btn-secondary {
+    background: #eef2f7;
+    color: #37474f;
+    border: 1px solid #e2e8f0;
+}
+.modal-overlay .modal-buttons .btn-primary {
+    background: linear-gradient(135deg, #2196F3 0%, #1976D2 55%, #0D47A1 100%);
+    box-shadow: 0 8px 18px -8px rgba(25, 118, 210, 0.6);
+}
+.modal-overlay .modal-buttons .btn:active { transform: scale(0.975); }
+
+/* ─── ۳) فرم «یادآور جدید» ────────────────────────────────────────── */
+#modalOverlay .modal {
+    max-width: 470px;
+    padding: 20px 18px 18px;
+    background: linear-gradient(180deg, #ffffff 0%, #f9fcff 100%);
+}
+#modalOverlay h2 {
+    color: #1565C0;
+    font-size: 17px;
+    font-weight: 800;
+    margin-bottom: 12px;
+}
+#modalOverlay .modal-buttons#formButtons {
+    margin-bottom: 12px !important;
+    background: #f4f8fd;
+    border: 1px solid #e4eef9;
+    border-radius: 14px;
+    padding: 8px;
+}
+#modalOverlay .modal-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #546e7a;
+    margin-bottom: 6px;
+}
+#modalOverlay .modal-textarea {
+    min-height: 96px;
+    padding: 12px 14px;
+    border-radius: 14px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc;
+    font-size: 14px;
+    line-height: 1.8;
+}
+#modalOverlay .modal-textarea:focus,
+#modalOverlay .modal-input:focus {
+    border-color: #1976D2;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.14);
+    outline: none;
+}
+#modalOverlay .datetime-display {
+    border-radius: 13px;
+    border: 1.5px solid #e2e8f0;
+    background: #f8fafc !important;
+    min-height: 44px;
+    font-size: 13px;
+}
+#modalOverlay .datetime-picker-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 10px;
+    background: linear-gradient(135deg, #42A5F5, #1565C0);
+    box-shadow: 0 4px 10px -5px rgba(21, 101, 192, 0.6);
+    left: 6px;
+}
+#modalOverlay .quick-deadline { gap: 7px; margin-bottom: 14px; }
+#modalOverlay .quick-btn {
+    padding: 7px 12px;
+    font-size: 11.5px;
+    font-weight: 700;
+    border-radius: 999px;
+    background: #eff6ff;
+    border: 1px solid #dbeafe;
+}
+#modalOverlay .repeat-section {
+    padding: 12px;
+    border-radius: 14px;
+    background: #f4f8fd;
+    border: 1px solid #e4eef9;
+}
+#modalOverlay .repeat-select,
+#modalOverlay .repeat-value {
+    border-radius: 11px;
+    border: 1.5px solid #e2e8f0;
+    background: #fff;
+    min-height: 40px;
+}
+#modalOverlay .contact-picker-section { margin-bottom: 10px; }
+#modalOverlay .contact-dropdown {
+    border-radius: 13px;
+    border: 1px solid #dbe6f2;
+    box-shadow: 0 16px 36px -16px rgba(15, 23, 42, 0.35);
+}
+#modalOverlay .contact-dropdown-item { padding: 10px 13px; }
+#modalOverlay .recording-hint-inline {
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-size: 11.5px;
+}
+
+/* ─── ۴) مودال تنظیمات گروه ───────────────────────────────────────── */
+#groupSettingsOverlay .group-settings-modal {
+    max-width: 440px;
+    width: 94%;
+    padding: 16px 14px 0;
+    border-radius: 22px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+#groupSettingsOverlay .group-settings-modal h2 {
+    font-size: 16px;
+    font-weight: 800;
+    color: #1565C0;
+    margin-bottom: 10px;
+}
+#groupSettingsOverlay .group-settings-body {
+    padding: 2px 2px 6px;
+}
+#groupSettingsOverlay .group-settings-section {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: #ffffff;
+    border: 1px solid #e6edf5;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+#groupSettingsOverlay .group-settings-label {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #1976D2;
+    margin-bottom: 6px;
+}
+#groupSettingsOverlay .group-settings-section .modal-input {
+    margin-bottom: 0;
+    padding: 10px 12px;
+    border-radius: 12px;
+    min-height: 42px;
+}
+#groupSettingsOverlay .color-palette {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(32px, 1fr));
+    gap: 7px;
+    margin-top: 2px;
+}
+#groupSettingsOverlay .color-swatch {
+    width: 100%;
+    height: auto;
+    max-width: 38px;
+    aspect-ratio: 1;
+    border-width: 2px;
+    border-radius: 10px;
+    box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08);
+    transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
+}
+#groupSettingsOverlay .color-swatch:hover { transform: scale(1.06); }
+#groupSettingsOverlay .color-swatch.selected {
+    border-color: #1976D2;
+    box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px rgba(25, 118, 210, 0.65);
+    transform: scale(1.04);
+}
+#groupSettingsOverlay .icon-preview {
+    width: 48px;
+    height: 48px;
+    font-size: 25px;
+    margin: 2px auto 6px;
+    box-shadow: 0 6px 16px -8px rgba(13, 71, 161, 0.55);
+}
+#groupSettingsOverlay .icon-picker-grid {
+    grid-template-columns: repeat(auto-fill, minmax(33px, 1fr));
+    gap: 5px;
+    max-height: 138px;
+    padding: 5px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    border-radius: 12px;
+}
+#groupSettingsOverlay .icon-option {
+    min-width: 0;
+    font-size: 18px;
+    border-width: 1.5px;
+    border-radius: 9px;
+    border-color: #e6edf5;
+}
+#groupSettingsOverlay .icon-option:hover {
+    transform: none;
+    border-color: #90caf9;
+    background: #f0f7ff;
+}
+#groupSettingsOverlay .icon-option.selected {
+    border-color: #1976D2;
+    background: #e3f2fd;
+    box-shadow: 0 0 0 2px rgba(25, 118, 210, 0.16);
+}
+#groupSettingsOverlay .image-preview {
+    height: 66px;
+    margin: 4px 0;
+    border-radius: 12px;
+    background-color: #f4f7fb;
+}
+#groupSettingsOverlay .image-action-btn {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    font-weight: 600;
+}
+#groupSettingsOverlay .toggle-row {
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    border-radius: 11px;
+    padding: 8px 10px;
+    margin-top: 6px;
+    font-size: 12.5px;
+}
+#groupSettingsOverlay .modal-buttons {
+    margin: 6px -14px 0;
+    padding: 12px 14px 14px;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.97);
+    border-top: 1px solid #e8eef5;
+    box-shadow: 0 -8px 18px -12px rgba(15, 23, 42, 0.28);
+}
+
+/* ─── ۵) بانک اشخاص: پنل، جدول، منوی همبرگری ──────────────────────── */
+.contacts-overlay { background: #eef2f7; }
+.contacts-overlay .contacts-body {
+    padding: 12px 10px calc(22px + env(safe-area-inset-bottom, 0px));
+}
+.contacts-overlay .contacts-table {
+    border-radius: 14px;
+    box-shadow: 0 4px 16px -8px rgba(15, 23, 42, 0.24);
+    border: 1px solid rgba(255, 255, 255, 0.7);
+}
+.contacts-overlay .contacts-table th { padding: 10px 8px; font-size: 11px; }
+.contacts-overlay .contacts-table th.filter-header {
+    padding: 4px 5px;
+    background: rgba(255, 255, 255, 0.12);
+}
+.contacts-overlay .contacts-table th.filter-header input {
+    padding: 5px 6px;
+    border-radius: 7px;
+    border: 1px solid rgba(255, 255, 255, 0.6);
+    font-size: 10.5px;
+    box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.06);
+}
+.contacts-overlay .contacts-table td {
+    padding: 9px 8px;
+    border-bottom: 1px solid #e9eef5;
+}
+.contacts-overlay .contacts-table tbody tr:nth-child(even) { background: #eef6ff; }
+.contacts-overlay .contacts-table tbody tr:nth-child(odd) { background: #ffffff; }
+.contacts-overlay .contacts-table tbody tr:hover { background: #d9ebff; }
+.contacts-overlay .contacts-table tbody tr.contact-clickable:active { background: #c7e0fb; }
+.contacts-overlay .contact-tag-badge {
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-weight: 600;
+    font-size: 10px;
+}
+.contacts-overlay .contacts-header-actions .contacts-action-btn {
+    padding: 8px 13px;
+    border-radius: 11px;
+    font-size: 12px;
+    font-weight: 700;
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+.contacts-overlay .contacts-header-actions .contacts-action-btn.primary {
+    background: rgba(76, 175, 80, 0.95);
+    border-color: transparent;
+    box-shadow: 0 4px 12px -5px rgba(27, 94, 32, 0.6);
+}
+.contacts-overlay .contacts-empty {
+    background: #fff;
+    border: 1.5px dashed #cfdbe7;
+    border-radius: 18px;
+    padding: 44px 20px;
+    color: #64748b;
+}
+.contacts-overlay .contacts-empty-icon { font-size: 44px; opacity: 0.55; margin-bottom: 10px; }
+
+/* ─── ۶) فرم شخص و فرم‌های جستجو/گزارش ────────────────────────────── */
+.contact-form-modal,
+.search-form-modal {
+    max-width: 520px;
+    padding: 16px 14px 0;
+    border-radius: 22px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+.contact-form-modal h2,
+.search-form-modal h2 {
+    font-size: 16px;
+    font-weight: 800;
+    color: #1565C0;
+    margin-bottom: 10px;
+}
+.contact-form-body,
+.search-form-body { padding: 2px 2px 8px; }
+.contact-form-modal .modal-buttons,
+.search-form-modal .modal-buttons {
+    margin: 6px -14px 0;
+    padding: 12px 14px 14px;
+    gap: 10px;
+    background: rgba(255, 255, 255, 0.97);
+    border-top: 1px solid #e8eef5;
+    box-shadow: 0 -8px 18px -12px rgba(15, 23, 42, 0.28);
+}
+.contact-form-section {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: #ffffff;
+    border: 1px solid #e6edf5;
+    border-radius: 14px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+.contact-form-section-title {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: #1976D2;
+    border-bottom: 1px solid #e3edf8;
+    padding-bottom: 6px;
+    margin-bottom: 8px;
+}
+.contact-form-field label {
+    font-size: 11px;
+    font-weight: 700;
+    color: #546e7a;
+    margin-bottom: 4px;
+}
+.contact-form-field input,
+.contact-form-field textarea,
+.contact-form-field select,
+.contact-form-section > input[type="text"],
+.contact-form-section > select,
+.search-form-body input[type="text"],
+.search-form-body input[type="number"],
+.search-form-body textarea,
+.search-form-body select {
+    width: 100%;
+    box-sizing: border-box;
+    padding: 9px 11px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 11px;
+    background: #f8fafc;
+    font-size: 13px;
+    font-family: inherit;
+}
+.contact-form-field input:focus,
+.contact-form-field textarea:focus,
+.contact-form-field select:focus,
+.contact-form-section > input[type="text"]:focus,
+.contact-form-section > select:focus,
+.search-form-body input[type="text"]:focus,
+.search-form-body input[type="number"]:focus,
+.search-form-body textarea:focus,
+.search-form-body select:focus {
+    outline: none;
+    border-color: #1976D2;
+    background: #ffffff;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.13);
+}
+.contact-chip-row { gap: 8px; }
+.contact-chip-add {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+    font-size: 18px;
+    font-weight: 700;
+    box-shadow: 0 5px 12px -6px rgba(10, 126, 164, 0.55);
+}
+.contact-chip-list { gap: 7px; margin-top: 8px; }
+.contact-chip {
+    padding: 5px 10px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 600;
+}
+.contact-dynamic-list { margin-top: 8px; }
+.contact-dynamic-item { gap: 8px; margin-bottom: 8px; }
+.contact-dynamic-item input {
+    padding: 9px 11px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 11px;
+    background: #f8fafc;
+    font-size: 12.5px;
+}
+.contact-dynamic-item input:focus {
+    outline: none;
+    border-color: #1976D2;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.12);
+}
+.contact-dynamic-remove {
+    width: 32px;
+    height: 32px;
+    font-size: 15px;
+    border: 1px solid #ffcdd2;
+    background: #ffebee;
+}
+.contact-dynamic-add-btn {
+    padding: 9px 12px;
+    border-radius: 11px;
+    border: 1.5px dashed #90caf9;
+    background: #f0f7ff;
+    font-size: 12px;
+    font-weight: 700;
+}
+.contact-commission-item {
+    padding: 9px;
+    border-radius: 12px;
+    border: 1px solid #ffe082;
+    background: #fffdf4;
+}
+.report-search-dropdown {
+    border-radius: 12px;
+    border: 1px solid #dbe6f2;
+    box-shadow: 0 16px 36px -16px rgba(15, 23, 42, 0.32);
+}
+.report-search-item { padding: 9px 12px; }
+.search-form-body hr {
+    border: none;
+    border-top: 1px dashed #e2e8f0;
+    margin: 10px 0;
+}
+
+/* ─── ۷) نتایج جستجو/گزارش اشخاص و تسک‌ها ─────────────────────────── */
+.contacts-overlay .report-header {
+    padding: 14px 14px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, #FB8C00 0%, #EF6C00 100%);
+    box-shadow: 0 12px 26px -14px rgba(239, 108, 0, 0.6);
+}
+.contacts-overlay .report-header h3 { font-size: 15px; font-weight: 800; }
+.contacts-overlay .report-actions { gap: 8px; }
+.contacts-overlay .report-action-btn {
+    flex: 1;
+    min-width: 96px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    font-weight: 700;
+    box-shadow: 0 8px 16px -10px rgba(239, 108, 0, 0.6);
+}
+.contacts-overlay .report-table-scroll {
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 4px 16px -8px rgba(15, 23, 42, 0.2);
+}
+.contacts-overlay .search-results-table {
+    margin-top: 0;
+    border-radius: 14px;
+    box-shadow: none;
+}
+.contacts-overlay .search-results-table th { padding: 10px 8px; font-size: 11px; }
+.contacts-overlay .search-results-table td { padding: 9px 8px; border-bottom: 1px solid #e9eef5; }
+.contacts-overlay .search-results-table tbody tr:nth-child(even) { background: #eef6ff; }
+.contacts-overlay .search-results-table tbody tr:nth-child(odd) { background: #ffffff; }
+.contacts-overlay .search-results-table tbody tr:hover { background: #d9ebff; }
+
+/* ─── ۸) یادداشت‌های گروه ──────────────────────────────────────────── */
+.notes-overlay { background: #f3f5f8; }
+.notes-overlay .notes-header {
+    padding: 12px 14px;
+    box-shadow: 0 6px 20px -8px rgba(239, 108, 0, 0.55);
+}
+.notes-overlay .notes-header h2 { font-size: 16px; font-weight: 800; }
+.notes-overlay .notes-content {
+    width: 100%;
+    max-width: 860px;
+    margin: 0 auto;
+    background-color: #fff;
+    box-sizing: border-box;
+    border-left: 1px solid #f0ece3;
+    border-right: 1px solid #f0ece3;
+    box-shadow: 0 10px 30px -20px rgba(15, 23, 42, 0.3);
+}
+.notes-overlay .notes-mic-btn {
+    background: linear-gradient(135deg, #FFB74D, #F57C00);
+    box-shadow: 0 10px 24px -8px rgba(245, 124, 0, 0.7), 0 0 0 4px rgba(255, 255, 255, 0.35);
+}
+
+/* ─── ۹) تعطیلات رسمی ──────────────────────────────────────────────── */
+.holidays-overlay { background: #eef1f6; }
+.holidays-body {
+    width: 100%;
+    max-width: 760px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: 12px 10px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.hol-gate {
+    padding: 16px 14px;
+    border: 1px solid #dbe7f6;
+    border-radius: 18px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+    box-shadow: 0 6px 20px -12px rgba(15, 23, 42, 0.2);
+}
+.hol-gate-title { font-size: 14.5px; font-weight: 800; color: #1e293b; }
+.hol-gate-cur { font-size: 13px; color: #475569; }
+.hol-gate-row input {
+    padding: 10px 12px;
+    border-radius: 12px;
+    border: 1.5px solid #dbe4ee;
+    background: #f8fafc;
+}
+.hol-gate-row input:focus {
+    border-color: #1976D2;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.13);
+    outline: none;
+}
+.hol-gate-run {
+    padding: 10px 20px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, #42A5F5, #1976D2);
+    box-shadow: 0 8px 16px -8px rgba(25, 118, 210, 0.55);
+}
+.hol-gate-hint { color: #6b7a8d; }
+.hol-progress-wrap {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: #fff;
+    border: 1px solid #dbe7f6;
+    border-radius: 14px;
+    box-shadow: 0 2px 8px -5px rgba(15, 23, 42, 0.15);
+}
+.hol-progress-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #1565C0;
+    margin-bottom: 7px;
+}
+.hol-progress-bar {
+    height: 9px;
+    background: #e5eef9;
+    border-radius: 999px;
+    overflow: hidden;
+}
+.hol-progress-fill {
+    height: 100%;
+    width: 0;
+    border-radius: 999px;
+    background: linear-gradient(90deg, #64B5F6, #1976D2);
+    transition: width 0.25s ease;
+}
+.hol-sources {
+    padding: 11px 12px;
+    margin-bottom: 12px;
+    border: 1px solid #cfe0f7;
+    border-radius: 14px;
+    background: #f4f8ff;
+}
+.hol-sources-title { font-size: 12px; color: #1565C0; }
+.holidays-body .hol-apply-btn {
+    border-radius: 12px;
+    padding: 11px 14px;
+    font-size: 13px;
+    font-weight: 800;
+    box-shadow: 0 8px 18px -10px rgba(25, 118, 210, 0.55);
+}
+.hol-row {
+    padding: 9px 12px;
+    margin-bottom: 7px;
+    border: 1px solid #f3d9d9;
+    border-radius: 12px;
+    background: #fff8f8;
+}
+.hol-note {
+    padding: 10px 12px;
+    margin-top: 12px;
+    border: 1px dashed #dbe4ee;
+    border-radius: 12px;
+    background: #fff;
+    color: #64748b;
+    text-align: right;
+}
+.hol-done {
+    margin-top: 10px;
+    padding: 9px 12px;
+    border: 1px solid #c8e6c9;
+    border-radius: 12px;
+    background: #e8f5e9;
+}
+.hol-done:empty { display: none; }
+
+/* ─── ۱۰) پیامک انبوه ──────────────────────────────────────────────── */
+.bulk-sms-topbar {
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #e6ebf2;
+    box-shadow: 0 3px 12px -8px rgba(15, 23, 42, 0.24);
+}
+.bulk-sms-back-btn {
+    padding: 6px 10px;
+    border-radius: 10px;
+    background: #eef4fb;
+    color: #1565C0;
+    font-size: 12.5px;
+    font-weight: 800;
+}
+.bulk-sms-title { font-size: 15px; font-weight: 800; color: #1e293b; }
+.bulk-sms-body {
+    width: 100%;
+    max-width: 720px;
+    margin: 0 auto;
+    box-sizing: border-box;
+    padding: 12px 10px calc(24px + env(safe-area-inset-bottom, 0px));
+    gap: 10px;
+}
+.bulk-sms-sel {
+    padding: 9px 10px;
+    border: 1.5px solid #dbe4ee;
+    border-radius: 12px;
+    background: #fff;
+    font-size: 12px;
+}
+.bulk-sms-mini-btn {
+    padding: 8px 12px;
+    border: 1.5px solid #dbe4ee;
+    border-radius: 11px;
+    font-weight: 700;
+    color: #334155;
+    background: #fff;
+}
+.bulk-sms-count {
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #e3f2fd;
+    color: #1565C0;
+}
+.bulk-sms-list {
+    border: 1px solid #e3e9f1;
+    border-radius: 16px;
+    box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.18);
+}
+.bulk-sms-row { padding: 10px 12px; }
+.bulk-sms-check { width: 23px; height: 23px; border-radius: 7px; }
+.bulk-sms-compose,
+.bulk-sms-gateway {
+    padding: 12px;
+    border: 1px solid #e3e9f1;
+    border-radius: 16px;
+    box-shadow: 0 4px 14px -8px rgba(15, 23, 42, 0.14);
+}
+.bulk-sms-text {
+    min-height: 120px;
+    padding: 10px 12px;
+    border: 1.5px solid #dbe4ee;
+    border-radius: 12px;
+    background: #f8fafc;
+}
+.bulk-sms-text:focus {
+    outline: none;
+    border-color: #1976D2;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.13);
+}
+.bulk-sms-send-btn {
+    padding: 13px;
+    border-radius: 12px;
+    font-size: 14px;
+    font-weight: 800;
+    background: linear-gradient(135deg, #43A047, #2E7D32);
+    box-shadow: 0 10px 20px -10px rgba(46, 125, 50, 0.6);
+}
+.bulk-sms-gateway {
+    background: #fffbeb;
+    border-color: #fde68a;
+}
+.bulk-sms-gw-select,
+.bulk-sms-gw-input { border-radius: 10px; border-color: #e6cd7a; }
+.bulk-sms-progress { padding: 12px; border-radius: 14px; }
+.bulk-sms-hint { color: #8a94a3; }
+
+/* ─── ۱۱) پنل شبکه (چت، اعضا، تماس) ───────────────────────────────── */
+.net-overlay { background: linear-gradient(180deg, #eef2f7 0%, #f6f8fb 100%); }
+.net-topbar {
+    gap: 8px;
+    padding: 10px 12px;
+    border-bottom: 1px solid #e5ebf3;
+    box-shadow: 0 3px 12px -8px rgba(15, 23, 42, 0.22);
+}
+.net-back-btn {
+    padding: 7px 11px;
+    border-radius: 10px;
+    background: #eef4fb;
+    color: #1565C0;
+    font-size: 12.5px;
+}
+.net-title { font-size: 14.5px; font-weight: 800; color: #1e293b; }
+.net-dot { font-size: 10.5px; padding: 4px 10px; }
+.net-body {
+    padding: 12px 10px calc(120px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    box-sizing: border-box;
+}
+.net-card {
+    padding: 12px;
+    margin-bottom: 0;
+    border: 1px solid #e3e9f1;
+    border-radius: 16px;
+    box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.22);
+}
+.net-card h4 { font-size: 13px; font-weight: 800; color: #263238; }
+.net-tabs {
+    gap: 5px;
+    padding: 4px;
+    margin-bottom: 10px;
+    background: #e8eef5;
+    border-radius: 13px;
+}
+.net-tab {
+    padding: 8px 6px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    color: #546e7a;
+    cursor: pointer;
+    transition: background 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+}
+.net-tab.active {
+    background: #ffffff;
+    color: #1565C0;
+    border-color: transparent;
+    box-shadow: 0 2px 7px -3px rgba(15, 23, 42, 0.25);
+}
+.net-strip {
+    border-radius: 13px;
+    background: #f4f9ff;
+    border-color: #d7e8f8;
+}
+.net-strip.err { background: #fff3f2; border-color: #f3c1ba; }
+.net-badge { border-radius: 999px; font-size: 11px; padding: 4px 10px; }
+.net-field input,
+.net-field select {
+    padding: 9px 10px;
+    border: 1.5px solid #dbe4ee;
+    border-radius: 11px;
+    background: #f8fafc;
+    font-size: 12.5px;
+}
+.net-field input:focus,
+.net-field select:focus {
+    outline: none;
+    border-color: #1976D2;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.12);
+}
+.net-btn {
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 12.5px;
+    font-weight: 800;
+    cursor: pointer;
+    font-family: inherit;
+    box-shadow: 0 4px 10px -6px rgba(26, 35, 126, 0.5);
+}
+.net-btn.secondary { box-shadow: none; background: #eef2f7; }
+.net-btn.small { padding: 6px 10px; border-radius: 9px; }
+.net-guide {
+    border-style: solid;
+    border-color: #e3e9f1;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 3px 12px -9px rgba(15, 23, 42, 0.2);
+}
+.net-empty { padding: 20px 10px; }
+.net-member-row { padding: 9px 4px; }
+.net-chat-list { gap: 8px; padding-bottom: 8px; }
+.net-msg { padding: 8px 12px; border-radius: 14px; font-size: 12.5px; }
+.net-msg.other { border-color: #e6ecf4; box-shadow: 0 2px 6px -4px rgba(15, 23, 42, 0.18); }
+.net-msg.mine { box-shadow: 0 4px 12px -8px rgba(26, 35, 126, 0.55); }
+.net-chat-inputbar {
+    padding: 9px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+    background: rgba(255, 255, 255, 0.98);
+    border-top: 1px solid #e5ebf3;
+    box-shadow: 0 -6px 18px -14px rgba(15, 23, 42, 0.3);
+}
+.net-chat-inputbar input {
+    padding: 10px 13px;
+    border: 1.5px solid #dbe4ee;
+    background: #f8fafc;
+    font-size: 13px;
+}
+.net-chat-inputbar input:focus {
+    outline: none;
+    border-color: #1976D2;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.12);
+}
+.net-msg-menu-box { border-radius: 16px; padding: 16px; }
+.net-msg-edit-ta { border-radius: 11px; border: 1.5px solid #dbe4ee; background: #f8fafc; }
+.net-call-scrim {
+    background:
+        radial-gradient(620px 420px at 50% 0%, rgba(66, 165, 245, 0.18), transparent 65%),
+        rgba(15, 20, 32, 0.96);
+}
+.net-call-avatar {
+    width: 92px;
+    height: 92px;
+    font-size: 40px;
+    box-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.7), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+}
+.net-call-btn {
+    width: 64px;
+    height: 64px;
+    box-shadow: 0 10px 24px -10px rgba(0, 0, 0, 0.65);
+}
+.acc-restore-card {
+    border-radius: 14px;
+    border: 1px solid #e3e9f1;
+    background: #f8fafc;
+}
+
+/* ─── ۱۲) پنل رویدادها (ورودی‌های inline با override) ─────────────── */
+.ev-overlay { background: linear-gradient(180deg, #eef2f7 0%, #f6f8fb 100%); }
+.ev-card { max-width: 680px; padding: 16px 12px calc(28px + env(safe-area-inset-bottom, 0px)); }
+.ev-title { font-size: 16px; font-weight: 800; color: #1a237e; }
+.ev-sub {
+    padding: 10px 12px;
+    font-size: 11.5px;
+    line-height: 1.9;
+    color: #546e7a;
+    background: #fff;
+    border: 1px solid #e8eef5;
+    border-radius: 14px;
+}
+.ev-btns { gap: 8px; }
+.ev-btn {
+    padding: 9px 13px;
+    border-radius: 11px;
+    border: 1.5px solid #dbe4ee;
+    background: #fff;
+    font-size: 12.5px;
+    font-weight: 700;
+    color: #334155;
+    cursor: pointer;
+    font-family: inherit;
+}
+.ev-btn.main {
+    background: linear-gradient(135deg, #1E88E5, #0D47A1);
+    border-color: transparent;
+    box-shadow: 0 8px 18px -9px rgba(13, 71, 161, 0.6);
+}
+.ev-log {
+    padding: 9px 11px;
+    border-radius: 12px;
+    border: 1px solid #e8eef5;
+    background: #f8fafc;
+    font-size: 11px;
+}
+.ev-item {
+    padding: 9px 11px;
+    border-radius: 12px;
+    border: 1px solid #e8eef5;
+    background: #fff;
+}
+.ev-manual-item { border-radius: 12px; }
+#evGlobal {
+    padding: 12px !important;
+    margin: 10px 0 !important;
+    gap: 8px !important;
+    border: 1px solid #dbe7f6 !important;
+    border-radius: 16px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%) !important;
+    box-shadow: 0 4px 16px -10px rgba(15, 23, 42, 0.22);
+}
+#evGlobal > div:first-child {
+    font-size: 13.5px !important;
+    font-weight: 800 !important;
+    color: #1565C0 !important;
+}
+#evGlobal > div:nth-child(2) {
+    padding: 9px 10px !important;
+    font-size: 11px !important;
+    line-height: 1.95 !important;
+    color: #64748b !important;
+    background: #f4f8fd !important;
+    border: 1px solid #e4eef9 !important;
+    border-radius: 11px !important;
+}
+#evGlobal > div[style*="display:flex"] {
+    gap: 8px !important;
+    padding: 8px 10px !important;
+    background: #f8fafc !important;
+    border: 1px solid #e8eef5 !important;
+    border-radius: 12px !important;
+}
+#evGlobal input[type="checkbox"] {
+    width: 18px !important;
+    height: 18px !important;
+    accent-color: #1976D2;
+    flex: 0 0 auto !important;
+}
+#evGlobal input[type="text"] {
+    padding: 9px 10px !important;
+    border: 1.5px solid #dbe4ee !important;
+    border-radius: 10px !important;
+    background: #ffffff !important;
+    color: #334155 !important;
+    font-size: 12px !important;
+    font-family: inherit;
+}
+#evGlobal input[type="text"]:focus {
+    outline: none !important;
+    border-color: #1976D2 !important;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.12);
+}
+#evGlobal .ev-btn {
+    padding: 8px 11px;
+    border-radius: 10px;
+    font-size: 11.5px;
+    white-space: nowrap;
+}
+#evGlobal > .ev-btn {
+    width: 100%;
+    text-align: center;
+    background: #f1f7ff;
+    border-color: #d7e8f8;
+    color: #1565C0;
+}
+#evManualWrap > div:first-child { flex-wrap: wrap; }
+
+/* ─── ۱۳) پنل فیلتر/زیرگروه‌ها (محتوای تزریق‌شده با JS) ────────────── */
+#tvfOverlay .hamburger-card {
+    width: 344px;
+    max-width: calc(100vw - 20px);
+}
+#tvfPanelBody { padding: 6px 8px 10px; }
+#tvfPanelBody label {
+    padding: 9px 10px !important;
+    margin-bottom: 6px !important;
+    background: #f8fafc;
+    border: 1px solid #e8eef5;
+    border-radius: 12px;
+}
+#tvfPanelBody input[type="checkbox"] {
+    width: 18px;
+    height: 18px;
+    accent-color: #1976D2;
+}
+#tvfPanelBody input[type="text"] {
+    padding: 9px 10px !important;
+    border: 1.5px solid #dbe4ee !important;
+    border-radius: 10px !important;
+    background: #fff !important;
+    font-family: inherit;
+}
+#tvfPanelBody input[type="text"]:focus {
+    outline: none !important;
+    border-color: #1976D2 !important;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.12);
+}
+#tvfPanelBody .btn-primary,
+#tvfPanelBody .btn-secondary {
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-weight: 700;
+}
+#tvfPanelBody .net-btn { border-radius: 9px; }
+#tvfPanelBody div[style*="border-bottom:1px solid #eef1f4"] {
+    padding: 8px 0 !important;
+    border-bottom: 1px solid #eef2f7 !important;
+}
+
+/* ─── ۱۴) هواشناسی ────────────────────────────────────────────────── */
+#weatherSettingsOverlay .modal {
+    max-width: 500px;
+    padding: 18px 16px 16px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+#weatherSettingsOverlay h2 { color: #1565C0; font-size: 16px; font-weight: 800; }
+#weatherPanelBody { font-size: 12.5px; line-height: 1.8; }
+#weatherPanelBody .weather-loc-info {
+    border: 1px solid #dbe7f6;
+    border-radius: 12px;
+    background: #f4f9ff;
+    padding: 9px 11px;
+}
+#weatherPanelBody .weather-temps { gap: 9px; }
+#weatherPanelBody .weather-temp-card {
+    border-radius: 14px;
+    padding: 10px 8px;
+    box-shadow: 0 8px 18px -12px rgba(15, 23, 42, 0.4);
+}
+#weatherPanelBody .weather-section-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #1565C0;
+    margin-top: 12px;
+}
+#weatherPanelBody .weather-table { border-radius: 12px; overflow: hidden; }
+#weatherPanelBody .weather-table th,
+#weatherPanelBody .weather-table td { padding: 6px; border-color: #e6edf5; }
+#weatherPanelBody .weather-table th { background: #f4f8fd; }
+#weatherPanelBody input[type="text"],
+#weatherPanelBody select {
+    border: 1.5px solid #dbe4ee;
+    border-radius: 10px;
+    background: #f8fafc;
+    padding: 8px 10px;
+    font-family: inherit;
+    font-size: 12.5px;
+}
+#weatherPanelBody .weather-locate-btn,
+#weatherPanelBody .weather-search-wrap button {
+    border-radius: 10px;
+    font-weight: 700;
+}
+#weatherMap {
+    border-radius: 14px;
+    border: 1px solid #dbe4ee;
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.6);
+}
+#weatherPanelBody .meteo-wrap { border-radius: 16px; }
+#weatherPanelBody .gm-sym-chip { border-radius: 999px; }
+#weatherPanelBody .leaflet-control { border-radius: 10px; overflow: hidden; }
+
+/* ─── ۱۵) بازار جهانی ─────────────────────────────────────────────── */
+#globalMarketOverlay .modal {
+    max-width: 580px;
+    padding: 18px 16px 16px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+#globalMarketOverlay h2 { color: #1565C0; font-size: 16px; font-weight: 800; }
+#globalMarketBody { font-size: 12.5px; }
+#globalMarketBody .gm-section-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #1565C0;
+    margin: 8px 0 6px;
+}
+#globalMarketBody .gm-symbols-grid { gap: 7px; }
+#globalMarketBody .gm-sym-chip {
+    border-radius: 999px;
+    padding: 6px 10px;
+    border: 1px solid #dbe4ee;
+    background: #f8fafc;
+    font-size: 11.5px;
+}
+#globalMarketBody .gm-add-row select,
+#globalMarketBody .gm-add-row input {
+    border: 1.5px solid #dbe4ee;
+    border-radius: 10px;
+    padding: 7px 9px;
+    background: #f8fafc;
+}
+#globalMarketBody .gm-card {
+    border: 1px solid #e3e9f1;
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.22);
+    margin-bottom: 8px;
+}
+#globalMarketBody .gm-name { font-weight: 800; font-size: 12.5px; }
+#globalMarketBody .gm-price { font-weight: 800; font-size: 13.5px; }
+#globalMarketBody .gm-chart-box {
+    border-radius: 12px;
+    border: 1px solid #eef2f7;
+    overflow: hidden;
+    background: #fbfdff;
+}
+#globalMarketBody .gm-info { font-size: 10.5px; color: #78909c; }
+
+/* ─── ۱۶) فیلم و سریال ────────────────────────────────────────────── */
+#moviesOverlay .modal {
+    max-width: 700px;
+    padding: 18px 16px 16px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+#moviesOverlay h2 { color: #1565C0; font-size: 16px; font-weight: 800; }
+#moviesOverlay .modal > div[style*="font-size:11.5px"] {
+    background: #f4f8fd !important;
+    border: 1px solid #e4eef9;
+    border-radius: 12px;
+    padding: 9px 11px;
+}
+#moviesBody { font-size: 12.5px; }
+#moviesBody .mv-card {
+    border: 1px solid #e3e9f1;
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.22);
+    margin-bottom: 8px;
+}
+#moviesBody .mv-card-head { gap: 9px; }
+#moviesBody .mv-title-fa { font-size: 13px; font-weight: 800; color: #1a237e; }
+#moviesBody .mv-title-en { font-size: 11.5px; }
+#moviesBody .mv-meta { font-size: 10.5px; color: #78909c; }
+#moviesBody .mv-actions .btn { min-height: 34px; padding: 6px 10px; font-size: 11.5px; }
+
+/* ─── ۱۷) مجله خبری (محتوای inline با override) ────────────────────── */
+#newsMagazineOverlay .modal {
+    max-width: 660px;
+    padding: 18px 14px 14px;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+#newsMagazineOverlay h2 { color: #1565C0; font-size: 16px; font-weight: 800; }
+#newsMagazineBody > div[style*="background:#f7f9fc"] {
+    padding: 12px !important;
+    margin-bottom: 10px !important;
+    background: #f4f8fd !important;
+    border: 1px solid #e4eef9;
+    border-radius: 14px !important;
+}
+#newsMagazineBody > div[style*="background:#f7f9fc"] > div:first-child {
+    font-size: 12.5px !important;
+    font-weight: 800 !important;
+    color: #1565C0 !important;
+    margin-bottom: 8px !important;
+}
+#newsMagazineBody label {
+    padding: 6px 10px !important;
+    border-radius: 999px !important;
+    font-size: 11.5px !important;
+    font-weight: 600;
+    transition: box-shadow 0.15s ease, transform 0.15s ease;
+}
+#newsMagazineBody label:hover {
+    box-shadow: 0 4px 12px -6px rgba(25, 118, 210, 0.5);
+    transform: translateY(-1px);
+}
+#newsMagList > div {
+    padding: 12px 13px !important;
+    margin-bottom: 9px !important;
+    border: 1px solid #e8eef5 !important;
+    border-radius: 14px !important;
+    background: #ffffff !important;
+    box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.22);
+}
+#newsMagList > div > div:first-child {
+    font-size: 13px !important;
+    line-height: 1.75 !important;
+    color: #1e293b !important;
+}
+#newsMagList a {
+    padding: 3px 8px;
+    border-radius: 8px;
+    background: #e3f2fd;
+    font-size: 10.5px;
+    white-space: nowrap;
+}
+#newsMagList span[style*="background:#e3f2fd"] {
+    padding: 3px 8px !important;
+    border-radius: 999px !important;
+    font-weight: 700;
+}
+#newsMagList span[style*="background:#fff3e0"] {
+    padding: 2px 7px !important;
+    border-radius: 999px !important;
+}
+
+/* ─── ۱۸) مرور بدون فیلتر ──────────────────────────────────────────── */
+#unfilterBrowserOverlay .modal {
+    padding: 12px !important;
+    background: #f8fafc;
+}
+#unfilterBrowserOverlay h2 { color: #1565C0; font-size: 14.5px !important; font-weight: 800; }
+#unfilterAddr {
+    padding: 9px 11px !important;
+    border: 1.5px solid #dbe4ee !important;
+    border-radius: 10px !important;
+    background: #fff !important;
+    font-family: inherit;
+}
+#unfilterAddr:focus {
+    outline: none !important;
+    border-color: #1976D2 !important;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.12);
+}
+#unfilterBrowserOverlay .modal .btn { min-height: 36px; border-radius: 10px; font-weight: 700; }
+#unfilterShortcuts { gap: 6px !important; }
+#unfilterShortcuts .btn {
+    min-height: 30px;
+    padding: 4px 10px;
+    font-size: 11px;
+    border-radius: 9px;
+}
+#unfilterStatus { color: #64748b !important; }
+#unfilterFrame {
+    border: 1px solid #dbe4ee !important;
+    border-radius: 12px !important;
+    box-shadow: 0 4px 16px -12px rgba(15, 23, 42, 0.28);
+}
+#unfilterCurUrl { direction: ltr; text-align: left; color: #94a3b8 !important; }
+
+/* ─── ۱۹) جستجوی کالا ─────────────────────────────────────────────── */
+#productSearchOverlay .modal {
+    padding: 16px 14px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #f8fbff 100%);
+}
+#productSearchOverlay h2 { color: #1565C0; font-size: 16px; font-weight: 800; }
+#productSearchOverlay > .modal > p {
+    padding: 9px 11px;
+    background: #f4f8fd;
+    border: 1px solid #e4eef9;
+    border-radius: 12px;
+    color: #546e7a !important;
+    font-size: 11.5px !important;
+    line-height: 1.9 !important;
+}
+#productSearchOverlay .contact-form-section {
+    padding: 10px 12px !important;
+    border: 1px solid #e6edf5 !important;
+    border-radius: 14px !important;
+    background: #ffffff !important;
+}
+#productSearchOverlay .contact-form-section-title { font-size: 11.5px !important; }
+#productSearchOverlay .contact-chip-row input[type="text"] {
+    padding: 9px 11px !important;
+    border: 1.5px solid #dbe4ee !important;
+    border-radius: 11px !important;
+    background: #f8fafc !important;
+    font-family: inherit;
+}
+#productSearchOverlay .contact-chip-row input[type="text"]:focus {
+    outline: none !important;
+    border-color: #1976D2 !important;
+    background: #fff !important;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.12);
+}
+#productSearchOverlay > .modal > div[style*="display:flex"] .btn {
+    border-radius: 11px;
+    font-weight: 700;
+}
+#psStatus { color: #64748b !important; }
+#psResults > div[style*="display:flex; flex-direction:column"] { gap: 9px !important; }
+#psResults > div[style*="display:flex; flex-direction:column"] > div {
+    border: 1px solid #e3e9f1 !important;
+    border-radius: 12px !important;
+    background: #fbfdff !important;
+    padding: 9px 11px !important;
+    box-shadow: 0 3px 10px -8px rgba(15, 23, 42, 0.2);
+}
+#psResults > div[style*="display:flex; flex-direction:column"] > div[style*="border:2px solid #1a237e"] {
+    border: 1.5px solid #1a237e !important;
+    background: linear-gradient(135deg, #eef1fb, #f8fafc) !important;
+}
+
+/* ─── ۲۰) حسابداری: پنل، اسناد، فرم‌ها و انتخاب‌گرها ───────────────── */
+.accounting-overlay { background: #f3f5f8; }
+.acc-topbar {
+    padding: 10px 12px;
+    background: linear-gradient(135deg, #5D4037 0%, #3E2723 100%);
+    box-shadow: 0 4px 16px -10px rgba(0, 0, 0, 0.45);
+    gap: 8px;
+}
+.acc-back-btn,
+.acc-hamburger-btn { border-radius: 10px; }
+.acc-title { font-size: 14px; font-weight: 800; }
+.acc-doc-name {
+    font-size: 10.5px;
+    padding: 4px 10px;
+    background: rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.14);
+}
+.acc-eq-bar {
+    background: #fff;
+    border-bottom: 1px solid #e8eef5;
+    box-shadow: 0 3px 12px -8px rgba(15, 23, 42, 0.22);
+}
+.acc-eq-row { padding: 8px 8px 0; gap: 6px; }
+.acc-eq-box {
+    padding: 7px 4px 5px;
+    border-width: 2px;
+    border-radius: 12px;
+    background: #fbfdff;
+}
+.acc-eq-box.neutral { border-color: #cfd8dc; }
+.acc-eq-box .acc-box-title { font-size: 11.5px; color: #546e7a; }
+.acc-eq-box .acc-box-total { font-size: 10.5px; color: #334155; font-weight: 700; }
+.acc-eq-sign { font-size: 12px; color: #90a4ae; }
+.acc-eq-line { padding: 4px 8px 7px; font-size: 10.5px; }
+.acc-add-doc {
+    margin: 8px;
+    padding: 11px;
+    border-radius: 12px;
+    font-size: 13px;
+    font-weight: 800;
+    letter-spacing: -0.2px;
+    background: linear-gradient(135deg, #00897B 0%, #00695C 100%);
+    box-shadow: 0 8px 18px -10px rgba(0, 105, 92, 0.65);
+}
+.acc-content { padding: 8px 8px calc(28px + env(safe-area-inset-bottom, 0px)); }
+.acc-sort-btn {
+    padding: 7px 12px;
+    border-radius: 10px;
+    border: 1px solid #dbe4ee;
+    background: #fff;
+    font-weight: 700;
+    box-shadow: 0 2px 6px -4px rgba(15, 23, 42, 0.2);
+}
+.acc-doc-card {
+    margin-bottom: 10px;
+    border: 1px solid #e3e9f1;
+    border-radius: 14px;
+    box-shadow: 0 4px 14px -10px rgba(15, 23, 42, 0.22);
+}
+.acc-doc-head {
+    gap: 6px;
+    padding: 7px 10px;
+    background: #f6f3f1;
+    border-bottom: 1px solid #e9e2de;
+}
+.acc-doc-date { padding: 3px 7px; border-radius: 7px; font-weight: 700; border-color: #e3dad5; }
+.acc-doc-head .acc-item-btn {
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid #e6ded9;
+    border-radius: 8px;
+    background: #fff;
+    opacity: 1;
+    font-size: 12.5px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.15s ease, transform 0.12s ease;
+}
+.acc-doc-head .acc-item-btn:active { transform: scale(0.92); background: #f6f3f1; }
+.acc-doc-line { padding: 8px; }
+.acc-doc-tree { background: #fbfcfd; }
+.acc-list-item {
+    padding: 9px 11px;
+    border-width: 1.5px;
+    border-radius: 11px;
+}
+.acc-summary { border-radius: 14px; border: 1px solid #e3e9f1; }
+.acc-form-overlay {
+    background: rgba(10, 18, 32, 0.5);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+.acc-form-card {
+    padding: 18px 16px 16px;
+    border-radius: 20px;
+    box-shadow: 0 28px 70px -24px rgba(2, 8, 20, 0.6);
+}
+.acc-form-card h3 {
+    margin: 0 0 8px;
+    padding-bottom: 10px;
+    font-size: 15px;
+    font-weight: 800;
+    color: #4E342E;
+    border-bottom: 1px solid #f0ebe8;
+}
+.acc-form-card label { font-size: 11.5px; font-weight: 700; color: #6d4c41; }
+.acc-form-card textarea,
+.acc-form-card input,
+.acc-form-card select {
+    padding: 10px 11px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 11px;
+    background: #f8fafc;
+    font-size: 13px;
+}
+.acc-form-card textarea:focus,
+.acc-form-card input:focus,
+.acc-form-card select:focus {
+    border-color: #6D4C41;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(109, 76, 65, 0.13);
+}
+.acc-date-display,
+.acc-date-field,
+.acc-person-field {
+    border: 1.5px solid #e2e8f0;
+    border-radius: 11px;
+    background: #f8fafc;
+}
+.acc-date-field.has-value { border-color: #6D4C41; background: #fff; }
+.acc-side-toggle button { border-radius: 12px; border-width: 1.5px; }
+.acc-form-buttons button { border-radius: 12px; padding: 12px; font-size: 13px; }
+.acc-form-buttons .acc-btn-cancel { background: #eef2f7; color: #37474f; }
+.acc-form-buttons .acc-btn-save {
+    background: linear-gradient(135deg, #43A047, #2E7D32);
+    box-shadow: 0 8px 18px -10px rgba(46, 125, 50, 0.6);
+}
+.acc-form-buttons .acc-btn-delete {
+    background: linear-gradient(135deg, #EF5350, #C62828);
+    box-shadow: 0 8px 18px -10px rgba(198, 40, 40, 0.55);
+}
+.acc-mic-btn { border-radius: 11px; border-color: #e2e8f0; }
+.acc-cal { border: 1px solid #e8e2df; border-radius: 12px; background: #fff; padding: 8px; }
+.acc-cal-head { margin-bottom: 6px; gap: 6px; }
+.acc-cal-head button { border-radius: 9px; padding: 5px 10px; background: #f6f1ee; border-color: #e0d5cf; color: #4E342E; font-weight: 700; }
+.acc-cal-title { font-size: 13px; color: #4E342E; }
+.acc-cal-grid { gap: 3px; grid-auto-rows: minmax(30px, auto); }
+.acc-cal-wd { font-size: 10px; color: #8d7b73; font-weight: 700; }
+.acc-cal-day { border-radius: 8px; font-size: 12px; }
+/* ⚠️ تداخل کلاس عمومی «empty» با خانهٔ خالی تقویم حسابداری: padding/margin
+   قواعد .empty (حالت خالی لیست) ارتفاع ردیف اول تقویم را ۱۳۰px می‌کرد. */
+.acc-cal-grid .acc-cal-day.empty {
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+}
+.acc-cal-day.today { background: #fff4e5; box-shadow: inset 0 0 0 1px #ffcc80; }
+.acc-cal-day.sel { background: linear-gradient(135deg, #6D4C41, #4E342E); box-shadow: 0 3px 8px -4px rgba(78, 52, 46, 0.65); }
+.acc-picker-overlay {
+    background: rgba(10, 18, 32, 0.5);
+    backdrop-filter: blur(4px);
+    -webkit-backdrop-filter: blur(4px);
+}
+.acc-picker-card {
+    padding: 16px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -20px 55px -22px rgba(0, 0, 0, 0.5);
+}
+.acc-picker-title { font-size: 14px; font-weight: 800; color: #4E342E; }
+.acc-picker-card input {
+    padding: 10px 11px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 11px;
+    background: #f8fafc;
+}
+.acc-picker-card input:focus {
+    outline: none;
+    border-color: #6D4C41;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(109, 76, 65, 0.12);
+}
+.acc-picker-list { padding: 2px; }
+.acc-person-row { border-radius: 10px; border-bottom: 1px solid #f1f5f9; }
+.acc-picker-close { border-radius: 12px; background: #eef2f7; color: #37474f; }
+.acc-picker-clear-btn { border-radius: 12px; }
+.acc-hamburger-card {
+    margin: 0 10px;
+    padding: 8px 8px 10px;
+    border-radius: 0 0 18px 18px;
+    box-shadow: 0 20px 44px -20px rgba(0, 0, 0, 0.42);
+}
+.acc-hamburger-item { border-radius: 12px; padding: 12px; }
+.acc-hamburger-item .acc-h-ico {
+    width: 30px;
+    height: 30px;
+    border-radius: 9px;
+    background: #f3f0ee;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
+}
+.acc-search-form input,
+.acc-search-form select {
+    border: 1.5px solid #e2e8f0;
+    border-radius: 11px;
+    background: #f8fafc;
+    padding: 10px 11px;
+}
+.acc-search-form input:focus,
+.acc-search-form select:focus {
+    border-color: #6D4C41;
+    background: #fff;
+    box-shadow: 0 0 0 3px rgba(109, 76, 65, 0.12);
+}
+.acc-scope-question {
+    padding: 10px 12px;
+    border: 1px solid #f2d99a;
+    border-radius: 12px;
+    background: #fffdf5;
+}
+.acc-scope-btn { border-radius: 11px; }
+.acc-report-actions-bar {
+    gap: 8px;
+    padding: 9px 10px;
+    background: #fff;
+    border-bottom: 1px solid #e8eef5;
+    box-shadow: 0 3px 12px -8px rgba(15, 23, 42, 0.2);
+}
+.acc-report-action {
+    padding: 9px 4px;
+    border: 1.5px solid #dbe4ee;
+    border-radius: 11px;
+    font-weight: 800;
+    background: #fff;
+}
+.acc-report-table { border-radius: 14px; box-shadow: 0 4px 16px -10px rgba(15, 23, 42, 0.22); }
+.acc-report-table tbody td { padding: 9px 7px; border-bottom: 1px solid #eef2f7; }
+.acc-report-summary {
+    padding: 11px 12px;
+    border: 1px solid #e3e9f1;
+    border-radius: 14px;
+    box-shadow: 0 3px 10px -8px rgba(15, 23, 42, 0.18);
+}
+.acc-search-result-row {
+    padding: 10px 12px;
+    border: 1px solid #e3e9f1;
+    border-radius: 12px;
+    background: #fff;
+    box-shadow: 0 3px 10px -8px rgba(15, 23, 42, 0.18);
+}
+.acc-search-result-row .acc-search-result-edit-hint { border-radius: 9px; }
+
+/* ─── ۲۱) منوی عملیات تلفن ────────────────────────────────────────── */
+.phone-action-overlay { padding: 12px; }
+.phone-action-menu {
+    padding: 16px 14px calc(14px + env(safe-area-inset-bottom, 0px));
+    border-radius: 22px 22px 0 0;
+    box-shadow: 0 -20px 55px -22px rgba(0, 0, 0, 0.5);
+}
+.phone-action-title { font-size: 13.5px; font-weight: 800; border-bottom-color: #dbe7f6; }
+.phone-action-number {
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: #f4f8fd;
+    border: 1px solid #e4eef9;
+    font-size: 13px;
+}
+.phone-action-grid { gap: 8px; }
+.phone-action-item {
+    padding: 11px 8px;
+    border-radius: 13px;
+    border: 1px solid #e8eef5;
+    background: #fff;
+    box-shadow: 0 3px 10px -8px rgba(15, 23, 42, 0.2);
+}
+.phone-action-icon { border-radius: 11px; }
+.phone-action-label { font-size: 11.5px; font-weight: 700; }
+.phone-action-close {
+    margin-top: 12px;
+    padding: 11px;
+    border-radius: 12px;
+    background: #eef2f7;
+    color: #37474f;
+    font-weight: 700;
+}
+
+/* ─── ۲۲) منوی اعلان‌ها، انتخاب شخص/گروه و منوی عملیات شخص ─────────── */
+.bell-settings-overlay {
+    background: rgba(10, 18, 32, 0.55);
+    backdrop-filter: blur(5px);
+    -webkit-backdrop-filter: blur(5px);
+    padding: 14px;
+}
+.bell-settings-modal {
+    max-width: 460px;
+    padding: 18px 16px;
+    border-radius: 20px;
+    box-shadow: 0 28px 70px -24px rgba(2, 8, 20, 0.6);
+}
+.bell-settings-title { font-size: 16px; font-weight: 800; color: #1565C0; }
+.bell-settings-section {
+    padding: 10px 12px;
+    margin-bottom: 10px;
+    background: #f8fafc;
+    border: 1px solid #e8eef5;
+    border-radius: 14px;
+}
+.bell-settings-section-title {
+    font-size: 12.5px;
+    font-weight: 800;
+    color: #1976D2;
+    border-bottom-color: #e3edf8;
+}
+.bell-switch-row { padding: 7px 2px; font-size: 12.5px; }
+.bell-sound-option {
+    padding: 10px 12px;
+    border: 1.5px solid transparent;
+    border-radius: 12px;
+    background: #fff;
+    margin-bottom: 8px;
+    font-size: 13px;
+}
+.bell-sound-option.selected { border-color: #1976D2; background: #f0f7ff; }
+.bell-time-select { border-radius: 11px; border: 1.5px solid #e2e8f0; background: #fff; }
+.group-picker-modal { padding: 18px 16px; border-radius: 22px; }
+.group-picker-item {
+    padding: 13px 16px;
+    border-radius: 14px;
+    box-shadow: 0 5px 14px -8px rgba(0, 0, 0, 0.4);
+}
+.group-picker-item .gpi-count { border-radius: 999px; }
+.group-picker-subtitle { font-size: 11.5px; color: #78909c; text-align: center; margin: -8px 0 10px; }
+.group-delete-modal { padding: 18px 16px; }
+.group-delete-body .gdb-step {
+    display: inline-block;
+    padding: 6px 10px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    border-radius: 10px;
+}
+.group-delete-body .gdb-warning { border-radius: 10px; }
+.group-delete-buttons .btn { border-radius: 12px; min-height: 42px; }
+.contact-action-menu-overlay {
+    background: rgba(10, 18, 32, 0.5);
+    backdrop-filter: blur(3px);
+    -webkit-backdrop-filter: blur(3px);
+}
+.contact-action-menu {
+    border-radius: 18px;
+    box-shadow: 0 24px 60px -22px rgba(2, 8, 20, 0.6);
+}
+.contact-action-menu-header { font-size: 13px; font-weight: 800; }
+.contact-action-menu-item {
+    border-radius: 12px;
+    margin-bottom: 6px;
+    padding: 10px 12px;
+}
+.contact-action-menu-item-icon { border-radius: 10px; }
+.contact-action-phones-header { font-size: 11.5px; font-weight: 700; color: #546e7a; }
+.contact-action-phone-row {
+    padding: 8px 10px;
+    border-radius: 11px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    margin-bottom: 6px;
+}
+.contact-action-phone-btn { border-radius: 9px; font-weight: 700; }
+
+/* ─── ۲۳) تقویم، انتخاب تاریخ/ساعت و نمای هفته ─────────────────────── */
+#calendarOverlay .calendar-modal,
+#datetimePickerOverlay .calendar-modal {
+    max-width: 480px;
+    padding: 16px 14px;
+}
+#calendarOverlay .calendar-header,
+#datetimePickerOverlay .calendar-header {
+    padding: 8px 10px;
+    margin-bottom: 10px;
+    background: #f8fafc;
+    border: 1px solid #e8eef5;
+    border-radius: 14px;
+}
+#calendarOverlay .cal-nav-btn,
+#datetimePickerOverlay .cal-nav-btn {
+    width: 34px;
+    height: 34px;
+    background: #fff;
+    border: 1px solid #dbe4ee;
+    color: #1565C0;
+    box-shadow: 0 2px 7px -4px rgba(15, 23, 42, 0.22);
+}
+#calendarOverlay #calMonthYear,
+#datetimePickerOverlay #pickerMonthYear { font-size: 14.5px; font-weight: 800; color: #1e293b; }
+#calendarOverlay .cal-today-btn,
+#datetimePickerOverlay .cal-today-btn {
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #42A5F5, #1976D2);
+    box-shadow: 0 4px 10px -6px rgba(25, 118, 210, 0.55);
+}
+#calendarOverlay .cal-add-day-btn {
+    width: 26px;
+    height: 26px;
+    box-shadow: 0 3px 8px -4px rgba(67, 160, 71, 0.6);
+}
+#calendarOverlay .calendar-grid,
+#datetimePickerOverlay .calendar-grid { gap: 3px; }
+#calendarOverlay .cal-weekday,
+#datetimePickerOverlay .cal-weekday { font-size: 10.5px; color: #78909c; padding: 5px 0; }
+#calendarOverlay .cal-day,
+#datetimePickerOverlay .cal-day {
+    aspect-ratio: 1.04;
+    border-radius: 10px;
+    font-size: 12.5px;
+    border: 1px solid transparent;
+}
+#calendarOverlay .cal-day:hover,
+#datetimePickerOverlay .cal-day:hover { background: #eff6ff; border-color: #dbeafe; }
+#calendarOverlay .cal-day.today,
+#datetimePickerOverlay .cal-day.today {
+    background: linear-gradient(135deg, #42A5F5, #1976D2);
+    box-shadow: 0 4px 10px -5px rgba(25, 118, 210, 0.6);
+}
+#calendarOverlay .cal-day.selected,
+#datetimePickerOverlay .cal-day.selected {
+    background: linear-gradient(135deg, #1565C0, #0D47A1);
+    box-shadow: 0 4px 12px -5px rgba(13, 71, 161, 0.6);
+}
+#calendarOverlay .calendar-day-tasks {
+    border-top: 1px solid #eef2f7;
+    margin-top: 6px;
+    padding-top: 9px;
+}
+#calendarOverlay .cal-tasks-header { font-size: 11.5px; color: #64748b; }
+#calendarOverlay .cal-group-header {
+    padding: 6px 8px;
+    margin: 8px 0 5px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    border-radius: 9px;
+    border-bottom: none;
+}
+#calendarOverlay .cal-task {
+    padding: 8px 9px;
+    margin-bottom: 5px;
+    background: #f8fafc;
+    border: 1px solid #eef2f7;
+    border-radius: 10px;
+}
+#calendarOverlay .cal-task:hover { background: #eff6ff; border-color: #dbeafe; }
+#calendarOverlay .cal-task-time {
+    padding: 2px 7px;
+    border-radius: 999px;
+    background: #e3f2fd;
+    color: #1565C0;
+    font-size: 10.5px;
+}
+#calendarOverlay .cal-task-type { border-radius: 999px; padding: 2px 7px; }
+#calendarOverlay .cal-week-row {
+    background: #fff;
+    border: 1px solid #e8eef5;
+    border-radius: 12px;
+    padding: 8px 9px;
+    box-shadow: 0 2px 8px -6px rgba(15, 23, 42, 0.18);
+}
+#calendarOverlay .cal-week-wd { font-weight: 800; color: #1565C0; }
+#datetimePickerOverlay .picker-time-section {
+    padding: 12px;
+    margin-top: 10px;
+    background: #f8fafc;
+    border: 1px solid #e8eef5;
+    border-radius: 14px;
+}
+#datetimePickerOverlay .picker-time-select {
+    min-width: 84px;
+    padding: 9px 12px;
+    border: 1.5px solid #e2e8f0;
+    border-radius: 11px;
+    background: #fff;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+/* ─── ۲۴) مودال فرمت گزارش ────────────────────────────────────────── */
+#reportFormatOverlay .report-format-modal { padding: 18px 16px; }
+#reportFormatOverlay .report-format-option {
+    border-radius: 14px;
+    padding: 12px;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease, transform 0.12s ease;
+}
+#reportFormatOverlay .report-format-option:hover {
+    border-color: #90caf9;
+    box-shadow: 0 6px 16px -10px rgba(25, 118, 210, 0.4);
+}
+#reportFormatOverlay .report-format-option.selected {
+    border-color: #1976D2;
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.12);
+}
+#reportFormatOverlay .report-format-icon { border-radius: 12px; }
+
+/* ─── ۲۵) توست و بنر اعلان درون‌صفحه ──────────────────────────────── */
+.toast { font-size: 12.5px; }
+.inpage-notif-banner { padding: 13px 14px 11px; }
+.inpage-notif-banner .inb-btn {
+    border-radius: 10px;
+    padding: 7px 11px;
+    font-weight: 700;
+}
+.inpage-notif-banner .inb-btn.primary { box-shadow: 0 5px 14px -6px rgba(0, 0, 0, 0.4); }
+
+/* ─── ۲۶) واکنش‌گرایی: موبایل کوچک و دسکتاپ ────────────────────────── */
+@media (max-width: 600px) {
+    .modal-overlay .modal { padding: 18px 14px; }
+    #modalOverlay .modal { padding: 16px 13px 14px; }
+    #groupSettingsOverlay .group-settings-modal {
+        width: 95% !important;
+        max-height: calc(100vh - 96px) !important;
+        padding: 14px 12px 0;
+    }
+    #groupSettingsOverlay .modal-buttons {
+        margin-left: -12px;
+        margin-right: -12px;
+        padding: 11px 12px 13px;
+    }
+    .contact-form-modal,
+    .search-form-modal { width: 95% !important; padding: 14px 12px 0; }
+    .contact-form-modal .modal-buttons,
+    .search-form-modal .modal-buttons {
+        margin-left: -12px;
+        margin-right: -12px;
+        padding: 11px 12px 13px;
+    }
+    .contacts-overlay .contacts-body { padding: 10px 8px 20px; }
+    .contacts-overlay .contacts-table th { font-size: 10.5px; padding: 9px 6px; }
+    .contacts-overlay .contacts-table td { padding: 8px 6px; }
+    #weatherSettingsOverlay .modal,
+    #globalMarketOverlay .modal,
+    #moviesOverlay .modal,
+    #newsMagazineOverlay .modal { padding: 16px 12px 12px; }
+    #unfilterBrowserOverlay .modal { padding: 10px !important; }
+    #productSearchOverlay .modal { padding: 14px 10px !important; }
+    .ev-card { padding: 14px 8px 24px; }
+    #evGlobal > div[style*="display:flex"] {
+        flex-wrap: wrap;
+        align-items: center !important;
+    }
+    #evGlobal input[type="text"] { flex: 1 1 140px !important; }
+    #calendarOverlay .calendar-modal,
+    #datetimePickerOverlay .calendar-modal { padding: 12px 10px; }
+    .acc-form-card { padding: 16px 12px 14px; border-radius: 18px; }
+    .acc-eq-row { gap: 4px; padding: 7px 6px 0; }
+    .acc-eq-box { padding: 6px 3px 4px; }
+    .acc-eq-box .acc-box-title { font-size: 10.5px; }
+    .acc-eq-box .acc-box-total { font-size: 9.5px; }
+    .acc-add-doc { margin: 7px; padding: 10px; font-size: 12.5px; }
+    .acc-content { padding: 7px 6px 24px; }
+    .phone-action-menu { padding: 14px 12px calc(12px + env(safe-area-inset-bottom, 0px)); }
+    .bell-settings-modal { padding: 16px 13px; }
+}
+@media (min-width: 780px) {
+    .contacts-overlay .contacts-body { padding: 16px 18px 28px; }
+    .holidays-body,
+    .bulk-sms-body { padding-top: 16px; }
+    .net-body { padding-left: 16px; padding-right: 16px; }
+    .acc-content { padding-left: 12px; padding-right: 12px; }
+    .accounting-overlay .acc-eq-row { padding-left: 12px; padding-right: 12px; }
+    .accounting-overlay .acc-add-doc { margin-left: 12px; margin-right: 12px; }
+}
 </style>
 </head>
 <body>
@@ -11801,8 +13703,22 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   مستقیم؛ DDG/Bing تا ۵ صفحه؛ toProcess ۱۵۰).
 //
 // 🔧 v289.5-2026-12-04 — proxy + nettab + backup + search (نسخهٔ قبلی).
+//
+// ✨ v289.121-2026-12-19 — پاس کامل UI روی همهٔ منوها و صفحه‌های داخلی:
+//   ۱) یک لایهٔ CSS جدید در انتهای بخش ۱ (قبل از </style>) اضافه شد که
+//      فقط ظاهر را بهتر می‌کند: کارت‌های یکدست، فاصله‌ها، جدول‌های خواناتر،
+//      ورودی/دکمه‌های استاندارد، حالت‌های خالی و نوار پیشرفت مرتب.
+//   ۲) این لایه شامل: صفحهٔ قفل، مودال یادآور جدید، تنظیمات گروه، بانک
+//      اشخاص (+فرم/جستجو/گزارش/نتایج/منوی تلفن)، یادداشت‌ها، تعطیلات،
+//      پیامک انبوه، شبکه (چت/اعضا/تماس)، رویدادها، فیلتر و زیرگروه‌ها،
+//      هواشناسی، بازار جهانی، فیلم، مجلهٔ خبری، مرور بدون فیلتر، جستجوی
+//      کالا، حسابداری (پنل/اسناد/فرم‌ها/انتخاب‌گرها/جستجو/گزارش)، تقویم،
+//      انتخاب تاریخ/ساعت، انتخاب گروه، تأیید حذف، فرمت گزارش، تنظیمات
+//      اعلان، بنر درون‌صفحه و توست.
+//   ۳) ⚠️ هدر اصلی برنامه (.header) در این پاس هیچ تغییری ندارد و دقیقاً
+//      همان v289.117 است. هیچ شناسه/هندلر/منطقی هم تغییر نکرده — فقط CSS.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.120-2026-12-18-radar-openmeteo-market-pgnet-queue-audit';
+const APP_VERSION = 'v289.121-2026-12-19-full-ui-pass-menus-pages';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
