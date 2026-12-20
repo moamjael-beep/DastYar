@@ -65,7 +65,74 @@
 // 🔧 v289.119: bump — بازگرداندن اندازهٔ اصلی هدر + ۸ اصلاح واقعی جاوااسکریپت + بازطراحی منوی همبرگری/پنل‌ها/جزئیات تسک + escape ایمن شناسه‌ها.
 // 🔧 v289.120: bump — radar Open-Meteo overlay + بازار جهانی با صف دو‌فازی pg_net + audit توابع لبه/اس‌کیو‌ال.
 // 🔧 v289.121: bump — پاس کامل UI روی همهٔ منوها و صفحه‌های داخلی (فقط CSS در انتهای style + بدون تغییر هدر/شناسه‌ها/هندلرها).
-const CACHE_NAME = 'yadavar-cache-v289121';
+// 🔧 v289.122: bump — الزام کاربر: «در هنگام لود برنامه مخصوصاً در هنگام تماس تلفنی با قطع یا اختلال اینترنت برنامه دیر لود میشود».
+//   (۱) همهٔ fetchهای نصب/به‌روزرسانی/کش با AbortController timeout محدود شدند تا شبکهٔ ناپایدار (تماس تلفنی) نصب و بوت را قفل نکند.
+//   (۲) مسیر HTML با کش: جستجوی ignoreSearch + fallback به پوستهٔ HTML/ریشه؛ مسیر بدون کش: timeout 5s → صفحهٔ آفلاین سریع.
+//   (۳) updateAppShellInBackground تک‌پرواز + throttle (۱۵s) + timeout (version 3s / HTML 15s / shell 6s) — انبوه‌شدن درخواست‌ها در پس‌زمینه حذف شد.
+//   (۴) گارد ضدحلقهٔ reload سمت SW: RELOAD_PLEASE حداکثر هر ۱۵ ثانیه و فقط هنگام تغییر واقعی نسخه.
+//   (۵) کش تصویر زمان‌اجرا (yadavar-img-cache-v1) برای پوستر فیلم/سریال و عکس بازیکنان اسنوکر/تنیس (image.tmdb.org / themoviedb.org / thesportsdb.com / r2.thesportsdb.com / media.api-sports.io) —
+//       cache-first + پاسخ‌های opaque مجاز + prune (۱۶۰ مورد) + حفظ در activate تا آفلاین/تماس تلفنی تصاویر از حافظهٔ گوشی بیایند.
+const CACHE_NAME = 'yadavar-cache-v289122';
+const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
+const SW_NET_TIMEOUT_MS = 5000;
+const SW_VERSION_TIMEOUT_MS = 3000;
+const SW_HTML_UPDATE_TIMEOUT_MS = 15000;
+const SW_SHELL_UPDATE_TIMEOUT_MS = 6000;
+const SW_IMG_TIMEOUT_MS = 9000;
+const SW_IMG_CACHE_MAX = 160;
+const SW_IMG_HOSTS = ['image.tmdb.org', 'themoviedb.org', 'www.themoviedb.org', 'r2.thesportsdb.com', 'www.thesportsdb.com', 'thesportsdb.com', 'media.api-sports.io'];
+let _swLastVersionCheckAt = 0;
+let _swVersionCheckRunning = false;
+let _swLastReloadNotifyAt = 0;
+
+// fetch با timeout (AbortController) — در شبکهٔ قطع/نیمه‌وصل (تماس تلفنی) هرگز نامحدود معلق نمی‌ماند
+function swFetchWithTimeout(input, init, ms) {
+  const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+  if (!ctl) return fetch(input, init);
+  const timer = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, ms || SW_NET_TIMEOUT_MS);
+  const opts = {};
+  if (init) { for (const k in init) { try { opts[k] = init[k]; } catch(e) {} } }
+  opts.signal = ctl.signal;
+  return fetch(input, opts).finally(function() { clearTimeout(timer); });
+}
+// خواندن متن پاسخ با timeout (بدنهٔ پاسخ هم ممکن است روی شبکهٔ ناپایدار گیر کند)
+async function swReadTextWithTimeout(res, ms) {
+  if (!res) return '';
+  if (!ms) return await res.text();
+  return await Promise.race([
+    res.text(),
+    new Promise(function(_, rej) { setTimeout(function() { rej(new Error('body-timeout')); }, ms); })
+  ]);
+}
+function swIsImgHost(hostname) {
+  const h = String(hostname || '').toLowerCase();
+  for (let i = 0; i < SW_IMG_HOSTS.length; i++) {
+    if (h === SW_IMG_HOSTS[i]) return true;
+  }
+  return false;
+}
+// نوتيفای امن reload — ضدحلقه (حداکثر یکی در ۱۵ ثانیه)
+async function swNotifyReload(version, reason) {
+  const now = Date.now();
+  if (now - _swLastReloadNotifyAt < 15000) return false;
+  _swLastReloadNotifyAt = now;
+  try {
+    const clientList = await clients.matchAll({ includeUncontrolled: true, type: 'window' });
+    clientList.forEach(function(c) { try { c.postMessage({ type: 'RELOAD_PLEASE', version: version || CACHE_NAME, reason: reason || 'sw' }); } catch(e) {} });
+    return true;
+  } catch(e) { return false; }
+}
+async function swImgCachePut(cache, req, res) {
+  try {
+    try { await cache.delete(req); } catch(e) {}
+    await cache.put(req, res);
+    const keys = await cache.keys();
+    if (keys.length > SW_IMG_CACHE_MAX) {
+      const extra = keys.length - SW_IMG_CACHE_MAX;
+      for (let i = 0; i < extra; i++) { try { await cache.delete(keys[i]); } catch(e) {} }
+    }
+  } catch(e) { /* سهمیه/خطای کش — بی‌صدا */ }
+}
 
 // نام پایگاه دادهٔ IndexedDB. این پایگاه داده بین سرویس ورکر و صفحهٔ
 // HTML مشترک است و یادآورها + تاریخچهٔ اعلان‌ها را در خود نگه می‌دارد.
@@ -223,11 +290,12 @@ self.addEventListener('install', (event) => {
     (async () => {
       const cache = await caches.open(CACHE_NAME);
       // هر فایل را جدا دانلود کن تا شکست یکی، بقیه را خراب نکند
+      // 🔧 v289.122: هر فایل با timeout (۵s) — نصب روی شبکهٔ ناپایدار/تماس تلفنی گیر نمی‌کند
       await Promise.allSettled(
         APP_SHELL.map(async (url) => {
           try {
-            const res = await fetch(url, { mode: url.startsWith('http') ? 'cors' : 'same-origin' });
-            if (res.ok || res.type === 'opaque') {
+            const res = await swFetchWithTimeout(url, { mode: url.startsWith('http') ? 'cors' : 'same-origin' }, SW_NET_TIMEOUT_MS);
+            if (res && (res.ok || res.type === 'opaque')) {
               await cache.put(url.startsWith('./') ? new Request(url) : url, res.clone());
             }
           } catch(e) {
@@ -258,8 +326,9 @@ self.addEventListener('activate', (event) => {
       const keys = await caches.keys();
       console.log('[SW] Existing caches:', keys);
       // هر کش که نامش با نسخهٔ فعلی یکی نیست را پاک کن
+      // 🔧 v289.122: کش تصاویر زمان‌اجرا (IMG_CACHE_NAME) جدا و ماندگار است
       await Promise.all(
-        keys.filter(k => k !== CACHE_NAME).map(k => caches.delete(k))
+        keys.filter(k => k !== CACHE_NAME && k !== IMG_CACHE_NAME).map(k => caches.delete(k))
       );
       // کنترل تمام صفحات باز را به‌دست بگیر
       await self.clients.claim();
@@ -267,10 +336,11 @@ self.addEventListener('activate', (event) => {
       // ⚠️  مهم: به تمام صفحات باز پیام بده که خودشان را بارگذاری دوباره
       // کنند تا از استراتژی جدید fetch استفاده کنند. بدون این کار، صفحه
       // ممکن است تا بارگذاری بعدی روی رفتار قدیمی سرویس ورکر بماند.
+      // 🔧 v289.122: با گارد ضدحلقه (۱۵s) — reload پشت‌سرهم در بوت/اختلال شبکه رخ ندهد
       try {
         const clientList = await clients.matchAll({ includeUncontrolled: true });
         console.log('[SW] Notifying ' + clientList.length + ' clients to reload');
-        clientList.forEach(c => c.postMessage({ type: 'RELOAD_PLEASE', version: CACHE_NAME }));
+        await swNotifyReload(CACHE_NAME, 'activate');
       } catch(e) {
         console.warn('[SW] Failed to notify clients:', e);
       }
@@ -287,24 +357,33 @@ self.addEventListener('activate', (event) => {
 // اگر نسخهٔ یکسان بود → دانلود کامل HTML (700KB+) را صرف‌نظر کن.
 // فقط اگر نسخه فرق داشت → HTML کامل را دانلود و کش را به‌روزرسانی کن.
 // این کار مصرف اینترنت را به شدت کاهش می‌دهد (50 bytes به‌جای 700KB هر ۲ دقیقه).
+// 🔧 v289.122: تک‌پرواز + throttle + timeout — در بوت/تماس تلفنی/شبکهٔ ناپایدار
+//   این تابع در پس‌زمینه گیر نمی‌کند و درخواست‌های تکراری روی هم انبار نمی‌شوند.
 async function updateAppShellInBackground() {
+  if (_swVersionCheckRunning) return;
+  const _now = Date.now();
+  if (_now - _swLastVersionCheckAt < 15000) return;
+  _swLastVersionCheckAt = _now;
+  _swVersionCheckRunning = true;
   try {
     const cache = await caches.open(CACHE_NAME);
 
     // 🔧 v189: Step 1 — فایل کوچک version.txt را از گیت‌هاب بگیر (~50 bytes)
-    const versionRes = await fetch('./version.txt?_rc=1', { cache: 'no-store' });
+    // 🔧 v289.122: timeout ۳ ثانیه + timeout خواندن بدنه
+    const versionRes = await swFetchWithTimeout('./version.txt?_rc=1', { cache: 'no-store' }, SW_VERSION_TIMEOUT_MS);
     if (!versionRes || !versionRes.ok) {
       console.log('[SW] version.txt fetch failed — skipping update');
       return;
     }
-    const freshVersion = (await versionRes.text()).trim();
+    const freshVersion = (await swReadTextWithTimeout(versionRes, SW_VERSION_TIMEOUT_MS)).trim();
+    if (!freshVersion) return;
 
     // 🔧 v189: Step 2 — نسخهٔ کش‌شده را از cache بخوان
     const cachedVersionReq = new Request('./version.txt');
     const cachedVersionRes = await cache.match(cachedVersionReq);
     let cachedVersion = '';
     if (cachedVersionRes) {
-      cachedVersion = (await cachedVersionRes.text()).trim();
+      try { cachedVersion = (await cachedVersionRes.text()).trim(); } catch(e) {}
     }
 
     // 🔧 v189: Step 3 — مقایسه — اگر یکسان بود، صرف‌نظر کن
@@ -313,32 +392,29 @@ async function updateAppShellInBackground() {
       return;
     }
 
-    // 🔧 v189: Step 4 — نسخه فرق داشت — HTML کامل را دانلود کن
+    // 🔧 v189: Step 4 — نسخه فرق داشت — HTML کامل را دانلود کن (timeout ۱۵s)
     console.log('[SW] New version detected: ' + freshVersion + ' (was: ' + (cachedVersion || 'none') + ') — downloading full HTML');
-    const htmlRes = await fetch('./speech-to-text-reminder.html', { cache: 'no-store' });
+    const htmlRes = await swFetchWithTimeout('./speech-to-text-reminder.html', { cache: 'no-store' }, SW_HTML_UPDATE_TIMEOUT_MS);
     if (htmlRes && htmlRes.ok) {
       await cache.put(new Request('./speech-to-text-reminder.html'), htmlRes);
       // version.txt را هم در کش ذخیره کن
-      const versionRes2 = await fetch('./version.txt?_rc=1', { cache: 'no-store' });
-      if (versionRes2 && versionRes2.ok) {
-        await cache.put(cachedVersionReq, versionRes2);
-      }
+      try {
+        const versionRes2 = await swFetchWithTimeout('./version.txt?_rc=1', { cache: 'no-store' }, SW_VERSION_TIMEOUT_MS);
+        if (versionRes2 && versionRes2.ok) {
+          await cache.put(cachedVersionReq, versionRes2);
+        }
+      } catch(eV2) {}
       console.log('[SW] Full HTML cached + version.txt updated to ' + freshVersion);
 
-      // به تمام صفحات باز پیام بفرست تا خودکار رفرش شوند
-      const clientList = await clients.matchAll({ includeUncontrolled: true, type: 'window' });
-      clientList.forEach(c => c.postMessage({
-        type: 'RELOAD_PLEASE',
-        version: freshVersion,
-        reason: 'new_version_from_github'
-      }));
+      // به تمام صفحات باز پیام بفرست تا خودکار رفرش شوند (با گارد ضدحلقه)
+      await swNotifyReload(freshVersion, 'new_version_from_github');
     }
 
     // APP_SHELL的其他 فایل‌ها هم به‌روزرسانی کن (best-effort)
     // فقط فایل‌های same-origin — CDN فونت را نادیده بگیر
     const shellPromises = APP_SHELL.filter(url => !url.startsWith('http') && url !== './version.txt').map(async function(url) {
       try {
-        const res = await fetch(url, { cache: 'no-store' });
+        const res = await swFetchWithTimeout(url, { cache: 'no-store' }, SW_SHELL_UPDATE_TIMEOUT_MS);
         if (res && res.ok) {
           await cache.put(new Request(url), res);
         }
@@ -348,6 +424,8 @@ async function updateAppShellInBackground() {
     console.log('[SW] Background app shell update done');
   } catch(e) {
     console.log('[SW] Background update skipped (offline or error):', e.message);
+  } finally {
+    _swVersionCheckRunning = false;
   }
 }
 
@@ -485,38 +563,71 @@ self.addEventListener('fetch', (event) => {
       // «اول برنامه در کش اجرا شود و منتظر تست اینترنت نشود. بعد که نسخهٔ
       //  آفلاین بالا آمد و به سرعت لود شد، حالا در پس‌زمینه اگر دسترسی به
       //  آخرین نسخه در گیت‌هاب پیدا کرد، آن را بصورت اتوماتیک رفرش کند.»
+      // 🔧 v289.122: هنگام نبود شبکه/تماس تلفنی، پاسخ 503 «آفلاین» که خودش بعد از چند ثانیه دوباره تلاش می‌کند
+      function swOfflinePage() {
+        return new Response(
+          '<!DOCTYPE html><html><head><meta charset="utf-8"><title>آفلاین</title>' +
+          '<meta http-equiv="refresh" content="6">' +
+          '<body style="font-family:Tahoma;direction:rtl;text-align:center;padding:50px;">' +
+          '<h2>این صفحه آفلاین است</h2>' +
+          '<p>برای دسترسی به این صفحه، ابتدا آن را در حالت آنلاین باز کنید تا کش شود.</p>' +
+          '<p>صفحه اصلی برنامه <a href="./speech-to-text-reminder.html">اینجا</a></p>' +
+          '</body></html>',
+          { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
+        );
+      }
+      async function swFindHtmlInCache(req) {
+        try {
+          let c = await caches.match(req);
+          if (c) return c;
+          // 🔧 v289.122: آدرس با کوئری/فرگمنت (مثل ?source=pwa) هم باید از کش HTML بیاید
+          c = await caches.match(req, { ignoreSearch: true });
+          if (c) return c;
+          // fallback: پوستهٔ برنامه (ریشه یا HTML اصلی) — همیشه یکی در کش نصب هست
+          c = await caches.match('./speech-to-text-reminder.html', { ignoreSearch: true });
+          if (c) return c;
+          c = await caches.match('./', { ignoreSearch: true });
+          if (c) return c;
+          // آخرین تلاش: هر کش HTML موجود در CACHE_NAME
+          try {
+            const cache = await caches.open(CACHE_NAME);
+            const keys = await cache.keys();
+            for (let i = 0; i < keys.length; i++) {
+              if (/\.html$/i.test(keys[i].url) || /\/$/.test(keys[i].url)) {
+                const r = await cache.match(keys[i]);
+                if (r) return r;
+              }
+            }
+          } catch(eK) {}
+        } catch(e) {}
+        return null;
+      }
       event.respondWith(
         (async () => {
-          // ۱) فوراً از کش بخوان (اگر موجود است)
-          const cached = await caches.match(event.request);
+          // ۱) فوراً از کش بخوان (اگر موجود است) — با fallback آدرس/پوسته
+          const cached = await swFindHtmlInCache(event.request);
           if (cached) {
-            // ۲) در پس‌زمینه، نسخهٔ جدید را چک کن — اما فقط version.txt (~50 bytes)
-            //    را دانلود کن، نه کل HTML (700KB+). اگر نسخه فرق داشت،
-            //    updateAppShellInBackground کل HTML را دانلود می‌کند.
+            // ۲) در پس‌زمینه، نسخهٔ جدید را چک کن (تک‌پرواز + throttle + timeout)
             event.waitUntil(updateAppShellInBackground());
             // کش را فوراً برگردان — بدون انتظار
             return cached;
           }
-          // ۳) کش موجود نیست (اولین بار) — از شبکه بخوان
+          // ۳) کش موجود نیست (اولین بار) — از شبکه بخوان، ولی حداکثر ۵ ثانیه
+          //    (تماس تلفنی/شبکهٔ قطع: به‌جای انتظار نامحدود، سریع صفحهٔ آفلاین با تلاش مجدد)
           try {
-            const res = await fetch(event.request, { cache: 'no-cache' });
+            const res = await swFetchWithTimeout(event.request, { cache: 'no-cache' }, SW_NET_TIMEOUT_MS);
             if (res && (res.ok || res.type === 'opaque')) {
-              const resClone = res.clone();
-              const cache = await caches.open(CACHE_NAME);
-              await cache.put(event.request, resClone);
+              try {
+                const resClone = res.clone();
+                const cache = await caches.open(CACHE_NAME);
+                await cache.put(event.request, resClone);
+              } catch(ePut) {}
             }
             return res;
           } catch(e) {
-            // ۴) نه شبکه نه حافظه — صفحهٔ آفلاین نشان بده
-            return new Response(
-              '<!DOCTYPE html><html><head><meta charset="utf-8"><title>آفلاین</title>' +
-              '<body style="font-family:Tahoma;direction:rtl;text-align:center;padding:50px;">' +
-              '<h2>این صفحه آفلاین است</h2>' +
-              '<p>برای دسترسی به این صفحه، ابتدا آن را در حالت آنلاین باز کنید تا کش شود.</p>' +
-              '<p>صفحه اصلی برنامه <a href="./speech-to-text-reminder.html">اینجا</a></p>' +
-              '</body></html>',
-              { status: 503, headers: { 'Content-Type': 'text/html; charset=utf-8' } }
-            );
+            // ۴) نه شبکه نه حافظه — صفحهٔ آفلاین سریع (با تلاش مجدد خودکار)
+            const again = await swFindHtmlInCache(event.request).catch(() => null);
+            return again || swOfflinePage();
           }
         })()
       );
@@ -526,14 +637,18 @@ self.addEventListener('fetch', (event) => {
       // بخوان و در حافظه ذخیره کن برای دفعهٔ بعد.
       event.respondWith(
         (async () => {
-          const cached = await caches.match(event.request);
+          let cached = await caches.match(event.request);
+          if (!cached) { try { cached = await caches.match(event.request, { ignoreSearch: true }); } catch(eM) {} }
           if (cached) return cached;
           try {
-            const res = await fetch(event.request);
-            if (res.ok) {
-              const resClone = res.clone();
-              const cache = await caches.open(CACHE_NAME);
-              await cache.put(event.request, resClone);
+            // 🔧 v289.122: timeout — فایل ثابت هرگز نامحدود معلق نمی‌ماند
+            const res = await swFetchWithTimeout(event.request, {}, SW_NET_TIMEOUT_MS);
+            if (res && res.ok) {
+              try {
+                const resClone = res.clone();
+                const cache = await caches.open(CACHE_NAME);
+                await cache.put(event.request, resClone);
+              } catch(ePut) {}
             }
             return res;
           } catch(e) {
@@ -549,15 +664,40 @@ self.addEventListener('fetch', (event) => {
     // «قدیمی را بده، در پس‌زمینه به‌روزرسانی کن»: ابتدا نسخهٔ ذخیره‌شده
     // را بده تا صفحه سریع باز شود، سپس در پس‌زمینه نسخهٔ تازه را
     // دانلود و ذخیره کن برای دفعهٔ بعد.
+    // 🔧 v289.122: تصاویر پوستر فیلم/سریال و عکس بازیکنان اسنوکر/تنیس از
+    //   کش تصویر زمان‌اجرا (cache-first) — در تماس تلفنی/آفلاین از حافظهٔ گوشی.
     event.respondWith(
       (async () => {
+        // مسیر ویژه: میزبان‌های تصویر → کش تصویر پایدار (IMG_CACHE_NAME)
+        if (swIsImgHost(url.hostname)) {
+          try {
+            const imgCache = await caches.open(IMG_CACHE_NAME);
+            const imgHit = await imgCache.match(event.request);
+            if (imgHit) return imgHit;
+            const imgRes = await swFetchWithTimeout(event.request, {}, SW_IMG_TIMEOUT_MS);
+            if (imgRes && (imgRes.ok || imgRes.type === 'opaque')) {
+              try { await swImgCachePut(imgCache, event.request, imgRes.clone()); } catch(eIP) {}
+            }
+            return imgRes;
+          } catch(eImg) {
+            try {
+              const imgCache2 = await caches.open(IMG_CACHE_NAME);
+              const imgHit2 = await imgCache2.match(event.request);
+              if (imgHit2) return imgHit2;
+            } catch(eI2) {}
+            return new Response('', { status: 504, statusText: 'Offline' });
+          }
+        }
         const cached = await caches.match(event.request);
         try {
-          const res = await fetch(event.request);
+          // 🔧 v289.122: timeout برای منابع خارجی (فونت/CDN)
+          const res = await swFetchWithTimeout(event.request, {}, SW_NET_TIMEOUT_MS);
           if (res && (res.ok || res.type === 'opaque')) {
-            const resClone = res.clone();
-            const cache = await caches.open(CACHE_NAME);
-            await cache.put(event.request, resClone);
+            try {
+              const resClone = res.clone();
+              const cache = await caches.open(CACHE_NAME);
+              await cache.put(event.request, resClone);
+            } catch(ePut) {}
           }
           return res;
         } catch(e) {

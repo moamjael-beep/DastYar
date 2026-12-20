@@ -7591,11 +7591,16 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 }
 #globalMarketBody .gm-name { font-weight: 800; font-size: 12.5px; }
 #globalMarketBody .gm-price { font-weight: 800; font-size: 13.5px; }
+/* 🔧 v289.122 (الزام کاربر: «نمودارهای بازجهانی خراب شده»): این قاعدهٔ لایه
+   v289.121 پس‌زمینهٔ روشن #fbfdff را روی جعبهٔ نمودار می‌گذاشت و کندل‌های
+   روشنِ drawGmCandles (برچسب‌های روشن برای پس‌زمینهٔ تیره) روی آن ناخوانا/
+   نامرئی می‌شدند. پس‌زمینهٔ تیرهٔ پایهٔ .gm-chart-box (v289.14) بازگردانده
+   شد — فقط گردی گوشه‌ها/overflow از لایه حفظ می‌شود. */
 #globalMarketBody .gm-chart-box {
     border-radius: 12px;
-    border: 1px solid #eef2f7;
+    border: 1px solid #1f2937;
     overflow: hidden;
-    background: #fbfdff;
+    background: #0d1117;
 }
 #globalMarketBody .gm-info { font-size: 10.5px; color: #78909c; }
 
@@ -9539,8 +9544,12 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
             <button type="button" class="hm-close" onclick="closeHamburgerMenu()" title="بستن منو" aria-label="بستن منو">✕</button>
         </div>
         <div class="hm-body">
-            <div class="hamburger-section open" id="hmSec-data">
-                <button type="button" class="hamburger-section-head" onclick="hmToggleSection('hmSec-data')" aria-expanded="true">
+            <!-- 🔧 v289.122 (الزام کاربر: «وقتی منوی همبرگری باز می‌شود همه زیرمنوها
+                 بسته و اطلاعات و سرگرمی باز باشد همیشه»): پیش‌فرض HTML هم همین شد
+                 (داده‌ها/ابزارها بسته، اطلاعات و سرگرمی باز) و openHamburgerMenu هم
+                 در هر بار باز شدن همه را ریست می‌کند. -->
+            <div class="hamburger-section" id="hmSec-data">
+                <button type="button" class="hamburger-section-head" onclick="hmToggleSection('hmSec-data')" aria-expanded="false">
                     <span class="hs-ico">💾</span>
                     <span class="hs-title">داده‌ها</span>
                     <span class="hs-sub">پشتیبان‌گیری و بازیابی</span>
@@ -9579,8 +9588,8 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
                     </button>
                 </div>
             </div>
-            <div class="hamburger-section" id="hmSec-info">
-                <button type="button" class="hamburger-section-head" onclick="hmToggleSection('hmSec-info')" aria-expanded="false">
+            <div class="hamburger-section open" id="hmSec-info">
+                <button type="button" class="hamburger-section-head" onclick="hmToggleSection('hmSec-info')" aria-expanded="true">
                     <span class="hs-ico">📰</span>
                     <span class="hs-title">اطلاعات و سرگرمی</span>
                     <span class="hs-sub">هوا، خبر، رویداد و فیلم</span>
@@ -13717,8 +13726,34 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //      اعلان، بنر درون‌صفحه و توست.
 //   ۳) ⚠️ هدر اصلی برنامه (.header) در این پاس هیچ تغییری ندارد و دقیقاً
 //      همان v289.117 است. هیچ شناسه/هندلر/منطقی هم تغییر نکرده — فقط CSS.
+//
+// ✨ v289.122-2026-12-20 — ۷ اصلاح درخواستی کاربر:
+//   ۱) نمودارهای بازار جهانی: قاعدهٔ لایهٔ v289.121 روی #globalMarketBody
+//      .gm-chart-box پس‌زمینهٔ روشن/کادر صفر می‌گذاشت و کندل‌ها ناپدید می‌شدند
+//      → بازگردانی پس‌زمینهٔ تیرهٔ #0d1117 + border + radius + overflow:hidden.
+//   ۲) رنگ برف/باران نقشهٔ هواشناسی پررنگ‌تر شد (_wxModelColor: آستانهٔ 0.02،
+//      آلفای 0.50..0.94، رنگ‌های اشباع‌تر؛ مدل کانواس/راهنما هم‌راستا).
+//   ۳) فیلم و سریال: تکراری‌ها حذف (moviesDedupeRows/NormalizeRows + کلید
+//      پایدار mv-client-...)، تاریخ سررسید = تاریخ ساخته شدن (created_at محلی)،
+//      پوسترها در حافظهٔ گوشی (localStorage movies_poster_cache_v1 + dataURL +
+//      کش تصویر SW) و هیچ آپدیت خودکار/تایمری از سرور/TMDB انجام نمی‌شود
+//      (تایمرها و NET_connect/openMoviesPanel auto-sync حذف/بی‌اثر؛ MVSRV فقط محلی).
+//   ۴) منوی همبرگری: با هر بار باز شدن همهٔ بخش‌ها بسته و فقط «اطلاعات و سرگرمی»
+//      باز است (HTML پیش‌فرض + openHamburgerMenu).
+//   ۵) عکس حریفان اسنوکر/تنیس مثل فیلم/سریال: خط «🖼️ URL» از TheSportsDB در
+//      متن تسک، مخفی در فهرست بسته و نمایش در جزئیات/گزارش با کش حافظهٔ گوشی؛
+//      برای تسک‌های سروری قدیمی بدون عکس، واکشی غیرهمگام با کش ۱۴روزه.
+//   ۶) اسکرول: نگهبان _scrollPreserveBegin/End (یک ذخیرهٔ واحد تودرتو + بازگردانی
+//      همزمان و rAF) در render/renderGroupsView/renderTasksView + لغو صریح در
+//      ناوبری‌ها (_scrollNavCancel) — پایان پرش به بالا در صفحهٔ اصلی و سایر نماها.
+//   ۷) لود سریع در تماس تلفنی/شبکهٔ ناخالص: timeout همهٔ fetchهای SW (نصب،
+//      به‌روزرسانی، HTML/فایل ثابت/خارجی/تصویر)، fallback کش HTML با ignoreSearch
+//      و پوسته، صفحهٔ آفلاین با تلاش مجدد، updateAppShellInBackground تک‌پرواز +
+//      throttle، گارد ضدحلقهٔ reload سمت SW و صفحه (sessionStorage ۲۰s)،
+//      timeout در checkAppVersionFresh، و کش تصویر زمان‌اجرای SW
+//      (yadavar-img-cache-v1 با حفظ در activate).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.121-2026-12-19-full-ui-pass-menus-pages';
+const APP_VERSION = 'v289.122-2026-12-20-fix-maps-movies-photos-scroll-boot';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -16098,6 +16133,7 @@ function deleteSubgroupUi(gid, sgid) {
         currentSubgroupId = null;
         navReplace({ view: 'tasks', groupId: gid });
         renderTasksView(gid);
+        if (typeof _scrollNavCancel === 'function') _scrollNavCancel();
         window.scrollTo({ top: 0, behavior: 'auto' });
     } else if (typeof currentView !== 'undefined' && currentView === 'tasks') {
         renderTasksView(currentGroupId);
@@ -18116,40 +18152,12 @@ async function executeClearAllTasks() {
         try { localStorage.setItem('_sysNetClearedAt_' + nc, String(Date.now())); } catch(_eCa) {}
         let _freshMsg = '';
         if (nc.indexOf('MVSRV') === 0) {
-            // فیلم/سریال: 🔧 v289.101 — PRIMARY مسیرِ سرور (movies-sync edge function،
-            //   fetch سمت سرور از TMDB → بدون نیاز به فیلترشکن). قبلاً فقط
-            //   moviesRefreshGroupFromClient (fetch مستقیم TMDB در مرورگر) صدا
-            //   زده می‌شد که از ایران بدون فیلترشکن بلاک می‌شود → لیست خالی می‌ماند.
-            //   حالا اول moviesSyncNow (سرور) fire-and-forget می‌زنیم (تسک‌های
-            //   تازه روی سرور ساخته می‌شوند و نظرسنجی ۱۲ثانیه‌ای آن‌ها را می‌آورد)؛
-            //   سپس moviesRefreshGroupFromClient (کلاینت/TMDB) به‌عنوان fallback
-            //   اجرا می‌شود (اگر فیلترشکن وصل است یا proxy مستقر است).
-            _freshMsg = ' — سرچ تازهٔ فیلم در حال بارگذاری...';
-            let _mAttempts = 0;
-            const _tryMoviesRefresh = function() {
-                _mAttempts++;
-                try {
-                    // ① مسیر سرور (بدون فیلترشکن) — edge function movies-sync
-                    if (typeof moviesSyncNow === 'function') {
-                        try { moviesSyncNow(true); } catch(_eSrv) {}
-                    }
-                    // ② fallback کلاینت (TMDB مستقیم / via proxy)
-                    if (typeof moviesRefreshGroupFromClient === 'function') {
-                        Promise.resolve(moviesRefreshGroupFromClient()).then(function(ok) {
-                            if (!ok && _mAttempts < 4) {
-                                setTimeout(_tryMoviesRefresh, _mAttempts === 1 ? 3000 : (_mAttempts === 2 ? 10000 : 30000));
-                            }
-                        }).catch(function() {
-                            if (_mAttempts < 4) setTimeout(_tryMoviesRefresh, 3000);
-                        });
-                    } else if (typeof moviesRenderFromClientFallback === 'function') {
-                        try { moviesRenderFromClientFallback(); } catch(eR) {}
-                    }
-                } catch(e) {
-                    if (_mAttempts < 4) setTimeout(_tryMoviesRefresh, 3000);
-                }
-            };
-            setTimeout(_tryMoviesRefresh, 200);
+            // 🔧 v289.122 (الزام کاربر: «فیلم و سریال‌ها ... مدام از سرور یا آدرس
+            //   اینترنتی‌شان آپدیت نشود»): پس از «حذف همه» دیگر به‌صورت خودکار
+            //   moviesSyncNow/تایمرهای retry اجرا نمی‌شوند؛ فقط با دکمهٔ دستی
+            //   «آپدیت الآن» دوباره محتوا گرفته می‌شود (جلوگیری از درخواست‌های
+            //   مکرر و ساخت تکراری‌ها/بازنویسی مداوم سررسید و پوسترها).
+            _freshMsg = ' — برای دریافت مجدد «آپدیت الآن» را بزنید';
         } else if (nc.indexOf('EVSRV') === 0) {
             // رویدادها: reset TTL تا invoke اجباری شود + پرچم force-recreate تا
             // evSrvClientMirror mirrorهای tombstoned را دوباره بسازد + backgroundSync فوری
@@ -19703,6 +19711,7 @@ function openGroupView(groupId) {
     navPush({ view: 'tasks', groupId: groupId });
     fullRender();
     // 🔧 اسکرول به بالای صفحه تا هدر داخلی گروه کاملاً مشخص و زیر هدر اصلی قرار گیرد
+    if (typeof _scrollNavCancel === 'function') _scrollNavCancel();
     window.scrollTo({ top: 0, behavior: 'auto' });
     // 🔧 v289.76 (الزام کاربر: «بازهم گروه خالی می‌شود تا اتصال به سرور را
     //   برنامه از دست می‌دهد»): ریشه — این تابع netLoadTasks را صدا نمی‌زد،
@@ -19742,6 +19751,7 @@ function openSubgroupView(groupId, subgroupId) {
     if (typeof _activeGroupMenu !== 'undefined' && _activeGroupMenu) closeGroupMenu();
     navPush({ view: 'tasks', groupId: groupId, subgroupId: subgroupId });
     fullRender();
+    if (typeof _scrollNavCancel === 'function') _scrollNavCancel();
     window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
@@ -20228,6 +20238,7 @@ window.addEventListener('popstate', (e) => {
             if (prevSub !== currentSubgroupId || prevGroup !== currentGroupId || prevExpanded !== expandedId) {
                 fullRender();
                 if (prevSub !== currentSubgroupId || prevGroup !== currentGroupId) {
+                    if (typeof _scrollNavCancel === 'function') _scrollNavCancel();
                     window.scrollTo({ top: 0, behavior: 'auto' });
                 }
             }
@@ -20269,6 +20280,7 @@ window.addEventListener('popstate', (e) => {
     const groupChanged = (prevGroup !== currentGroupId);
     if (viewChanged || groupChanged) {
         fullRender();
+        if (typeof _scrollNavCancel === 'function') _scrollNavCancel();
         window.scrollTo({ top: 0, behavior: 'auto' });
     } else {
         fullRender();
@@ -20497,8 +20509,54 @@ function _bindFloatingBtnsNoContextMenu() {
     });
 }
 
+// 🔧 v289.122 (الزام کاربر: «وقتی به پایین صفحه اصلی اسکرول میکنم برنامه آنجا
+//   نمیماند و به بالا میپرد و در جاهای دیگر برنامه هم گاها به صفحه اصلی میپریم»):
+//   نگهبان موقعیت اسکرول. ریشهٔ پرش: renderGroupsView / renderTasksView /
+//   render با container.innerHTML='' ارتفاع سند را لحظه‌ای صفر می‌کردند و
+//   مرورگر scrollY را صفر می‌کرد؛ اگر رندر تودرتو یا تایمر/سینک بعدی در همان
+//   چرخه scrollY=0 را «ذخیره» می‌کرد، صفحه برای همیشه به بالا می‌پرید.
+//   اکنون: یک ذخیرهٔ واحد در بیرونی‌ترین لایه (depth)، بازگردانی همزمان پس از
+//   ساخت کامل DOM + یک تأیید در فریم بعد، و لغو صریح در ناوبری‌های واقعی
+//   (باز کردن گروه/زیرگروه/بازگشت) که باید از بالا شروع شوند.
+var _scrollPreserveDepth = 0;
+var _scrollPreserveY = 0;
+var _scrollPreserveRAF = 0;
+var _scrollPreserveStamp = 0;
+function _scrollPreserveBegin() {
+    if (_scrollPreserveDepth === 0) {
+        _scrollPreserveY = window.scrollY || window.pageYOffset || 0;
+    }
+    _scrollPreserveDepth++;
+}
+function _scrollPreserveEnd() {
+    if (_scrollPreserveDepth > 0) _scrollPreserveDepth--;
+    if (_scrollPreserveDepth > 0) return;
+    var y = _scrollPreserveY;
+    var stamp = _scrollPreserveStamp;
+    window.scrollTo(0, y);
+    if (_scrollPreserveRAF) {
+        try { cancelAnimationFrame(_scrollPreserveRAF); } catch(e) {}
+        _scrollPreserveRAF = 0;
+    }
+    _scrollPreserveRAF = requestAnimationFrame(function() {
+        _scrollPreserveRAF = 0;
+        if (stamp === _scrollPreserveStamp) window.scrollTo(0, y);
+    });
+}
+// ناوبری صریح: هر بازگردانی معلقِ اسکرول را لغو کن تا به جای مبدأ ناوبری نپرد
+function _scrollNavCancel() {
+    _scrollPreserveStamp++;
+    _scrollPreserveY = 0;
+    _scrollPreserveDepth = 0;
+    if (_scrollPreserveRAF) {
+        try { cancelAnimationFrame(_scrollPreserveRAF); } catch(e) {}
+        _scrollPreserveRAF = 0;
+    }
+}
+
 function render() {
-    var savedScrollY = window.scrollY;
+    _scrollPreserveBegin();
+    var savedScrollY = window.scrollY || 0;
     // 🔧 v156: همگام‌سازی ارتفاع هدر با overlayها (پویا)
     syncHeaderHeight();
 
@@ -20513,8 +20571,9 @@ function render() {
         renderTasksView(currentGroupId);
     }
 
-    // 🔧 بازیابی موقعیت اسکرول — صفحه در جای خود بماند
+    // 🔧 بازیابی موقعیت اسکرول — صفحه در جای خود بماند (v289.122: لایهٔ نگهبان)
     window.scrollTo(0, savedScrollY);
+    _scrollPreserveEnd();
 }
 
 // ────────────────────────────────────────────────────────────────────
@@ -20531,7 +20590,8 @@ function renderGroupsView() {
     //   نگه نمی‌داشت؛ فراخوانی‌های مستقیم (سینک شبکه خط ۲۲۴۵۲/۲۴۴۱۳/۲۴۷۹۸)
     //   بدون پوشش save/restoreِ render() این تابع را صدا می‌زدند. اکنون خود
     //   تابع موقعیت را ذخیره/بازگردان می‌کند تا هر مسیری امن باشد.
-    const _savedScrollY = window.scrollY;
+    _scrollPreserveBegin();
+    try {
     container.innerHTML = '';
 
     // 🔧 تابع کمکی: ساخت HTML آیکون گروه برای نمایش در هدر
@@ -20658,9 +20718,10 @@ function renderGroupsView() {
         showToast('گروه ایجاد شد ✓');
     };
     container.appendChild(addDiv);
-    // 🔧 v289.0-۱۵: بازگرداندن موقعیت اسکرول پس از re-render.
-    //   با requestAnimationFrame تا بعد از چیدمان DOM اعمال شود.
-    requestAnimationFrame(() => { window.scrollTo(0, _savedScrollY); });
+    // 🔧 v289.122: بازگرداندن موقعیت اسکرول همزمان + فریم بعد (در _scrollPreserveEnd)
+    } finally {
+        _scrollPreserveEnd();
+    }
 }
 
 // ────────────────────────────────────────────────────────────────────
@@ -20777,10 +20838,21 @@ function toggleGroupFlat(groupId) {
     try { localStorage.setItem(GROUP_FLAT_KEY, JSON.stringify(m)); } catch (e) {}
     expandedId = null;
     renderTasksView(groupId);
+    if (typeof _scrollNavCancel === 'function') _scrollNavCancel();
     window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
 function renderTasksView(groupId) {
+    // 🔧 v289.122: حفظ موقعیت اسکرول برای همهٔ مسیرهای مستقیم و غیرمستقیم
+    //   (سینک/تایمر/فیلتر/بازرندر) — بدون پرش به بالا هنگام innerHTML=''
+    _scrollPreserveBegin();
+    try {
+        return _renderTasksViewBody(groupId);
+    } finally {
+        _scrollPreserveEnd();
+    }
+}
+function _renderTasksViewBody(groupId) {
     const container = document.getElementById('container');
     const group = getGroupById(groupId);
     // 🔧 O (v262): زیرگروه فعال؟ صفحهٔ داخلی زیرگروه رندر می‌شود (مثل نمای گروه)
@@ -21428,6 +21500,7 @@ function goToGroups() {
     navReplace({ view: 'groups' });
     fullRender();
     // 🔧 اسکرول به بالا هنگام تغییر ویو اصلی (groups ↔ tasks)
+    if (typeof _scrollNavCancel === 'function') _scrollNavCancel();
     window.scrollTo({ top: 0, behavior: 'auto' });
 }
 
@@ -23611,6 +23684,7 @@ function addTaskForContact(contactId) {
         // به contacts برگردد (بدون ورودی مردهٔ انتخاب‌گر)
         navReplace({ view: 'tasks', groupId: selectedGroup.id, fromContacts: true });
         fullRender();
+        if (typeof _scrollNavCancel === 'function') _scrollNavCancel();
         window.scrollTo({ top: 0, behavior: 'auto' });
         // باز کردن فرم ایجاد تسک
         setTimeout(function() {
@@ -26747,45 +26821,12 @@ function netAutoConnectStart() {
     setTimeout(function() {
         try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {}
     }, 8000);
-    // 🔧 v289.65 (الزام کاربر: «گروه فیلم خالی است»): تضمین عضویت سروری +
-    //   sync تسک‌های MVSRV. فقط وقتی secureAuthDone=true (احراز هویت کامل).
-    //   ۱۲ ثانیه بعد از بوت (بعد از secureAuth) و هر ۳ دقیقه اگر هنوز sync
-    //   نشده. ❌ هیچ فراخوانی در NET_connect نیست.
-    setTimeout(function() {
-        try { if (typeof moviesEnsureGroupAndSync === 'function') moviesEnsureGroupAndSync(); } catch(e) {}
-    }, 12000);
-    // 🔧 v289.91 (الزام کاربر: «مثل رویدادهای ورزشی باید این لود شدن فیلم‌ها
-    //   در منو و تسک‌های گروه اتوماتیک انجام شود تا نیاز نباشد وارد منو شوم
-    //   تا ظاهر شوند»): sync اولیهٔ فیلم/سریال در استارتاپ — ۲۰ ثانیه بعد از
-    //   بوت (بعد از secureAuth + ensure group)، اگر throttle روزانه گذشته،
-    //   moviesSyncNow(silent=true) صدا زده می‌شود تا فیلم‌ها از سرور fetch
-    //   شوند. این معادل همان کاری است که evSrvAutoJoin (۵ ثانیه بعد از بوت)
-    //   برای رویدادها انجام می‌دهد. silent=true یعنی بدون toast یا status
-    //   noisy — کاملاً پس‌زمینه.
-    setTimeout(function() {
-        try {
-            if (typeof NET_STATE !== 'undefined' && NET_STATE.sb && NET_STATE.secureAuthDone && typeof moviesSyncNow === 'function') {
-                const _mLast = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
-                if (Date.now() - _mLast > MOVIES_DAY_MS) {
-                    moviesSyncNow(true);
-                }
-            }
-        } catch(e) {}
-    }, 20000);
-    // 🔧 v289.65: هر ۳ دقیقه اگر secureAuth آمده ولی گروه هنوز sync نشده، تلاش کن.
-    //   تابع خودش idempotent است و اگر همه‌چیز آماده نباشد بی‌صدا برمی‌گردد.
-    setInterval(function() {
-        try {
-            if (!document.hidden && typeof NET_STATE !== 'undefined' && NET_STATE.sb && NET_STATE.secureAuthDone && typeof moviesEnsureGroupAndSync === 'function') {
-                moviesEnsureGroupAndSync();
-            }
-        } catch(e) {}
-    }, 3 * 60 * 1000);
-    // 🔧 v289.95 (الزام کاربر: «اتوماتیک آمدن سرچ‌های جدید ... در مواقع دیگر»):
-    //   تایمر دوره‌ای سرچ‌های تازهٔ فیلم از TMDB (هر ۲۰ دقیقه) — مثل
-    //   evSrvStartAutoDiscover برای رویدادها. سرچ‌های جدید اتوماتیک می‌آیند
-    //   بدون اینکه کاربر پنل فیلم را باز کند.
-    try { if (typeof moviesStartAutoRefresh === 'function') moviesStartAutoRefresh(); } catch(e) {}
+    // 🔧 v289.122 (الزام کاربر: «فیلم و سریال‌ها ... مدام از سرور یا آدرس
+    //   اینترنتی‌شان آپدیت نشود»): همهٔ تایمرهای sync خودکار فیلم/سریال
+    //   (۱۲ثانیه‌ای ensureGroupAndSync، ۲۰ثانیه‌ای moviesSyncNow، هر ۳ دقیقه
+    //   ensureGroupAndSync، auto-refresh هر ۲۰ دقیقه، و هر ۳۰ دقیقه moviesSyncNow)
+    //   حذف شدند. به‌روزرسانی فقط با دکمهٔ دستی «آپدیت الآن» در منوی فیلم انجام
+    //   می‌شود. تایمرهای رویدادها (evSrvAutoJoin) دست‌نخورده ماندند.
     // 🔧 v289.28: هر ۵ دقیقه اگر هنوز autojoin انجام نشده، دوباره تلاش کن.
     setInterval(function() {
         try {
@@ -26794,27 +26835,9 @@ function netAutoConnectStart() {
             }
         } catch(e) {}
     }, 5 * 60 * 1000);
-    // 🔧 v289.91 (الزام کاربر: «مثل رویدادهای ورزشی باید این لود شدن فیلم‌ها
-    //   در منو و تسک‌های گروه اتوماتیک انجام شود تا نیاز نباشد وارد منو شوم
-    //   تا ظاهر شوند»):
-    //   sync خودکار فیلم/سریال در پس‌زمینه — هر ۳۰ دقیقه، اگر secureAuth آمده
-    //   و throttle روزانه (MOVIES_DAY_MS) گذشته، moviesSyncNow(silent=true)
-    //   صدا زده می‌شود تا فیلم‌های تازه از سرور fetch و در گروه MVSRV و کش
-    //   محلی ذخیره شوند. این دقیقاً معادل evSrvBackgroundSync برای رویدادهاست
-    //   (که هر ۳۰ دقیقه invoke می‌کند). throttle جلوی fetch سنگین مکرر را
-    //   می‌گیرد — در ۲۴ ساعت فقط یک‌بار.
-    setInterval(function() {
-        try {
-            if (!document.hidden && typeof NET_STATE !== 'undefined' && NET_STATE.sb && NET_STATE.secureAuthDone && typeof moviesSyncNow === 'function') {
-                const _mLast = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
-                if (Date.now() - _mLast > MOVIES_DAY_MS) {
-                    moviesSyncNow(true);
-                }
-            }
-        } catch(e) {}
-    }, 30 * 60 * 1000);
+    // 🔧 v289.122: تایمر ۳۰ دقیقه‌ای moviesSyncNow حذف شد (فقط آپدیت دستی).
 }
-document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} try { setTimeout(function(){ if (typeof warmupFnResolver === 'function') warmupFnResolver(); }, 2000); } catch(e) {} try { if (typeof newsStartAutoCollect === 'function') newsStartAutoCollect(); } catch(e) {} try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {} try { if (typeof netRebuildAllSysGroupsFromCache === 'function') netRebuildAllSysGroupsFromCache(); } catch(e) {} });
+document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} try { setTimeout(function(){ if (typeof warmupFnResolver === 'function') warmupFnResolver(); }, 2000); } catch(e) {} try { if (typeof newsStartAutoCollect === 'function') newsStartAutoCollect(); } catch(e) {} try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {} try { if (typeof moviesHealLocalItems === 'function') moviesHealLocalItems(); } catch(e) {} try { if (typeof netRebuildAllSysGroupsFromCache === 'function') netRebuildAllSysGroupsFromCache(); } catch(e) {} });
 function netStatusSet(txt, cls) {
     const d = document.getElementById('netDot');
     if (d) { d.textContent = txt; d.className = 'net-dot' + (cls ? ' ' + cls : ''); }
@@ -27129,30 +27152,11 @@ async function NET_connect() {
         netDiagPatch();
         await NET_subscribe();
         try { evSrvAutoJoin(); } catch(e) {}   // 🔧 v282.4: عضویت اتوماتیک گروه رویدادها (بی‌صدا، پس‌زمینه)
-        // 🔧 v289.91 (الزام کاربر: «هنوز فیلم‌ها و سریال‌های پیدا شده توسط سرور
-        //   در منوی فیلم و سریال و تسک‌های گروه آن در هر بار وصل شدن به شبکه
-        //   صفر شدند و باید دوباره مثل رویدادها ... مثل رویدادهای ورزشی باید
-        //   این لود شدن فیلم‌ها در منو و تسک‌های گروه اتوماتیک انجام شود تا
-        //   نیاز نباشد وارد منو شوم تا ظاهر شوند»):
-        //   ریشه — NET_connect بعد از اتصال، evSrvAutoJoin را صدا می‌زد (که
-        //   رویدادها را از سرور fetch و mirror می‌کند) ولی معادل فیلم‌ها
-        //   (moviesSyncNow) را صدا نمی‌زد. در نتیجه، فیلم‌ها فقط وقتی لود
-        //   می‌شدند که کاربر دستی پنل فیلم را باز کند (openMoviesPanel) یا
-        //   دکمه «آپدیت» را بزند. حالا مثل رویدادها، بعد از اتصال،
-        //   moviesEnsureGroupAndSync + moviesSyncNow(silent=true) صدا زده
-        //   می‌شود تا فیلم/سریال از سرور fetch و در گروه MVSRV و کش محلی
-        //   ذخیره شوند. throttle روزانه (MOVIES_DAY_MS) در خود moviesSyncNow
-        //   نیست، پس یک guard محلی اینجا اضافه می‌کنیم تا در ۲۴ ساعت فقط
-        //   یک‌بار fetch سنگین TMDB/IMDB انجام شود.
-        try { if (typeof moviesEnsureGroupAndSync === 'function') moviesEnsureGroupAndSync(); } catch(e) {}
-        try {
-            if (typeof moviesSyncNow === 'function') {
-                const _mLast = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
-                if (Date.now() - _mLast > MOVIES_DAY_MS) {
-                    setTimeout(function() { try { moviesSyncNow(true); } catch(e2) {} }, 4000);
-                }
-            }
-        } catch(e) {}
+        // 🔧 v289.122 (الزام کاربر: «فیلم و سریال‌ها ... مدام از سرور یا آدرس
+        //   اینترنتی‌شان آپدیت نشود»): در NET_connect هیچ sync خودکار فیلم/سریال
+        //   انجام نمی‌شود؛ فقط همان دادهٔ ذخیره‌شده (cache/DB) نمایش داده می‌شود
+        //   و به‌روزرسانی فقط با دکمهٔ دستی «آپدیت الآن» است. مسیر رویدادها
+        //   (evSrvAutoJoin بالا) دست‌نخورده است.
         // 🔧 v289.71 (الزام کاربر: «گروه ساخته شده دیروزم هنوز برنگشته»):
         //   ریشه — بعد از اتصال، کلاینت فقط netMyGroups() از localStorage می‌خواند.
         //   اگر localStorage پاک شده باشد یا کاربر در دستگاه دیگری باشد، گروه‌های
@@ -28557,6 +28561,177 @@ function evFaDigits(s) {
     if (!s) return s;
     return String(s).replace(/[0-9]/g, function(d) { return '۰۱۲۳۴۵۶۷۸۹'[+d]; });
 }
+// 🔧 v289.122 (الزام کاربر: «عکس حریفان اسنوکر و تنیس مثل فیلم و سریال در
+//   جزییات متن تسک نمایش داده شود»):
+//   ① عکس بازیکنان از TheSportsDB (کلید عمومی 123، searchplayers) گرفته و مثل
+//      پوستر فیلم/سریال به‌صورت خط «🖼️ URL» در متن تسک ذخیره می‌شود.
+//   ② در فهرست بسته (stripMediaFromTaskText) پنهان و در جزییات بازشده
+//      (renderTaskTextHtml) با mediaImgTagHtml (کش حافظهٔ گوشی) نمایش داده می‌شود.
+//   ③ برای تسک‌های سروریِ قدیمی که خط 🖼️ ندارند، هنگام باز شدن جزییات نام
+//      بازیکنان از متن فارسی به لاتین برگردانده و عکس‌ها به‌صورت غیرهمگام
+//      (با کش محلی) به همان کادر اضافه می‌شوند — بدون هیچ درخواست همگام/هنگ.
+const EV_PLAYER_PHOTO_KEY = 'ev_player_photo_cache_v1';
+const EV_PLAYER_PHOTO_TTL = 14 * 24 * 3600 * 1000;   // ۱۴ روز
+let _evPlayerPhotoMem = null;
+let _evPlayerPhotoInflight = {};
+let _evTaskPhotos = {};
+let _evTaskPhotoJobs = {};
+let _evFaToEnMapCache = null;
+function evPlayerPhotoCacheLoad() {
+    if (_evPlayerPhotoMem) return _evPlayerPhotoMem;
+    try {
+        const raw = JSON.parse(localStorage.getItem(EV_PLAYER_PHOTO_KEY) || '{}');
+        _evPlayerPhotoMem = (raw && typeof raw === 'object') ? raw : {};
+    } catch(e) { _evPlayerPhotoMem = {}; }
+    return _evPlayerPhotoMem;
+}
+function evPlayerPhotoCacheSave() {
+    try { localStorage.setItem(EV_PLAYER_PHOTO_KEY, JSON.stringify(_evPlayerPhotoMem || {})); } catch(e) {}
+}
+async function evPlayerPhotoLookup(name, sportHint) {
+    const nm = String(name || '').trim();
+    if (!nm) return '';
+    const key = nm.toLowerCase();
+    const cache = evPlayerPhotoCacheLoad();
+    const hit = cache[key];
+    if (hit && (Date.now() - (hit.ts || 0)) < EV_PLAYER_PHOTO_TTL) return String(hit.url || '');
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return (hit && hit.url) ? String(hit.url) : '';
+    if (_evPlayerPhotoInflight[key]) return _evPlayerPhotoInflight[key];
+    const p = (async function() {
+        let to = null;
+        try {
+            const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+            if (ctl) to = setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 3500);
+            const u = 'https://www.thesportsdb.com/api/v1/json/123/searchplayers.php?p=' + encodeURIComponent(nm);
+            const res = await fetch(u, { cache: 'force-cache', signal: ctl ? ctl.signal : undefined });
+            if (!res || !res.ok) throw new Error('http');
+            const data = await res.json();
+            const list = (data && Array.isArray(data.player)) ? data.player : [];
+            const wantSport = String(sportHint || '').toLowerCase();
+            const okSport = function(p) {
+                const s = String((p && p.strSport) || '').toLowerCase();
+                if (s !== 'snooker' && s !== 'tennis') return false;
+                return !wantSport || s === wantSport;
+            };
+            let pick = list.find(function(p) { return okSport(p) && String(p.strPlayer || '').trim().toLowerCase() === key; });
+            if (!pick) pick = list.find(function(p) { return okSport(p); });
+            let url = pick ? String(pick.strThumb || pick.strCutout || pick.strRender || '').trim() : '';
+            if (url.indexOf('http') !== 0) url = '';
+            cache[key] = { url: url, ts: Date.now() };
+            evPlayerPhotoCacheSave();
+            delete _evPlayerPhotoInflight[key];
+            return url;
+        } catch(e) {
+            delete _evPlayerPhotoInflight[key];
+            // خطای موقت (قطعی/تایم‌اوت) را کش نمی‌کنیم تا بعداً دوباره تلاش شود؛ کش قبلی برگردانده می‌شود.
+            return (hit && hit.url) ? String(hit.url) : '';
+        } finally {
+            if (to) clearTimeout(to);
+        }
+    })();
+    _evPlayerPhotoInflight[key] = p;
+    return p;
+}
+// افزودن عکس بازیکنان به ردیف‌های رویداد (نام لاتین در r._players و رشتهٔ ورزش در r._sport)
+async function evAttachPlayerPhotos(rows) {
+    const targets = (rows || []).filter(function(r) { return r && Array.isArray(r._players) && r._players.length; });
+    if (!targets.length) return;
+    const jobs = [];
+    targets.forEach(function(r) {
+        r.images = Array.isArray(r.images) ? r.images.slice() : [];
+        r._players.slice(0, 2).forEach(function(nm) {
+            if (!nm) return;
+            jobs.push(evPlayerPhotoLookup(nm, r._sport).then(function(url) {
+                if (url && r.images.indexOf(url) < 0) r.images.push(url);
+            }));
+        });
+    });
+    try { await Promise.all(jobs); } catch(e) {}
+}
+// نگاشت معکوس فارسی ← لاتین از فرهنگ‌های موجود کلاینت (برای تسک‌های سروری/قدیمی)
+function _evFaToEnMap() {
+    if (_evFaToEnMapCache) return _evFaToEnMapCache;
+    const m = {};
+    const add = function(dict) {
+        if (!dict || typeof dict !== 'object') return;
+        Object.keys(dict).forEach(function(k) {
+            const v = String(dict[k] || '').trim();
+            if (!v) return;
+            // نام کامل (دارای فاصله) بر نام خانوادگی تک‌کلمه‌ای اولویت دارد
+            if (!m[v] || (k.indexOf(' ') >= 0 && m[v].indexOf(' ') < 0)) m[v] = k;
+        });
+    };
+    try { add(typeof EV_SNOOKER_FA !== 'undefined' ? EV_SNOOKER_FA : null); } catch(e) {}
+    try { add(typeof EV_TENNIS_PLAYER_FA !== 'undefined' ? EV_TENNIS_PLAYER_FA : null); } catch(e) {}
+    try { add(typeof EV_FA_PLAYERS !== 'undefined' ? EV_FA_PLAYERS : null); } catch(e) {}
+    _evFaToEnMapCache = m;
+    return m;
+}
+function _evTaskPlayerNames(text) {
+    const t = String(text || '');
+    const firstLine = t.split('\n')[0].trim();
+    let sport = '', rest = '', markerAt = -1;
+    const iS = firstLine.indexOf('🎱 اسنوکر:');
+    const iT = firstLine.indexOf('🎾 تنیس:');
+    if (iS >= 0) { sport = 'snooker'; markerAt = iS; rest = firstLine.slice(iS + '🎱 اسنوکر:'.length); }
+    else if (iT >= 0) { sport = 'tennis'; markerAt = iT; rest = firstLine.slice(iT + '🎾 تنیس:'.length); }
+    else return { sport: '', names: [] };
+    // 🔧 v289.122: اگر بازیکن موردعلاقه به ابتدای متن منتقل شده (v289.59)،
+    //   پیشوند قبل از نشانگر هم یک نام بازیکن است — از دست نرود.
+    const prefix = markerAt > 0 ? firstLine.slice(0, markerAt).replace(/[\s—\-–:]+$/g, '').trim() : '';
+    const segs = rest.split(' — ').map(function(s) { return s.trim(); }).filter(Boolean);
+    const isTimeLike = function(s) { return /^[0-9۰-۹]{1,2}[:٫][0-9۰-۹]{2}/.test(s) || /^[0-9۰-۹]{4}[\/\-][0-9۰-۹]{1,2}/.test(s); };
+    const rawNames = [];
+    if (prefix) rawNames.push(prefix);
+    if (segs[0]) rawNames.push(segs[0].replace(/^[—\-–\s]+/, ''));
+    if (segs[1] && !isTimeLike(segs[1])) rawNames.push(segs[1].replace(/^[—\-–\s]+/, ''));
+    const rev = _evFaToEnMap();
+    const names = [];
+    rawNames.forEach(function(nm) {
+        const clean = String(nm || '').replace(/[()]/g, '').trim();
+        if (!clean) return;
+        let en = rev[clean] || '';
+        if (!en && /[A-Za-z]/.test(clean)) en = clean;
+        if (en && names.indexOf(en) < 0) names.push(en);
+    });
+    return { sport: sport, names: names.slice(0, 2) };
+}
+function evTaskPhotoTagsHtml(ids) {
+    if (!ids || !ids.length) return '';
+    return ids.filter(function(u) { return u && String(u).indexOf('http') === 0; }).map(function(u) {
+        return '<div style="margin-top:8px;text-align:center;">'
+            + '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener" style="display:inline-block;">'
+            + mediaImgTagHtml(u, 'max-width:100%;max-height:200px;border-radius:8px;display:inline-block;', 'alt="تصویر بازیکن"')
+            + '</a></div>';
+    }).join('');
+}
+// پرکردن غیرهمگام عکس تسک (فقط وقتی جزییات باز شد) — با کش نام‌ها؛ آفلاین بی‌صدا رد می‌شود.
+function evEnsureTaskPhotos(item) {
+    try {
+        const id = String((item && item.id) || '');
+        if (!id || typeof item !== 'object') return;
+        if (_evTaskPhotos[id]) return;
+        const parsed = _evTaskPlayerNames(item.text);
+        if (!parsed.names.length) { _evTaskPhotos[id] = []; return; }
+        if (_evTaskPhotoJobs[id]) return;
+        _evTaskPhotoJobs[id] = true;
+        Promise.all(parsed.names.map(function(nm) { return evPlayerPhotoLookup(nm, parsed.sport); })).then(function(urls) {
+            const clean = (urls || []).filter(function(u, i, a) { return u && a.indexOf(u) === i; });
+            _evTaskPhotos[id] = clean.length ? clean : ['-'];   // نشانهٔ پایان تلاش (بدون تکرار)
+            delete _evTaskPhotoJobs[id];
+            if (!clean.length) return;
+            try {
+                const slots = document.querySelectorAll('[data-ev-photos-id]');
+                for (let i = 0; i < slots.length; i++) {
+                    if (slots[i].getAttribute('data-ev-photos-id') === id) {
+                        slots[i].innerHTML = evTaskPhotoTagsHtml(clean);
+                    }
+                }
+                mediaWarmFromTaskText(clean.map(function(u) { return '🖼️ ' + u; }).join('\n'));
+            } catch(e2) {}
+        }).catch(function() { delete _evTaskPhotoJobs[id]; });
+    } catch(e) {}
+}
 function evTaskText(r) {
     const tm = evEventTime(r);
     let t = evTranslateText(r && r.title || '');
@@ -28575,7 +28750,13 @@ function evTaskText(r) {
     } catch(e) {}
     const tmFa = tm ? evFaDigits(tm) : '';
     const dJ = r && r.dateJ ? evFaDigits(r.dateJ) : '';
-    return t + (tmFa ? ' — ' + tmFa : '') + (dJ ? ' — ' + dJ : '');
+    // 🔧 v289.122: خط‌های 🖼️ عکس بازیکنان (اسنوکر/تنیس) در انتهای متن تسک
+    let imgSuffix = '';
+    try {
+        const imgs = (r && Array.isArray(r.images)) ? r.images.filter(function(u) { return u && String(u).indexOf('http') === 0; }) : [];
+        if (imgs.length) imgSuffix = '\n' + imgs.map(function(u) { return '🖼️ ' + u; }).join('\n');
+    } catch(eI) {}
+    return t + (tmFa ? ' — ' + tmFa : '') + (dJ ? ' — ' + dJ : '') + imgSuffix;
 }
 function evDeadlineIso(r) {
     if (!r || !r.date) return null;
@@ -29095,7 +29276,11 @@ async function evSearchWst() {
         const fa1 = evSnookerNameFa((hp.firstName || '') + ' ' + (hp.surname || ''));
         const fa2 = evSnookerNameFa((ap.firstName || '') + ' ' + (ap.surname || ''));
         const sub = evSnookerTournFa(ta.name || '') + ' | ' + evSnookerRoundFa(m.round || '') + ' | بازی ' + toPersianNumber(m.fixtureNumber || '') + ' | ' + evSnookerCityFa(ta.city || '') + '، ' + evSnookerCountryFa(ta.country || '') + (m.numberOfFrames ? ' | ' + toPersianNumber(m.numberOfFrames) + ' فریم' : '');
-        rows.push(evRowFromUtc(new Date(st).toISOString(), '🎱 اسنوکر: ' + fa1 + ' — ' + fa2, sub, 'wst.tv'));
+        const _rowW = evRowFromUtc(new Date(st).toISOString(), '🎱 اسنوکر: ' + fa1 + ' — ' + fa2, sub, 'wst.tv');
+        // 🔧 v289.122: نام لاتین دو بازیکن برای گرفتن عکس از TheSportsDB
+        _rowW._players = [((hp.firstName || '') + ' ' + (hp.surname || '')).trim(), ((ap.firstName || '') + ' ' + (ap.surname || '')).trim()].filter(Boolean);
+        _rowW._sport = 'snooker';
+        rows.push(_rowW);
     });
     rows.sort(function(a, b) { return String(a.date + a.time).localeCompare(String(b.date + b.time)); });
     if (!rows.length) {
@@ -29106,6 +29291,8 @@ async function evSearchWst() {
     evLog('✅ ' + toPersianNumber(rows.length) + ' بازی انجام‌نشده برای «' + q + '» — تاریخ شمسی و ساعت ایران (تهران)', true);
     const fresh = evFreshRows(rows, _evResults);
     if (!fresh.length) { evLog('⚠️ مورد جدیدی نبود — همهٔ بازی‌های یافت‌شده قبلاً در فهرست یا گروه «رویدادها» هستند (پیام صادقانه)', true); showToast('اسنوکر: مورد جدیدی نبود'); return; }
+    // 🔧 v289.122: پیوست عکس بازیکنان اسنوکر به ردیف‌های تازه (کش‌شده؛ آفلاین/خطا → بدون عکس)
+    try { await evAttachPlayerPhotos(fresh); } catch(ePh) {}
     _evResults = _evResults.concat(fresh);   // انباشتی — نتایج قبلی پنل پاک نمی‌شود
     evRenderResults();
     evScrollListIntoView();
@@ -29641,10 +29828,14 @@ async function evSearchTennis() {
         const all = evParseFlashFeed(fd.text, best.id);
         all.forEach(function(m) {
             if (m.st < now - 30 * 60 * 1000) return;   // فقط پیش‌رو (گرِیس ۳۰ دقیقه)
-            rows.push(evRowFromUtc(new Date(m.st).toISOString(),
+            const _rowT = evRowFromUtc(new Date(m.st).toISOString(),
                 '🎾 تنیس: ' + evTennisNameFa(m.nA) + ' — ' + evTennisNameFa(m.nB),
                 evTennisTournFa(m.tourn),
-                'tennis24.com'));
+                'tennis24.com');
+            // 🔧 v289.122: نام لاتین دو بازیکن برای گرفتن عکس از TheSportsDB
+            _rowT._players = [String(m.nA || '').trim(), String(m.nB || '').trim()].filter(Boolean);
+            _rowT._sport = 'tennis';
+            rows.push(_rowT);
         });
         if (!rows.length) {
             // فید خالی = جوابِ واقعی سایت (مصرمومیت/فصل تمام) — نه خطا.
@@ -29664,6 +29855,8 @@ async function evSearchTennis() {
     evLog('✅ ' + toPersianNumber(rows.length) + ' مسابقهٔ پیش‌رو برای «' + (best.name || best.url) + '» — تاریخ شمسی و ساعت ایران (تهران)', true);
     const fresh = evFreshRows(rows, _evResults);
     if (!fresh.length) { evLog('⚠️ مورد جدیدی نبود — همهٔ مسابقه‌های یافت‌شده قبلاً در فهرست یا گروه «رویدادها» هستند (پیام صادقانه)', true); showToast('تنیس: مورد جدیدی نبود'); return; }
+    // 🔧 v289.122: پیوست عکس بازیکنان تنیس به ردیف‌های تازه (کش‌شده؛ آفلاین/خطا → بدون عکس)
+    try { await evAttachPlayerPhotos(fresh); } catch(ePh2) {}
     _evResults = _evResults.concat(fresh);   // انباشتی — نتایج قبلی پنل پاک نمی‌شود
     evRenderResults();
     evScrollListIntoView();
@@ -31869,7 +32062,12 @@ async function netLoadTasks(overrideCode) {
     }
     if (!g) return;
     if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.tasks = (gr && gr.tasks) || []; netSyncToMain(); return; }
-    if (!NET_STATE.sb) {
+    // 🔧 v289.122 (الزام کاربر: «فیلم و سریال‌ها ... مدام از سرور ... آپدیت نشود»):
+    //   گروه فیلم/سریال (MVSRV) هرگز از سرور بازخوانی نمی‌شود — همیشه مسیر
+    //   محلی (cache/DB_KEY) مثل حالت آفلاین اجرا می‌شود. فقط دکمهٔ «آپدیت الآن»
+    //   (moviesSyncNow) با سرور/TMDB تماس می‌گیرد.
+    const _isMvGroupCode = (typeof g.code === 'string') && (g.code.indexOf('MVSRV') === 0 || g.code === 'MVSRV');
+    if (!NET_STATE.sb || _isMvGroupCode) {
         // 🔧 v289.75: سرور نیست (آفلاین) — برای گروه‌های سیستمی، cache محلی را
         //   در DB_KEY بازسازی کن تا در صفحهٔ اصلی دیده شوند. دقیقاً مثل رویدادها.
         // 🔧 v289.80 (الزام کاربر: «تا نت قطع میشه در کسری از ثانیه گروه خالی و
@@ -32676,16 +32874,10 @@ function rebuildSysNetGroupAfterDelete(code, liveRows) {
         // ③ اگر cache خالی است و MVSRV است، از movies_cache_v1 بازسازی کن
         const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
         if ((!Array.isArray(cached) || !cached.length) && _c.indexOf('MVSRV') === 0) {
-            try {
-                if (typeof moviesEnsureGroupAndSync === 'function' && NET_STATE && NET_STATE.sb) {
-                    moviesEnsureGroupAndSync();
-                }
-                if (typeof moviesRenderFromClientFallback === 'function') {
-                    // fallback کلاینت cache را پر می‌کند (اگر بدنهٔ پنل باز نباشد،
-                    // moviesFetchFromTmdbClient را مستقیم صدا بزن).
-                    moviesRenderFromClientFallback();
-                }
-            } catch(eFb) {}
+            // 🔧 v289.122: به‌جای fetch خودکار TMDB/سرور هنگام بازسازی، فقط از
+            //   حافظهٔ محلی فیلم (movies_cache_v1) بازسازی محلی کن — هیچ درخواست
+            //   شبکه‌ای از این مسیر زده نمی‌شود (فقط آپدیت دستی).
+            try { if (typeof moviesRestoreLocalFromCache === 'function') moviesRestoreLocalFromCache(); } catch(eFb) {}
         }
         // ④ رندر
         if (rescued && typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) {
@@ -32703,6 +32895,12 @@ function rebuildSysNetGroupAfterDelete(code, liveRows) {
 }
 function netSyncGroupTasks(g, tasks) {
     if (!g || !g.code) return;
+    // 🔧 v289.122 (الزام کاربر: فیلم/سریال تکراری اضافه نشوند + سررسید=تاریخ ساخت):
+    //   هر ورودی MVSRV پیش از sync یکتا و نرمال می‌شود (حتی اگر از مسیر سرور/cache بیاید).
+    const _isMvSync = (typeof g.code === 'string') && (g.code.indexOf('MVSRV') === 0 || g.code === 'MVSRV');
+    if (_isMvSync && Array.isArray(tasks)) {
+        try { tasks = moviesNormalizeRows(tasks); } catch(_eMvN) {}
+    }
     // 🔧 v289.76 (الزام کاربر: «بازهم گروه خالی می‌شود تا اتصال به سرور را
     //   برنامه از دست می‌دهد»): ریشه — netSyncToMain از این تابع صدا زده می‌شد،
     //   ولی وقتی آفلاین بود (!NET_STATE.sb)، تابع در خط ۲۸۵۵۹ early-return
@@ -32942,6 +33140,8 @@ function netSyncGroupTasks(g, tasks) {
             netPendRetry();
             netRepushLocalTasks(g, items);
         }
+        // 🔧 v289.122: پس از هر sync فیلم/سریال، تکراری‌های محلی حذف و سررسید ترمیم شود
+        if (_isMvSync) { try { moviesHealLocalItems(); } catch(_eH2) {} }
     } catch(e) {}
 }
 // 🔧 v282.3 (BA-282.3): حذفِ ردیف‌های تکراریِ سرورِ پیش‌آمده با رقابت قدیمی —
@@ -33016,6 +33216,12 @@ async function netLoadTasksAll() {
     for (var i = 0; i < list.length; i++) {
         const gm = list[i];
         try {
+            // 🔧 v289.122: گروه فیلم/سریال در نظرسنجی ۱۲ثانیه‌ای از سرور خوانده نمی‌شود
+            //   (نه net_groups و نه net_tasks) — فقط ترمیم محلی. به‌روزرسانی فقط دستی.
+            if (typeof gm.code === 'string' && (gm.code.indexOf('MVSRV') === 0 || gm.code === 'MVSRV')) {
+                try { moviesHealLocalItems(); } catch(_eH) {}
+                continue;
+            }
             const gr0 = await NET_STATE.sb.from('net_groups').select('*').eq('code', gm.code).limit(1);
             // 🔧 v289.69 (الزام کاربر: «امروز صبح به برنامه سر زدم گروه شبکه‌ای
             //   که دیروز خودم ساختم به نام IP Company دیگر نیست — چرا برنامه
@@ -40602,6 +40808,17 @@ function openHamburgerMenu() {
         if (header) ov.style.paddingTop = (header.offsetHeight + 6) + 'px';
     } catch(e) {}
     ov.classList.add('active');
+    // 🔧 v289.122 (الزام کاربر): هر بار که منوی همبرگری باز می‌شود همهٔ زیرمنوها
+    //   بسته شوند و فقط «اطلاعات و سرگرمی» (hmSec-info) باز باشد — حتی اگر
+    //   کاربر در نوبت قبل بخش دیگری را باز گذاشته بود.
+    try {
+        ov.querySelectorAll('.hamburger-section').forEach(function(sec) {
+            var isInfo = sec.id === 'hmSec-info';
+            sec.classList.toggle('open', isInfo);
+            var head = sec.querySelector('.hamburger-section-head');
+            if (head) head.setAttribute('aria-expanded', isInfo ? 'true' : 'false');
+        });
+    } catch(e) {}
     bringToFront(ov);
     navPush({ view: 'modal', type: 'hamburger' });
     trackModalOpen('hamburger');
@@ -41857,18 +42074,23 @@ function _wxModelClean() {
     });
 }
 function _wxModelColor(amt, snowFrac) {
-    if (!(amt > 0.04)) return [0, 0, 0, 0];
-    const a = Math.min(0.78, 0.28 + Math.min(amt, 4) * 0.16);
+    // 🔧 v289.122 (الزام کاربر: «رنگ برف و باران در نقشه را پررنگ‌تر کن»):
+    //   آستانهٔ نمایش از ۰٫۰۴ به ۰٫۰۲ کاهش یافت (بارش‌های سبک هم دیده شوند)،
+    //   آلفا از بازهٔ ۰٫۲۸–۰٫۷۸ به ۰٫۵۰–۰٫۹۴ رسید و رنگ‌ها اشباع‌تر شدند
+    //   (لایهٔ آبی روشن قبلی روی نقشه تقریباً محو بود). شفافیت لایه هم در
+    //   _drawWeatherModelOverlay بالا رفت — نتیجه: باران/برف پررنگ و خوانا.
+    if (!(amt > 0.02)) return [0, 0, 0, 0];
+    const a = Math.min(0.94, 0.50 + Math.min(amt, 4) * 0.13);
     if (snowFrac > 0.5) {
         if (amt >= 1.0) return [255, 255, 255, a];
-        if (amt >= 0.3) return [224, 242, 254, a];
-        return [186, 230, 253, Math.min(0.7, a)];
+        if (amt >= 0.3) return [219, 234, 254, Math.min(0.92, a)];
+        return [147, 197, 253, Math.min(0.88, a)];
     }
-    if (amt >= 2.5) return [109, 40, 217, a];
-    if (amt >= 1.2) return [29, 78, 216, a];
+    if (amt >= 2.5) return [91, 33, 182, a];
+    if (amt >= 1.2) return [30, 64, 175, a];
     if (amt >= 0.5) return [37, 99, 235, a];
     if (amt >= 0.2) return [59, 130, 246, a];
-    return [125, 211, 252, Math.min(0.72, a)];
+    return [96, 165, 250, Math.min(0.90, a)];
 }
 function _wxModelCanvas(grid, rows, cols, kind) {
     const W = kind === 'cloud' ? 180 : 240;
@@ -41905,7 +42127,9 @@ function _wxModelCanvas(grid, rows, cols, kind) {
                 const sf = sample(grid.snow, gx, gy);
                 const col = _wxModelColor(amt, sf);
                 data[idx] = col[0]; data[idx + 1] = col[1]; data[idx + 2] = col[2];
-                data[idx + 3] = Math.round(col[3] * 255);
+                // 🔧 v289.122: کلمپ آلفا تا هرگز از ۲۵۵ رد نشود (مقادیر آلفای
+                //   جدید تا ۰٫۹۴ می‌روند؛ ضرب و گرد کردن باید در محدوده بماند).
+                data[idx + 3] = Math.max(0, Math.min(255, Math.round(col[3] * 255)));
             }
         }
     }
@@ -41964,11 +42188,13 @@ async function _drawWeatherModelOverlay() {
         const snow = Number(cur.snowfall || 0);
         const cloud = Number(cur.cloud_cover || 0);
         const total = p > 0.001 ? p : Math.max(rain + showers, snow > 0.001 ? snow : 0);
-        const snowFrac = (snow > 0.02 && (rain + showers) < 0.05) ? 1 : 0;
+        // 🔧 v289.122: آستانهٔ تشخیص برف به ۰٫۰۱ کاهش یافت تا برف‌های سبک هم
+        //   با رنگ‌های سفید/آبی روشنِ پررنگ (نه بارانِ آبی) نمایش داده شوند.
+        const snowFrac = (snow > 0.01 && (rain + showers) < 0.03) ? 1 : 0;
         grid.precip[k] = total;
         grid.snow[k] = snowFrac;
         grid.cloud[k] = Math.max(0, Math.min(100, cloud));
-        if (total > 0.04) { precipPts++; if (total > maxAmt) maxAmt = total; if (snowFrac) snowPts++; }
+        if (total > 0.02) { precipPts++; if (total > maxAmt) maxAmt = total; if (snowFrac) snowPts++; }
         if (cloud > 15) cloudPts++;
         if (!obsTime && cur.time) obsTime = String(cur.time);
     }
@@ -41986,7 +42212,7 @@ async function _drawWeatherModelOverlay() {
     if (precipPts > 0) {
         try {
             const pl = L.imageOverlay(_wxModelCanvas(grid, NLAT, NLON, 'precip'), bounds, {
-                opacity: 0.85, interactive: false, className: 'wx-overlay-precip'
+                opacity: 0.95, interactive: false, className: 'wx-overlay-precip'
             });
             pl._wxModel = true; pl._wxPrecip = true;
             pl.addTo(mapRef); _weatherRadarLayers.push(pl);
@@ -42013,8 +42239,8 @@ async function _drawWeatherModelOverlay() {
             summary = 'بارش فعالی در مدل ثبت نشد';
         }
         leg.innerHTML =
-            '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#3b82f6"></i> باران</span>' +
-            '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#e0f2fe;border:1px solid #9cf"></i> برف</span>' +
+            '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2563eb"></i> باران</span>' +
+            '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#93c5fd;border:1px solid #fff;box-shadow:0 0 0 1px #60a5fa"></i> برف</span>' +
             '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(228,235,246,0.95);border:1px solid #bbb"></i> ابر</span>' +
             '<span style="color:#777;">مدل Open-Meteo' + timeTxt + ': ' + summary + ' — مناطق دارای پوشش رادار: RainViewer</span>';
         _weatherRadarLegendHtml = leg.innerHTML;
@@ -42830,24 +43056,9 @@ function openMoviesPanel() {
     moviesRenderFromServer();
     // 🔧 v289.63: تضمین محلیِ حضور گروه MVSRV در صفحه اصلی (بدون RPC، امن).
     try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {}
-    // 🔧 v289.65: تضمین عضویت سروری + sync تسک‌ها (async، fail-silent).
-    try { if (typeof moviesEnsureGroupAndSync === 'function') moviesEnsureGroupAndSync(); } catch(e) {}
-    // 🔧 آپدیت اتوماتیک هر ۲۴ ساعت ( throttle )
-    const last = parseInt(localStorage.getItem(MOVIES_LAST_KEY) || '0', 10) || 0;
-    // 🔧 v289.101 (الزام کاربر: «بدون فیلترشکن لیست فیلم خالی می‌ماند»):
-    //   اگر گروهِ فیلم محلی خالی است (هیچ تسک MVSRV در DB نیست)، throttle
-    //   روزانه را نادیده بگیر و فوراً moviesSyncNow بزن — چون مسیر سرور
-    //   (edge function movies-sync) بدون فیلترشکن جواب می‌دهد و لیست را پر
-    //   می‌کند. اگر گروه پر است، throttle عادی (۲۴س) نگه داشته شود.
-    let _mvEmpty = false;
-    try {
-        const _db = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
-        const _mc = moviesGroupCode();
-        _mvEmpty = !_db.some(function(x) { return x.netCode === _mc; });
-    } catch(_eE) { _mvEmpty = true; }
-    if (_mvEmpty || (Date.now() - last > MOVIES_DAY_MS)) {
-        moviesSyncNow(true);   // silent
-    }
+    // 🔧 v289.122: دیگر در بوت/باز شدن پنل، عضویت سروری و sync خودکار انجام
+    //   نمی‌شود (فقط آپدیت دستی). این خط بی‌اثر است تا هیچ درخواست شبکه‌ای از
+    //   باز کردن منو ساخته نشود.
 }
 
 function closeMoviesPanel() {
@@ -43538,7 +43749,9 @@ async function moviesSyncNow(silent) {
         //   پشت «در حال آپدیت» قفل شود؛ ۲۵ ثانیه بعد fallback کلاینت می‌آید.
         const to = ctl ? setTimeout(function() { ctl.abort(); }, 25000) : null;
         const res = await fetch(fnUrl + '?uid=' + encodeURIComponent(uid) + '&name=' + encodeURIComponent((NET_STATE.myName || 'کاربر')), {
-            headers: { 'apikey': (typeof evSrvKey === 'function' ? evSrvKey() : '') }
+            // 🔧 v289.122: signal به fetch وصل شد تا در قطعی شبکه درگیر نماند
+            headers: { 'apikey': (typeof evSrvKey === 'function' ? evSrvKey() : '') },
+            signal: ctl ? ctl.signal : undefined
         });
         if (to) clearTimeout(to);
         if (!res.ok) {
@@ -43571,6 +43784,8 @@ async function moviesSyncNow(silent) {
                 const res0 = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', mvg0.id)
                     .order('created_at', { ascending: false }).limit(100);
                 if (res0 && !res0.error && res0.data && res0.data.length) {
+                    // 🔧 v289.122: نرمال‌سازی/یکتاسازی + سررسید=تاریخ ساخت
+                    res0.data = moviesNormalizeRows(res0.data);
                     try { moviesSaveCache(res0.data); } catch(eMc0) {}
                 }
             }
@@ -43590,6 +43805,9 @@ async function moviesSyncNow(silent) {
                 const res2 = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', mvg.id)
                     .order('created_at', { ascending: true });
                 if (res2 && !res2.error && res2.data && typeof netSyncGroupTasks === 'function') {
+                    // 🔧 v289.122: یکتاسازی + سررسید=تاریخ ساخت + cache هم‌زمان
+                    res2.data = moviesNormalizeRows(res2.data);
+                    try { if (res2.data.length) moviesSaveCache(res2.data); } catch(eMc2) {}
                     netSyncGroupTasks({ code: myCode, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, res2.data);
                 }
             }
@@ -43665,20 +43883,30 @@ async function moviesSyncNow(silent) {
 //   در صفحهٔ اصلی، متن تسک فیلم/سریال را بدون عکس (🖼️) و لینک‌ها (🔗/🎬 URL)
 //   نمایش بده — فقط عنوان فارسی + متادیتا + خلاصه. منوی فیلم از متن کامل
 //   (با عکس/لینک) می‌خواند و نمایش می‌دهد.
+// 🔧 v289.122: تشخیص متن تسک رویداد اسنوکر/تنیس (برای نمایش عکس بازیکنان مثل فیلم/سریال)
+function _isEventMediaTaskText(txt) {
+    const s = String(txt || '').trim();
+    if (!s) return false;
+    // 🔧 v289.122: نشانگر ورزشی ممکن است بعد از نام بازیکن موردعلاقه (پیشوند) بیاید
+    const first = s.split('\n')[0];
+    return first.indexOf('🎱 اسنوکر:') >= 0 || first.indexOf('🎾 تنیس:') >= 0;
+}
 function stripMediaFromTaskText(item) {
     const txt = String((item && item.text) || '');
     // فقط برای تسک‌های فیلم/سریال (owner_id=movies-sync یا kind=movie/tv)
     const isMovieTask = (item && (item.netOwner === 'فیلم و سریال (سروری)' || item.netOwner === 'فیلم و سریال (کلاینت)' || item.kind === 'movie' || item.kind === 'tv'));
-    if (!isMovieTask) return txt;
+    // 🔧 v289.122: تسک اسنوکر/تنیس هم مثل فیلم، خط عکس (🖼️ URL) در فهرست بسته پنهان می‌شود
+    const isEventTask = !isMovieTask && _isEventMediaTaskText(txt);
+    if (!isMovieTask && !isEventTask) return txt;
     const lines = txt.split('\n');
     const kept = [];
     for (const ln of lines) {
         const t = ln.trim();
         if (!t) continue;
-        // حذف خط عکس (🖼️ URL) و لینک‌ها (🔗 URL / 🎬 URL)
+        // حذف خط عکس (🖼️ URL) — برای فیلم و رویداد؛ حذف لینک‌ها فقط برای فیلم
         if (t.indexOf('🖼️ ') === 0) continue;
-        if (t.indexOf('🔗 ') === 0) continue;
-        if (t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) continue;
+        if (isMovieTask && t.indexOf('🔗 ') === 0) continue;
+        if (isMovieTask && t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) continue;
         kept.push(ln);
     }
     return kept.join('\n');
@@ -43693,24 +43921,29 @@ function stripMediaFromTaskText(item) {
 function renderTaskTextHtml(item) {
     const txt = String((item && item.text) || '');
     const isMovieTask = (item && (item.netOwner === 'فیلم و سریال (سروری)' || item.netOwner === 'فیلم و سریال (کلاینت)' || item.kind === 'movie' || item.kind === 'tv'));
-    if (!isMovieTask) return escapeHtml(txt).replace(/\n/g, '<br>');
+    // 🔧 v289.122: تسک اسنوکر/تنیس هم مثل فیلم/سریال در جزییات، عکس بازیکنان را نشان می‌دهد
+    const isEventTask = !isMovieTask && _isEventMediaTaskText(txt);
+    if (!isMovieTask && !isEventTask) return escapeHtml(txt).replace(/\n/g, '<br>');
     const lines = txt.split('\n');
     const outParts = [];
+    let hasImgLine = false;
     for (const ln of lines) {
         const t = ln.trim();
         if (!t) continue;
-        // خط عکس (🖼️ URL) → <img>
+        // خط عکس (🖼️ URL) → <img> از کش حافظهٔ گوشی (mediaImgTagHtml)
         if (t.indexOf('🖼️ ') === 0) {
             const url = t.slice(3).trim();
             if (url) {
+                hasImgLine = true;
                 outParts.push('<div style="margin-top:8px;text-align:center;">'
                     + '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener" style="display:inline-block;">'
-                    + '<img src="' + escapeHtml(url) + '" alt="پوستر" loading="lazy" style="max-width:100%;max-height:240px;border-radius:8px;display:inline-block;"></a></div>');
+                    + mediaImgTagHtml(url, 'max-width:100%;max-height:240px;border-radius:8px;display:inline-block;', 'alt="' + (isEventTask ? 'تصویر بازیکن' : 'پوستر') + '"')
+                    + '</a></div>');
             }
             continue;
         }
-        // خط لینک TMDB (🔗 URL) → آیکن 🎬 به‌جای URL
-        if (t.indexOf('🔗 ') === 0) {
+        // خط لینک TMDB (🔗 URL) → آیکن 🎬 به‌جای URL (فقط فیلم/سریال)
+        if (isMovieTask && t.indexOf('🔗 ') === 0) {
             const url = t.slice(3).trim();
             if (url) {
                 outParts.push('<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener" '
@@ -43720,7 +43953,7 @@ function renderTaskTextHtml(item) {
             continue;
         }
         // خط لینک IMDB (🎬 URL) → آیکن ⭐ به‌جای URL
-        if (t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) {
+        if (isMovieTask && t.indexOf('🎬 ') === 0 && t.slice(3).indexOf('http') === 0) {
             const url = t.slice(3).trim();
             if (url) {
                 outParts.push('<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener" '
@@ -43741,6 +43974,15 @@ function renderTaskTextHtml(item) {
             return '<a href="' + m + '" target="_blank" rel="noopener" style="color:#0a7ea4;text-decoration:none;">🔗 لینک</a>';
         });
         outParts.push('<div style="margin-top:4px;">' + lineHtml + '</div>');
+    }
+    // 🔧 v289.122: تسک اسنوکر/تنیس بدون خط 🖼️ (مثل تسک‌های سروری قدیمی) — عکس
+    //   بازیکنان غیرهمگام از روی نام‌های داخل متن (فارسی→لاتین) گرفته و در همین
+    //   کادر جای‌گذاری می‌شود؛ تا رسیدن/آفلاین چیزی خراب نمی‌شود.
+    if (isEventTask && !hasImgLine) {
+        const _tid = String((item && item.id) || '');
+        outParts.push('<div class="ev-task-photos" data-ev-photos-id="' + escapeHtml(_tid) + '">'
+            + evTaskPhotoTagsHtml(_evTaskPhotos[_tid] || []) + '</div>');
+        evEnsureTaskPhotos(item);
     }
     return outParts.join('');
 }
@@ -43872,6 +44114,8 @@ async function moviesRenderFromServer() {
             moviesStatus('آفلاین — داده‌ای روی گوشی نیست', true);
             return;
         }
+        // 🔧 v289.122: یکتاسازی + سررسید=تاریخ ساخت (created_at) قبل از cache/sync/رندر
+        res.data = moviesNormalizeRows(res.data || []);
         let rows = res.data.filter(function(t) { return !t.deleted; });
         // 🔧 v289.71: cache محلی را با دادهٔ موفق به‌روز کن
         if (rows.length) moviesSaveCache(res.data);
@@ -43914,25 +44158,326 @@ async function moviesRenderFromServer() {
     }
 }
 
-// 🔧 v289.71: cache محلی فیلم — آخرین تسک‌های موفق سرور
-function moviesSaveCache(rows) {
-    try { localStorage.setItem('movies_cache_v1', JSON.stringify({ rows: rows, ts: Date.now() })); } catch(e) {}
-    // 🔧 v289.74 (الزام کاربر: «نت قطع → تسک‌های گروه فیلم پاک می‌شوند»):
-    //   همچنین cache صفحهٔ اصلی (net_tasks_cache_MVSRV-*) را هم پر کن تا وقتی
-    //   نت قطع می‌شود، گروه فیلم در صفحهٔ اصلی هم از cache نمایش داده شود.
-    //   این cache را netSyncGroupTasks و netLoadTasks می‌خوانند.
+// 🔧 v289.122 (الزام کاربر: «فیلم و سریال‌ها تکراری اضافه نشوند و تاریخ
+//   سررسیدشان تاریخ ساخته شدنشان باشد عکس‌هایشان در حافظه بماند و مدام از
+//   سرور یا آدرس اینترنتی‌شان آپدیت نشود»):
+//   ① ذخیره/خواندن cache با یکتاسازی (بر اساس tmdb id/عنوان+نوع) و سررسید =
+//      تاریخ ساخته شدن ردیف (created_at) — نه null و نه تاریخ دلخواه.
+//   ② کش پوستر در حافظهٔ گوشی (localStorage + Map حافظه) تا پوسترها یک‌بار
+//      دانلود و بعد همیشه از dataURL محلی نمایش داده شوند (آفلاین هم بمانند).
+//   ③ تابع یکتاسازی/پاک‌سازی تکراری‌های محلی DB_KEY.
+const MOVIES_POSTER_CACHE_KEY = 'movies_poster_cache_v1';
+const MOVIES_POSTER_MAX_COUNT = 80;
+const MOVIES_POSTER_MAX_CHARS = 1800000;
+let _mediaImgMem = null;
+function _mediaImgAllowed(url) {
     try {
+        const host = new URL(String(url)).hostname.toLowerCase();
+        return host === 'image.tmdb.org' || host === 'themoviedb.org' || host === 'www.themoviedb.org'
+            || host === 'r2.thesportsdb.com' || host === 'www.thesportsdb.com' || host === 'thesportsdb.com'
+            || host === 'media.api-sports.io';
+    } catch(e) { return false; }
+}
+function _mediaCacheLoad() {
+    if (_mediaImgMem) return _mediaImgMem;
+    _mediaImgMem = new Map();
+    try {
+        const raw = JSON.parse(localStorage.getItem(MOVIES_POSTER_CACHE_KEY) || 'null');
+        if (raw && raw.items && typeof raw.items === 'object') {
+            Object.keys(raw.items).forEach(function(k) {
+                if (raw.items[k] && String(raw.items[k]).indexOf('data:image/') === 0) _mediaImgMem.set(k, raw.items[k]);
+            });
+        }
+    } catch(e) {}
+    return _mediaImgMem;
+}
+function _mediaCacheSave() {
+    try {
+        const m = _mediaCacheLoad();
+        let keys = Array.from(m.keys());
+        // LRU: قدیمی‌ترین‌ها (ابتدای Map) حذف شوند تا سقف تعداد/حجم رعایت شود
+        while (keys.length > MOVIES_POSTER_MAX_COUNT) { const k = keys.shift(); m.delete(k); }
+        let items = {}, total = 0;
+        for (let i = keys.length - 1; i >= 0; i--) {
+            const k = keys[i], v = m.get(k);
+            if (!v) continue;
+            if (total + v.length > MOVIES_POSTER_MAX_CHARS) { m.delete(k); continue; }
+            items[k] = v; total += v.length;
+        }
+        localStorage.setItem(MOVIES_POSTER_CACHE_KEY, JSON.stringify({ v: 1, items: items, ts: Date.now() }));
+        return true;
+    } catch(e) {
+        // سهمیهٔ localStorage پر است — نصف قدیمی‌ها را بریز و دوباره تلاش کن
+        try {
+            const m = _mediaCacheLoad();
+            const keys = Array.from(m.keys());
+            for (let i = 0; i < Math.ceil(keys.length / 2); i++) m.delete(keys[i]);
+            const rest = Array.from(m.keys()).slice(-10);
+            const items = {}; let total = 0;
+            rest.forEach(function(k) { const v = m.get(k); if (v && total + v.length < 1200000) { items[k] = v; total += v.length; } });
+            localStorage.setItem(MOVIES_POSTER_CACHE_KEY, JSON.stringify({ v: 1, items: items, ts: Date.now() }));
+        } catch(e2) {}
+        return false;
+    }
+}
+// منبع تصویر را از کش حافظه برگردان (اگر نبود خود URL). dataURL از قبل هم قبول است.
+function mediaImgCachedSrc(url) {
+    const u = String(url || '').trim();
+    if (!u) return '';
+    if (u.indexOf('data:image/') === 0) return u;
+    const m = _mediaCacheLoad();
+    const hit = m.get(u);
+    if (hit) {
+        m.delete(u); m.set(u, hit);   // LRU refresh
+        return hit;
+    }
+    return u;
+}
+function mediaImgIsCached(url) {
+    return !!_mediaCacheLoad().get(String(url || '').trim());
+}
+let _mediaImgInflight = {};
+let _mediaImgTryAt = {};   // 🔧 v289.122: جلوگیری از تلاش مکرر CORS برای یک تصویر در هر رندر
+// دانلود یک‌بارهٔ تصویر و تبدیل به dataURL + ذخیره در حافظهٔ گوشی (فقط میزبان‌های مجاز)
+async function mediaImgWarm(url) {
+    const u = String(url || '').trim();
+    if (!u || u.indexOf('http') !== 0) return '';
+    const m = _mediaCacheLoad();
+    if (m.has(u)) return m.get(u);
+    if (_mediaImgInflight[u]) return _mediaImgInflight[u];
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return '';
+    if (!_mediaImgAllowed(u)) return '';
+    // 🔧 v289.122: r2.thesportsdb.com هدر CORS ندارد → fetch همیشه بلاک می‌شود؛
+    //   مستقیم به <img> و کش تصویر سرویس‌ورکر بسنده می‌کنیم (بدون تلاش تکراری).
+    try { if (new URL(u).hostname.toLowerCase() === 'r2.thesportsdb.com') return ''; } catch(eU) {}
+    // اگر همین اواخر تلاش ناموفق بود، ۶ ساعت دوباره تلاش نکن (منبع شبکه‌ای بی‌مورد).
+    if (_mediaImgTryAt[u] && (Date.now() - _mediaImgTryAt[u]) < 6 * 3600 * 1000) return '';
+    _mediaImgTryAt[u] = Date.now();
+    const p = (async function() {
+        let to = null;
+        try {
+            const ctl = (typeof window !== 'undefined' && window.AbortController) ? new AbortController() : null;
+            to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 6000) : null;
+            const res = await fetch(u, { mode: 'cors', cache: 'force-cache', signal: ctl ? ctl.signal : undefined });
+            if (res && res.ok) {
+                const blob = await res.blob();
+                if (blob && blob.size > 0 && blob.size <= 450000) {
+                    const dataUrl = await new Promise(function(resolve) {
+                        try {
+                            const fr = new FileReader();
+                            fr.onload = function() { resolve(String(fr.result || '')); };
+                            fr.onerror = function() { resolve(''); };
+                            fr.readAsDataURL(blob);
+                        } catch(_eR) { resolve(''); }
+                    });
+                    if (dataUrl && dataUrl.indexOf('data:image/') === 0) {
+                        m.set(u, dataUrl);
+                        delete _mediaImgTryAt[u];
+                        _mediaCacheSave();
+                        _mediaImgApplyToDom(u, dataUrl);
+                        return dataUrl;
+                    }
+                }
+            }
+        } catch(_eF) {} finally {
+            if (to) clearTimeout(to);
+            delete _mediaImgInflight[u];
+        }
+        return '';
+    })();
+    _mediaImgInflight[u] = p;
+    return p;
+}
+// همهٔ <img data-src-media="URL"> موجود در DOM را با dataURL کش‌شده جایگزین کن
+function _mediaImgApplyToDom(url, dataUrl) {
+    try {
+        const imgs = document.querySelectorAll('img[data-src-media]');
+        for (let i = 0; i < imgs.length; i++) {
+            if (imgs[i].getAttribute('data-src-media') === url) {
+                imgs[i].src = dataUrl;
+                imgs[i].removeAttribute('data-src-media');
+            }
+        }
+    } catch(e) {}
+}
+// تگ <img> با کش پوستر/تصویر — src از حافظه، و در صورت نبود، یک‌بار دانلود و کش
+function mediaImgTagHtml(url, style, extraAttr) {
+    const u = String(url || '').trim();
+    if (!u) return '';
+    const src = mediaImgCachedSrc(u);
+    const cached = mediaImgIsCached(u) || src.indexOf('data:image/') === 0;
+    if (!cached) { try { mediaImgWarm(u); } catch(e) {} }
+    return '<img ' + (cached ? '' : 'data-src-media="' + escapeHtml(u) + '" ')
+        + 'src="' + escapeHtml(src) + '" alt="" loading="lazy"'
+        + (extraAttr ? ' ' + extraAttr : '')
+        + ' style="' + style + '">';
+}
+// همهٔ آدرس‌های 🖼️ داخل متن تسک‌های فیلم را در پس‌زمینه گرم/کش کن
+function mediaWarmFromTaskText(txt) {
+    try {
+        String(txt || '').split('\n').forEach(function(ln) {
+            const t = ln.trim();
+            if (t.indexOf('🖼️ ') === 0) {
+                const u = t.slice(3).trim();
+                if (u.indexOf('http') === 0) mediaImgWarm(u);
+            }
+        });
+    } catch(e) {}
+}
+// ── یکتاسازی و سررسید فیلم/سریال ─────────────────────────────
+function _moviesPad2(n) { return (n < 10 ? '0' : '') + n; }
+function _moviesLocalDate(iso) {
+    try {
+        const d = new Date(iso);
+        if (isNaN(d.getTime())) return String(iso || '').slice(0, 10);
+        return d.getFullYear() + '-' + _moviesPad2(d.getMonth() + 1) + '-' + _moviesPad2(d.getDate());
+    } catch(e) { return String(iso || '').slice(0, 10); }
+}
+function _moviesRowKey(r) {
+    if (!r) return '';
+    let kind = String(r.kind || '').toLowerCase();
+    let tid = r.tmdbId || r.tmdb_id || '';
+    let tmdbUrl = r.tmdbUrl || '';
+    let tF = r.titleFa || '', tE = r.titleEn || '';
+    if (r.title) {
+        try {
+            const p = parseMovieTaskTitle(r.title) || {};
+            if (!kind) kind = String(p.kind || '').toLowerCase();
+            if (!tmdbUrl) tmdbUrl = p.tmdbUrl || '';
+            if (!tF) tF = p.titleFa || '';
+            if (!tE) tE = p.titleEn || '';
+        } catch(e) {}
+    }
+    if (!tid && (r.subgroup_id || r.subgroupId || r.id)) {
+        const m = String(r.subgroup_id || r.subgroupId || r.id).match(/^mv-client-(\d+)-/);
+        if (m) tid = m[1];
+    }
+    if (!tid && tmdbUrl) {
+        const mm = String(tmdbUrl).match(/themoviedb\.org\/(movie|tv)\/(\d+)/);
+        if (mm) { tid = mm[2]; if (!kind) kind = mm[1]; }
+    }
+    if (tid) return 'tmdb-' + (kind || 'x') + '-' + String(tid);
+    const a = String(tE || tF).trim().toLowerCase();
+    if (a) return 'title-' + (kind || 'x') + '-' + a;
+    return '';
+}
+// حذف ردیف‌های تکراری (اولین نمونه حفظ می‌شود — ترتیب/قدمت ورودی حفظ می‌شود)
+function moviesDedupeRows(rows) {
+    const out = [], seen = {};
+    (rows || []).forEach(function(r) {
+        if (!r) return;
+        const k = _moviesRowKey(r);
+        if (k) {
+            if (seen[k]) {
+                // اگر نسخهٔ بعدی انجام‌شده/حذف‌شده است، وضعیتش را روی نسخهٔ اصلی اعمال کن
+                if (r.done && !seen[k].done) { seen[k].done = true; if (!seen[k].completed_at) seen[k].completed_at = r.completed_at || r.completedAt || null; }
+                if (r.deleted === true && seen[k].deleted !== true) seen[k].deleted = true;
+                return;
+            }
+            seen[k] = r;
+        }
+        out.push(r);
+    });
+    return out;
+}
+// نرمال‌سازی ردیف‌های فیلم/سریال (سرور/کلاینت/cache): سررسید = تاریخ ساخته شدن
+function moviesNormalizeRows(rows) {
+    const ded = moviesDedupeRows(rows);
+    ded.forEach(function(t) {
+        if (!t) return;
+        let ca = t.created_at || t.createdAt || '';
+        if (!ca) {
+            ca = new Date().toISOString();
+            t.created_at = ca;
+        }
+        const dl = _moviesLocalDate(ca);
+        if (dl) t.deadline = dl;
+    });
+    return ded;
+}
+function moviesSaveCache(rows) {
+    try {
+        const clean = moviesNormalizeRows((rows || []).map(function(r) { return Object.assign({}, r); }));
+        localStorage.setItem('movies_cache_v1', JSON.stringify({ rows: clean, ts: Date.now() }));
         const mc = moviesGroupCode();
         if (mc) {
-            localStorage.setItem('net_tasks_cache_' + mc, JSON.stringify(rows || []));
+            // فقط ردیف‌های زنده در net_tasks_cache ذخیره شوند (تومبستون‌ها لازم نیست)
+            const live = clean.filter(function(t) { return t && t.deleted !== true; });
+            localStorage.setItem('net_tasks_cache_' + mc, JSON.stringify(live));
         }
-    } catch(e2) {}
+    } catch(e) {
+        // 🔧 v289.122: قبلاً خطای سهمیهٔ localStorage بی‌صدا رد می‌شد؛ حالا حداقل
+        //   net_tasks_cache را جدا ذخیره کن.
+        try {
+            const mc = moviesGroupCode();
+            if (mc) localStorage.setItem('net_tasks_cache_' + mc, JSON.stringify((rows || []).filter(function(t) { return t && t.deleted !== true; })));
+        } catch(e2) {}
+    }
 }
 function moviesLoadCache() {
     try {
         const c = JSON.parse(localStorage.getItem('movies_cache_v1') || 'null');
-        return (c && c.rows) ? c.rows : null;
+        if (!(c && c.rows)) return null;
+        return moviesNormalizeRows(c.rows);
     } catch(e) { return null; }
+}
+// ترمیم محلیِ آیتم‌های فیلم/سریال در DB_KEY: حذف تکراری‌ها + سررسید = createdAt.
+// کاملاً محلی (بدون شبکه) — در بوت/بازیابی cache صدا زده می‌شود.
+function moviesHealLocalItems() {
+    try {
+        const raw = localStorage.getItem(DB_KEY);
+        if (!raw) return false;
+        const items = JSON.parse(raw);
+        if (!Array.isArray(items)) return false;
+        const mc = moviesGroupCode();
+        const seen = {};
+        const out = [];
+        let changed = false;
+        for (let i = 0; i < items.length; i++) {
+            const x = items[i];
+            const isMvGroup = x && mc && (x.netCode === mc || x.groupId === 'net_' + mc);
+            const isMvKind = x && (x.kind === 'movie' || x.kind === 'tv'
+                || x.netOwner === 'فیلم و سریال (سروری)' || x.netOwner === 'فیلم و سریال (کلاینت)'
+                || x.netOwnerId === 'movies-sync');
+            if (isMvGroup && isMvKind) {
+                const k = _moviesRowKey({ id: x.netId || x.id, title: x.text, kind: x.kind, created_at: x.createdAt, createdAt: x.createdAt, deadline: x.deadline });
+                if (k) {
+                    if (seen[k]) { changed = true; continue; }   // تکراری — حذف
+                    seen[k] = true;
+                }
+                if (x.createdAt) {
+                    const dl = _moviesLocalDate(x.createdAt);
+                    if (x.deadline !== dl) { x.deadline = dl; changed = true; }
+                }
+            }
+            out.push(x);
+        }
+        if (changed) localStorage.setItem(DB_KEY, JSON.stringify(out));
+        return changed;
+    } catch(e) { return false; }
+}
+// بازسازی محلی گروه فیلم از movies_cache_v1 (آفلاین/بدون هیچ درخواست شبکه‌ای)
+function moviesRestoreLocalFromCache() {
+    try {
+        const mc = moviesGroupCode();
+        if (!mc) return false;
+        const rows = moviesLoadCache();
+        if (!rows || !rows.length) return false;
+        let live = rows.filter(function(t) { return t && t.deleted !== true; });
+        if (!live.length) return false;
+        const cacheKey = 'net_tasks_cache_' + mc;
+        try { localStorage.setItem(cacheKey, JSON.stringify(live)); } catch(e) {}
+        const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+        const rebuilt = (typeof netRebuildLocalFromCache === 'function')
+            ? netRebuildLocalFromCache({ code: mc, name: 'فیلم و سریال (شبکه‌ای)' }, items, cacheKey)
+            : items;
+        if (rebuilt.length !== items.length) {
+            localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
+            if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(e) {} }
+            return true;
+        }
+    } catch(e) {}
+    return false;
 }
 
 // 🔧 v289.71: رندر کارت‌های فیلم (مشترک بین سرور و آفلاین)
@@ -43941,7 +44486,9 @@ function moviesRenderCards(rows, body, offline) {
     if (offline) {
         html += '<div style="font-size:10px;color:#FF8F00;padding:4px 8px 8px;">📡 حالت آفلاین — داده از حافظه گوشی (به‌محض وصل شدن اینترنت به‌روز می‌شود).</div>';
     }
-    for (const t of rows) {
+    // 🔧 v289.122: یکتاسازی + سررسید=تاریخ ساخت قبل از رندر
+    const _mrows = moviesNormalizeRows((rows || []).slice());
+    for (const t of _mrows) {
         const p = parseMovieTaskTitle(t.title);
         // 🔧 v289.82: kind را از تسک یا از parse بگیر (parse آیکن 🎬/📺 را تشخیص می‌دهد)
         const _kind = t.kind || p.kind || '';
@@ -43979,8 +44526,9 @@ function moviesRenderCards(rows, body, offline) {
             html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-top:6px;padding:6px 8px;background:#f9f9f9;border-radius:6px;">' + escapeHtml(p.overview) + '</div>';
         }
         // 🔧 v289.71: عکس و لینک در منوی فیلم نمایش داده می‌شوند
+        // 🔧 v289.122: پوستر از کش حافظهٔ گوشی (dataURL) — یک‌بار دانلود، همیشه محلی
         if (p.poster) {
-            html += '<div style="margin-top:6px;text-align:center;"><img src="' + escapeHtml(p.poster) + '" alt="" style="max-width:100%;max-height:200px;border-radius:6px;" loading="lazy"></div>';
+            html += '<div style="margin-top:6px;text-align:center;">' + mediaImgTagHtml(p.poster, 'max-width:100%;max-height:200px;border-radius:6px;display:inline-block;') + '</div>';
         }
         if (p.tmdbUrl || p.imdbUrl) {
             html += '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap;">';
@@ -44157,10 +44705,12 @@ async function moviesFetchFromTmdbClient() {
         let meta = (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1));
         if (genres.length) meta += ' · ' + genres.join('، ');
         rows.push({
-            kind: 'movie', titleEn: titleEn, titleFa: titleFa, meta: '🎬 فیلم · ' + meta,
+            // 🔧 v289.122: tmdbId پایدار + created_at/سررسید=تاریخ ساخت + عنوان تمیز
+            kind: 'movie', tmdbId: m.id ? String(m.id) : '', titleEn: titleEn, titleFa: titleFa, meta: '🎬 فیلم · ' + meta,
             overview: overview, poster: poster,
             tmdbUrl: m.id ? ('https://www.themoviedb.org/movie/' + m.id) : null,
             imdbUrl: it.imdbId ? ('https://www.imdb.com/title/' + it.imdbId + '/') : null,
+            created_at: new Date().toISOString(),
         });
     }
     // پردازش سریال‌ها
@@ -44178,10 +44728,11 @@ async function moviesFetchFromTmdbClient() {
         let meta = (year ? toPersianNumber(String(year)) : '') + ' · ⭐ ' + toPersianNumber(rating.toFixed(1));
         if (genres.length) meta += ' · ' + genres.join('، ');
         rows.push({
-            kind: 'tv', titleEn: titleEn, titleFa: titleFa, meta: '📺 سریال · ' + meta,
+            kind: 'tv', tmdbId: t.id ? String(t.id) : '', titleEn: titleEn, titleFa: titleFa, meta: '📺 سریال · ' + meta,
             overview: overview, poster: poster,
             tmdbUrl: t.id ? ('https://www.themoviedb.org/tv/' + t.id) : null,
             imdbUrl: it.imdbId ? ('https://www.imdb.com/title/' + it.imdbId + '/') : null,
+            created_at: new Date().toISOString(),
         });
     }
     // 🔧 v289.59: cache فقط اگر حداقل یک صفحه موفق بود (anySuccess) و نتیجه خالی
@@ -44218,8 +44769,37 @@ function moviesInjectClientFallbackToGroup(rows) {
     if (!rows || !rows.length) return;
     const mc = moviesGroupCode();
     if (!mc) return;   // uid نیست — نمی‌توانیم گروه per-user بسازیم
-    // تبدیل هر ردیف به قالب متن تسک چندخطی (همان قالب parseMovieTaskTitle)
-    const tasks = rows.map(function(r, i) {
+    // 🔧 v289.122 (الزام کاربر: «فیلم و سریال‌ها تکراری اضافه نشوند و تاریخ
+    //   سررسیدشان تاریخ ساخته شدنشان باشد»):
+    //   ① ردیف‌های کلاینت با tmdbId پایدار یکتا می‌شوند؛ کلید پایدار
+    //      'mv-client-<tmdbId>-<kind>' (نه idx و نه Date.now) → تزریق‌های بعدی
+    //      همان آیتم را به‌روز می‌کنند و آیتم جدید/تکراری نمی‌سازند.
+    //   ② created_at و سررسید آیتم‌های موجود حفظ می‌شود (سررسید = تاریخ ساخت).
+    //   ③ آیتم‌های قبلی که در دریافت فعلی نیستند حذف نمی‌شوند (ادغام).
+    const incoming = moviesDedupeRows(rows.map(function(r) { return Object.assign({}, r); }));
+    const prevByKey = {};
+    const prevCache = moviesLoadCache() || [];
+    prevCache.forEach(function(t) {
+        if (!t) return;
+        const k = _moviesRowKey(t);
+        if (k && !prevByKey[k]) prevByKey[k] = t;
+    });
+    try {
+        const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+        items.forEach(function(x) {
+            if (!x || x.netCode !== mc) return;
+            const k = _moviesRowKey({ id: x.netId || x.id, title: x.text, kind: x.kind, created_at: x.createdAt, createdAt: x.createdAt });
+            if (!k) return;
+            if (!prevByKey[k]) {
+                prevByKey[k] = { id: x.netId || '', title: x.text, kind: x.kind, created_at: x.createdAt || '', done: !!x.done, completed_at: x.completedAt || null };
+            } else {
+                if (!prevByKey[k].created_at && x.createdAt) prevByKey[k].created_at = x.createdAt;
+                if (x.done && !prevByKey[k].done) { prevByKey[k].done = true; prevByKey[k].completed_at = x.completedAt || prevByKey[k].completed_at || null; }
+            }
+        });
+    } catch(e) {}
+    const nowIso = new Date().toISOString();
+    const tasks = incoming.map(function(r, i) {
         const icon = r.kind === 'movie' ? '🎬' : '📺';
         const titleLine = r.titleFa && r.titleEn && r.titleFa !== r.titleEn
             ? (icon + ' ' + r.titleFa + ' (' + r.titleEn + ')')
@@ -44230,36 +44810,47 @@ function moviesInjectClientFallbackToGroup(rows) {
         if (r.poster) lines.push('🖼️ ' + r.poster);
         if (r.tmdbUrl) lines.push('🔗 ' + r.tmdbUrl);
         if (r.imdbUrl) lines.push('🎬 ' + r.imdbUrl);   // خط imdb با «🎬 URL»
-        // کلید پایدار بر اساس tmdb id + kind (تا وقتی سرور آمد، همان آیتم dedup شود)
-        const evKey = 'mv-client-' + (r.id || ('idx' + i)) + '-' + (r.kind || 'movie');
+        const keyPart = r.tmdbId ? String(r.tmdbId)
+            : (String(r.titleEn || r.titleFa || ('idx' + i)).toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 40) || ('idx' + i));
+        const evKey = 'mv-client-' + keyPart + '-' + (r.kind || 'movie');
+        const prev = prevByKey[_moviesRowKey(r)] || null;
+        const ca = (prev && prev.created_at) || r.created_at || nowIso;
+        const dl = _moviesLocalDate(ca);
         return {
-            id: evKey,   // id پایدار — نه Date.now()
+            id: evKey,   // id پایدار بر اساس tmdbId + kind
             title: lines.join('\n'),
-            deadline: null,
-            done: false,
-            completed_at: null,
+            deadline: dl,   // 🔧 v289.122: سررسید = تاریخ ساخته شدن
+            done: !!(prev && prev.done),
+            completed_at: (prev && prev.completed_at) || null,
             cancelled: false, suspended: false, urgent: false, pinned: false,
             deleted: false,
-            subgroup_id: evKey,   // 🔧 v289.89: کلید پایدار برای dedup با سرور
+            subgroup_id: evKey,
             owner_name: 'فیلم و سریال (سروری)',
-            owner_id: 'movies-sync',   // همان owner_id سرور — تا سرور همین آیتم را به‌روزرسانی کند
+            owner_id: 'movies-sync',
             assignee_name: '', assignee_id: '',
             kind: r.kind,
-            persist: true,   // 🔧 v289.89: هرگز پاک نشود (مثل رویدادها)
-            created_at: new Date().toISOString()
+            persist: true,
+            created_at: ca
         };
     });
+    // ادغام با آیتم‌های قبلی که در دریافت فعلی نیستند (بدون تکرار)
+    const seenKeys = {};
+    tasks.forEach(function(t) { const k = _moviesRowKey(t); if (k) seenKeys[k] = true; });
+    const merged = [];
+    prevCache.forEach(function(t) {
+        if (!t || t.deleted === true) return;
+        const k = _moviesRowKey(t);
+        if (!k || seenKeys[k]) return;
+        seenKeys[k] = true;
+        merged.push(t);
+    });
+    const all = merged.concat(tasks);
     // ذخیره در cache گروه (تا netLoadTasks هم بخواند) + تزریق به DB محلی
     try {
-        localStorage.setItem('net_tasks_cache_' + mc, JSON.stringify(tasks));
-        // 🔧 v289.90 (الزام کاربر: «بعد از قطع شدن اتصال به سرور یک بار برنامه
-        //   را رفرش می‌کنم منو فیلم و سریال خالی می‌شود»): cache پنل فیلم
-        //   (movies_cache_v1) را هم پر کن تا در آفلاین، پنل فیلم از همین داده
-        //   نمایش بدهد. قبل از این، فقط net_tasks_cache_* پر می‌شد ولی پنل فیلم
-        //   از movies_cache_v1 می‌خواند → در آفلاین خالی می‌ماند.
-        try { moviesSaveCache(tasks); } catch(eMc) {}
+        localStorage.setItem('net_tasks_cache_' + mc, JSON.stringify(all));
+        try { moviesSaveCache(all); } catch(eMc) {}
         if (typeof netSyncGroupTasks === 'function') {
-            netSyncGroupTasks({ code: mc, name: 'فیلم و سریال (شبکه‌ای)' }, tasks);
+            netSyncGroupTasks({ code: mc, name: 'فیلم و سریال (شبکه‌ای)' }, all);
         }
         // re-render صفحه اصلی اگر کاربر آنجاست
         if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) {
@@ -44282,7 +44873,8 @@ async function moviesRenderFromClientFallback() {
         //   واقعی جایگزین می‌شوند.
         try { moviesInjectClientFallbackToGroup(allRows); } catch(ei) {}
         // فیلتر
-        let rows = allRows;
+        let rows = moviesDedupeRows(allRows.slice());
+        rows.forEach(function(r) { if (!r.deadline) r.deadline = _moviesLocalDate(r.created_at || new Date().toISOString()); });
         if (_moviesFilter !== 'all') {
             rows = rows.filter(r => r.kind === _moviesFilter);
         }
@@ -44329,7 +44921,7 @@ async function moviesRenderFromClientFallback() {
                 html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-top:6px;padding:6px 8px;background:#f9f9f9;border-radius:6px;">' + escapeHtml(r.overview) + '</div>';
             }
             if (r.poster) {
-                html += '<div style="margin-top:6px;text-align:center;"><img src="' + escapeHtml(r.poster) + '" alt="" style="max-width:100%;max-height:200px;border-radius:6px;display:inline-block;" loading="lazy"></div>';
+                html += '<div style="margin-top:6px;text-align:center;">' + mediaImgTagHtml(r.poster, 'max-width:100%;max-height:200px;border-radius:6px;display:inline-block;') + '</div>';
             }
             html += '</div>';
         }
@@ -44379,13 +44971,10 @@ async function moviesRefreshGroupFromClient() {
 let _moviesAutoRefreshTimer = null;
 const MOVIES_AUTOREFRESH_MS = 20 * 60 * 1000;   // ۲۰ دقیقه
 function moviesStartAutoRefresh() {
-    if (_moviesAutoRefreshTimer) return;
-    _moviesAutoRefreshTimer = setInterval(function() {
-        const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
-        if (!sb) return;
-        if (typeof netMyUid !== 'function' || !netMyUid()) return;
-        try { moviesRefreshGroupFromClient(); } catch(e) {}
-    }, MOVIES_AUTOREFRESH_MS);
+    // 🔧 v289.122 (الزام کاربر: «مدام از سرور ... آپدیت نشود»): تایمر خودکار
+    //   فیلم/سریال غیرفعال شد — هرگز interval نمی‌سازد. آپدیت فقط دستی
+    //   (دکمهٔ «آپدیت الآن» → moviesSyncNow) است.
+    moviesStopAutoRefresh();
 }
 function moviesStopAutoRefresh() {
     if (_moviesAutoRefreshTimer) { clearInterval(_moviesAutoRefreshTimer); _moviesAutoRefreshTimer = null; }
@@ -45932,7 +46521,9 @@ function showTaskReportResults(results, criteria) {
             }
             // 🔧 v289.89: برای تسک‌های فیلم/سریال، متن کامل با هایپرلینک و عکس
             const _isMov = (item && (item.netOwner === 'فیلم و سریال (سروری)' || item.netOwner === 'فیلم و سریال (کلاینت)' || item.kind === 'movie' || item.kind === 'tv'));
-            html += _isMov ? drHtml('📝 متن کامل', renderTaskTextHtml(item)) : dr('📝 متن کامل', escapeHtml(item.text));
+            // 🔧 v289.122: تسک اسنوکر/تنیس هم با رندر عکس بازیکنان در گزارش
+            const _isEventMedia = !_isMov && (typeof _isEventMediaTaskText === 'function') && _isEventMediaTaskText(item && item.text);
+            html += (_isMov || _isEventMedia) ? drHtml('📝 متن کامل', renderTaskTextHtml(item)) : dr('📝 متن کامل', escapeHtml(item.text));
             html += dr('📊 حالت', stateLabel);
             html += dr('📁 گروه', escapeHtml(grp ? grp.name : '—'));
             html += dr('📅 ایجاد', toPersianDigits(toJalaliFull(item.createdAt)));
@@ -47876,11 +48467,28 @@ function renderCalendarDayTasks() {
 // ════════════════════════════════════════════════════════════════════
 // سرویس ورکر را ثبت می‌کند و آن را به‌روز نگه می‌دارد.
 // ============ Service Worker Registration ============
+// 🔧 v289.122 (الزام کاربر: «در هنگام لود برنامه مخصوصاً در هنگام تماس تلفنی با
+//   قطع یا اختلال اینترنت برنامه دیر لود میشود»): گارد ضدحلقهٔ رفرش خودکار.
+//   در بوت/نوسان شبکه/تماس تلفنی، پیام‌های RELOAD_PLEASE/controllerchange
+//   می‌توانستند چند بار پشت‌سرهم reload بزنند و هر بار ۳MB+ HTML دوباره لود شود.
+//   هر رفرش خودکار در هر ۲۰ ثانیه حداکثر یک بار (sessionStorage).
+function _swReloadGuardOk(key, minGapMs) {
+    try {
+        const now = Date.now();
+        const last = parseInt(sessionStorage.getItem(key) || '0', 10) || 0;
+        if (now - last < (minGapMs || 20000)) return false;
+        sessionStorage.setItem(key, String(now));
+        return true;
+    } catch(e) { return true; }
+}
 async function registerServiceWorker() {
     if (!('serviceWorker' in navigator)) {
         console.warn('Service Worker not supported');
         return false;
     }
+    // 🔧 v289.122: اگر صفحه بدون کنترلر SW بارگذاری شده (اولین بازدید/نصب تازه)،
+    //   controllerchange ناشی از clients.claim نباید باعث reload بیهوده شود.
+    const _hadControllerAtReg = !!navigator.serviceWorker.controller;
     try {
         // Service Workers require HTTPS or localhost - check protocol
         if (location.protocol !== 'https:' && location.hostname !== 'localhost' && location.hostname !== '127.0.0.1') {
@@ -47923,14 +48531,12 @@ async function registerServiceWorker() {
         // Also listen for controller change (when new SW takes over)
         navigator.serviceWorker.addEventListener('controllerchange', () => {
             console.log('[Page] SW controller changed - reloading to apply updates');
+            // 🔧 v289.122: اولین claim (نصب اولیه) نیازی به reload ندارد — کد صفحه تازه است
+            if (!_hadControllerAtReg) {
+                console.log('[Page] First SW controller claim — skip reload (guard)');
+                return;
+            }
             // Reload to get the new code from the updated SW cache.
-            // This is critical: without the reload, the page runs OLD code
-            // (from the previous SW's cache) even after the new SW activates.
-            // 🔧 اگر در حال ضبط یا ویرایش فرم هستیم، reload را به تعویق بینداز
-            // تا داده‌های کاربر از دست نرود.
-            //    همچنین مسیر isRecording از «reload بعد از ۵ثانیه» (که باز
-            //    ضبط را می‌کشت) به تعویق واقعی با _pendingReload تغییر کرد —
-            //    آپدیت وقتی اعمال می‌شود که ضبط تمام شده باشد.
             if (isRecording) {
                 console.log('[Page] Recording in progress, deferring reload');
                 window._pendingReload = true;
@@ -47940,7 +48546,13 @@ async function registerServiceWorker() {
             const contactFormOpen = document.getElementById('contactFormOverlay') && document.getElementById('contactFormOverlay').classList.contains('active');
             if (taskFormOpen || contactFormOpen) {
                 console.log('[Page] Form open, deferring reload');
-                setTimeout(() => location.reload(), 10000);
+                window._pendingReload = true;
+                return;
+            }
+            // 🔧 v289.122: گارد ضدحلقه
+            if (!_swReloadGuardOk('_swAutoReloadAt', 20000)) {
+                console.log('[Page] Reload guard active — skipping duplicate controllerchange reload');
+                window._pendingReload = true;
                 return;
             }
             window.location.reload();
@@ -48121,6 +48733,12 @@ if ('serviceWorker' in navigator) {
                 window._pendingReload = true;
                 return;
             }
+            // 🔧 v289.122: گارد ضدحلقه — RELOAD_PLEASE تکراری صفحه را پشت‌سرهم رفرش نکند
+            if (!_swReloadGuardOk('_swAutoReloadAt', 20000)) {
+                console.log('[Page] Reload guard active — skipping duplicate RELOAD_PLEASE');
+                window._pendingReload = true;
+                return;
+            }
             window.location.reload();
         }
     });
@@ -48132,6 +48750,8 @@ function checkPendingReload() {
     const taskFormOpen = document.getElementById('modalOverlay') && document.getElementById('modalOverlay').classList.contains('active');
     const contactFormOpen = document.getElementById('contactFormOverlay') && document.getElementById('contactFormOverlay').classList.contains('active');
     if (!taskFormOpen && !contactFormOpen && !isRecording) {
+        // 🔧 v289.122: با گارد ضدحلقه — اگر تازه رفرش شده، منتظر پنجرهٔ بعدی بماند
+        if (!_swReloadGuardOk('_swAutoReloadAt', 20000)) return;
         console.log('[Page] Performing pending reload now');
         window._pendingReload = false;
         window.location.reload();
@@ -48150,7 +48770,16 @@ async function checkAppVersionFresh() {
     if (window._vcheckBusy) return;
     window._vcheckBusy = true;
     try {
-        const res = await fetch('./version.txt?_rc=1', { cache: 'no-store' });
+        // 🔧 v289.122: timeout برای version.txt — در تماس تلفنی/شبکهٔ ناپایدار
+        //   این چک هرگز معلق نمی‌ماند (قبلاً _vcheckBusy برای همیشه true می‌ماند)
+        const _vCtl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+        const _vTid = _vCtl ? setTimeout(function() { try { _vCtl.abort(); } catch(eA) {} }, 3500) : null;
+        let res;
+        try {
+            res = await fetch('./version.txt?_rc=1', { cache: 'no-store', signal: _vCtl ? _vCtl.signal : undefined });
+        } finally {
+            if (_vTid) clearTimeout(_vTid);
+        }
         if (res && res.ok) {
             const fresh = (await res.text()).trim();
             if (fresh && fresh !== APP_VERSION) {
@@ -48169,7 +48798,17 @@ async function checkAppVersionFresh() {
                 try { sessionStorage.setItem('_vcheckReloadAt', String(Date.now())); } catch(e) {}
                 // ۲.۵ ثانیه به SW فرصت بده کش را پر کند؛ RELOAD_PLEASE اگر
                 // برسد زودتر رفرش می‌کند — این فقط تور نجات است.
-                setTimeout(function() { window.location.reload(); }, 2500);
+                // 🔧 v289.122: با گارد ضدحلقهٔ رفرش
+                setTimeout(function() {
+                    try {
+                        if (isRecording || (document.getElementById('modalOverlay') && document.getElementById('modalOverlay').classList.contains('active')) || (document.getElementById('contactFormOverlay') && document.getElementById('contactFormOverlay').classList.contains('active'))) {
+                            window._pendingReload = true;
+                            return;
+                        }
+                    } catch(eF) {}
+                    if (!_swReloadGuardOk('_swAutoReloadAt', 20000)) return;
+                    window.location.reload();
+                }, 2500);
             }
         }
     } catch(e) { /* آفلاین — نادیده */ }
