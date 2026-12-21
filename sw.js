@@ -72,7 +72,8 @@
 //   (۴) گارد ضدحلقهٔ reload سمت SW: RELOAD_PLEASE حداکثر هر ۱۵ ثانیه و فقط هنگام تغییر واقعی نسخه.
 //   (۵) کش تصویر زمان‌اجرا (yadavar-img-cache-v1) برای پوستر فیلم/سریال و عکس بازیکنان اسنوکر/تنیس (image.tmdb.org / themoviedb.org / thesportsdb.com / r2.thesportsdb.com / media.api-sports.io) —
 //       cache-first + پاسخ‌های opaque مجاز + prune (۱۶۰ مورد) + حفظ در activate تا آفلاین/تماس تلفنی تصاویر از حافظهٔ گوشی بیایند.
-const CACHE_NAME = 'yadavar-cache-v289122';
+// 🔧 v289.123: bump — ۴ اصلاح درخواستی کاربر: جلوگیری از صفرشدن کل داده در اجرای اول (migrateItem/shield/setDB guard/بکاپ خودکار/بوت امن/بازیابی جدیدترین بکاپ)، نرمال‌سازی کندل‌های مسطح RPC برای نمودارهای بازار (gmNormalizeKlines)، حفظ و بازسازی تسک‌های گروه‌های شبکه‌ای دستی کاربر در قطعی سرور (تعمیم همهٔ سپرها/cache به همهٔ netCodeها)، و رسم رنگ‌های ابر/برف/باران برای همهٔ دنیا روی نقشهٔ هواشناسی (گرید جهانی ۱۲×۲۰ با یک درخواست). جزئیات در changelog HTML و BEHAVIOR-SPEC.md.
+const CACHE_NAME = 'yadavar-cache-v289123';
 const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
 const SW_NET_TIMEOUT_MS = 5000;
 const SW_VERSION_TIMEOUT_MS = 3000;

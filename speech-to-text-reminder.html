@@ -13752,8 +13752,40 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //      throttle، گارد ضدحلقهٔ reload سمت SW و صفحه (sessionStorage ۲۰s)،
 //      timeout در checkAppVersionFresh، و کش تصویر زمان‌اجرای SW
 //      (yadavar-img-cache-v1 با حفظ در activate).
+// ✨ v289.123-2026-12-20 — ۴ اصلاح درخواستی کاربر (رفع ریشه‌ای، بدون حذف رفتار سالم):
+//   ۱) «در اجرای اول برنامه قبل کل اطلاعات برنامه صفر شد»: migrateItem دیگر هیچ
+//      شیء تسکی را null نمی‌کند (فقط فیلد ناقص را امن پر می‌کند) + تور ایمنی در
+//      migrateItemsSchema (ورودی غیرخالی → خروجی هرگز خالی) + autoMigrateDatabase
+//      اگر مهاجرت تعداد را کم کند متوقف و از دادهٔ خام snapshot در IDB می‌گیرد.
+//      setDB هرگز اجازهٔ بازنویسی آرایهٔ خالی روی DB غیرخالی را بدون allowEmpty
+//      نمی‌دهد (مسیرهای حذف عمدی allowEmpty دارند) + هر نوشتن معتبر در IDB backup
+//      (main) و به‌صورت debounce در OPFS ذخیره می‌شود. در بوت، initOPFS و
+//      restoreDataIfEmpty قبل از هر مهاجرت اجرا می‌شود و جدیدترین بکاپ از میان
+//      OPFS/IDB/فایل (با احترام به خالی‌بودن عمدی) بازیابی می‌شود. ریست کارخانه و
+//      نصب اکانت خام بکاپ‌های خودکار را هم خالی می‌کنند. getDB/setDB سپر بازگردانی
+//      را برای همهٔ گروه‌های شبکه‌ای (نه فقط سیستمی) اعمال می‌کنند.
+//   ۲) «کندل‌های نمودارها خراب است»: ریشه — خروجی RPC بازار آرایهٔ مسطح
+//      [t,o,h,l,c,...] بود ولی drawGmCandles آرایهٔ تودرتو می‌خواست → NaN. تابع
+//      gmNormalizeKlines هر سه شکل (مسطح/تودرتو/شیء)، ثانیه یا میلی‌ثانیه و
+//      ردیف‌های نامعتبر را نرمال می‌کند؛ در تبدیل RPC، هر دو نوشتن cache، رندر
+//      و خود drawGmCandles استفاده شد. نمودار خالی پیام «بدون دادهٔ کندل» نشان
+//      می‌دهد. (دادهٔ کش قبلی هم موقع رندر نرمال می‌شود.)
+//   ۳) «تسک‌های گروه‌های شبکه‌ای که کاربر می‌سازد در زمان قطع اتصال ناپدید هستند»:
+//      همهٔ سپرها/بازسازی cache/خودترمیمی که قبلاً فقط برای EVSRV/MVSRV بود به
+//      «همهٔ» گروه‌های دارای netCode (گروه‌های دستی کاربر هم) تعمیم یافت:
+//      getDB، setDB، netRebuildLocalFromCache، netRebuildAllSysGroupsFromCache،
+//      netLoadTasks (آفلاین/خطا/catch/سرور)، netSyncGroupTasks (پیش‌از‌سینک، پاسخ
+//      خالی/همه-tombstone، حذف orphan فقط با tombstone صریح t.deleted===true،
+//      حفاظت cache بعد از حذف همه) و netLoadTasksAll. «حذف همه» در گروه شبکه‌ای
+//      دستی هم مثل سیستمی cache را پاک، مهر ۹۰ثانیه، tombstone/pendDel سرور و
+//      سپر موقت را اعمال می‌کند.
+//   ۴) «رنگ‌های ابر و برف و باران در نقشه هواشناسی را برای همه دنیا رسم کن»:
+//      گرید محلی ۱۰×۱۲ حول موقعیت انتخابی به گرید جهانی ۱۲×۲۰ = ۲۴۰ نقطه
+//      (عرض ۸۰- تا ۸۰+، طول ۱۸۰- تا ۱۸۰+) با یک fetch Open-Meteo و bounds کل
+//      دنیا تغییر کرد؛ رنگ‌های پررنگ باران/برف/ابر v289.122 حفظ شد و راهنما/خلاصه
+//      شمارش ابر و «پوشش جهانی» را نشان می‌دهد.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.122-2026-12-20-fix-maps-movies-photos-scroll-boot';
+const APP_VERSION = 'v289.123-2026-12-20-fix-datawipe-candles-nettasks-worldwx';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -14637,13 +14669,16 @@ function getDB() {
         //   را بلافاصله بازسازی می‌کند و کاربر «حذف نمی‌شوند» را می‌بیند.
         if (!_sysNetClearAllInProgress) {
         try {
+            // 🔧 v289.123 (الزام کاربر: «تسک‌های گروه‌های شبکه‌ای که کاربر می‌سازد
+            //   در زمان قطع اتصال به سرور ناپدید هستند»): سپر نمایش برای «همهٔ»
+            //   گروه‌های شبکه‌ای (هم گروه‌های دستیِ کاربر با netCode دلخواه و هم
+            //   EVSRV/MVSRV) فعال است — نه فقط گروه‌های سیستمی. قبلاً گروه دستی
+            //   از این بازسازی محروم بود و با هر پاک‌شدن محلی ناپدید می‌ماند.
             const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
-            const sysGroups = groups.filter(function(g) {
-                if (!g || !g.netCode) return false;
-                const c = String(g.netCode);
-                return c.indexOf('EVSRV-') === 0 || c === 'EVSRV' || c.indexOf('MVSRV-') === 0 || c === 'MVSRV';
+            const netGroups = groups.filter(function(g) {
+                return !!(g && g.netCode);
             });
-            if (sysGroups.length) {
+            if (netGroups.length) {
                 const existingByNet = {};
                 items.forEach(function(x) { if (x && x.netId && x.netCode) existingByNet[x.netCode + '|' + x.netId] = true; });
                 const _pendDel = (typeof netPendLoad === 'function') ? netPendLoad() : [];
@@ -14652,7 +14687,7 @@ function getDB() {
                     _pendDel.forEach(function(p) { if (p && p.kind === 'del' && p.netId) _delIds[p.netId] = true; });
                 }
                 let added = 0;
-                sysGroups.forEach(function(g) {
+                netGroups.forEach(function(g) {
                     const cacheKey = 'net_tasks_cache_' + g.netCode;
                     const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
                     if (!Array.isArray(cached) || !cached.length) return;
@@ -14723,14 +14758,20 @@ function getDB() {
 // مهاجرت یک تسک به ساختار فعلی
 // تمام فیلدهای جدید با مقدار پیش‌فرض پر می‌شوند
 function migrateItem(item) {
-    if (!item || !item.id || !item.text || !item.createdAt || !item.deadline) return null;
-
-    // 🔧 شروع با فیلدهای ضروری
+    // 🔧 v289.123 (الزام کاربر: «در اجرای اول برنامه قبل کل اطلاعات برنامه صفر
+    //   شد بدترین اتفاق برای یک برنامه است»): ریشه — همین خط اول قبلاً هر
+    //   آیتمی را که deadline/text/createdAt/id نداشت null برمی‌گرداند و
+    //   migrateItemsSchema آن را حذف می‌کرد و autoMigrateDatabase نتیجه را
+    //   روی DB_KEY می‌نوشت (مثلاً تسک‌های شبکه‌ای با deadline=null یا دادهٔ
+    //   ناقص) → کل داده‌ها صفر می‌شد. حالا هیچ آیتم شیئی‌ای حذف نمی‌شود؛
+    //   فقط فیلدهای ناقص با مقدار امن پر می‌شوند.
+    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
+    const _hasId = item.id != null && String(item.id) !== '';
     const out = {
-        id: String(item.id),
-        text: String(item.text),
-        createdAt: String(item.createdAt),
-        deadline: String(item.deadline),
+        id: _hasId ? String(item.id) : ('mig_' + Date.now() + '_' + Math.floor(Math.random() * 1000000)),
+        text: item.text != null ? String(item.text) : '',
+        createdAt: item.createdAt ? String(item.createdAt) : new Date().toISOString(),
+        deadline: item.deadline != null ? String(item.deadline) : null,
         done: !!item.done,
         groupId: item.groupId ? String(item.groupId) : 'all',
     };
@@ -14883,6 +14924,14 @@ function migrateItemsSchema(rawItems, validGroupIds) {
     const normalized = rawItems
         .map(item => migrateItem(item))
         .filter(item => item !== null);
+    // 🔧 v289.123 (الزام کاربر: «قبل کل اطلاعات برنامه صفر شد»): تور ایمنی —
+    //   اگر به هر دلیلی ورودی غیرخالی بود ولی خروجی مهاجرت خالی شد، هرگز []
+    //   برنگردان (وگرنه autoMigrateDatabase روی DB_KEY می‌نویسد و همه صفر
+    //   می‌شود). دادهٔ خام حفظ می‌شود.
+    if (rawItems.length > 0 && normalized.length === 0) {
+        console.warn('[migrateItemsSchema] v289.123: migration produced empty list — keeping raw items');
+        return rawItems.filter(function(x) { return x && typeof x === 'object'; });
+    }
 
     // Pass 2: اعتبارسنجی parentId — اگر والد وجود ندارد، فرزند مستقل می‌شود
     const validIds = new Set(normalized.map(i => i.id));
@@ -15051,9 +15100,18 @@ function autoMigrateDatabase() {
         const newItems = migrateItemsSchema(oldItems, validGroupIds);
 
         // بررسی آیا تغییری ایجاد شده
-        if (newItems.length !== oldItems.length) {
-            changed = true;
-            log.push('Items count changed: ' + oldItems.length + ' → ' + newItems.length);
+        if (newItems.length < oldItems.length) {
+            // 🔧 v289.123 (الزام کاربر: «کل اطلاعات برنامه صفر شد»): هرگز
+            //   اجازه نده مهاجرت تعداد تسک‌ها را کم کند — دادهٔ خام دست‌نخورده
+            //   می‌ماند و هیچ نوشتنی روی DB_KEY انجام نمی‌شود.
+            console.warn('[AutoMigrate] v289.123: aborted — items would shrink ' + oldItems.length + ' → ' + newItems.length);
+            changed = false;   // هرگز روی DB_KEY نوشته نشود
+        } else if (newItems.length !== oldItems.length) {
+            // تعداد باید برابر باشد (migrateItem دیگر null برنمی‌گرداند)؛
+            // شاخهٔ بالا محافظ است. اینجا فقط تغییرات ساختاری را تشخیص می‌دهیم.
+            for (let i = 0; i < oldItems.length; i++) {
+                if (JSON.stringify(oldItems[i]) !== JSON.stringify(newItems[i])) { changed = true; log.push('Item structure changed: ' + oldItems[i].id); break; }
+            }
         } else {
             // بررسی دقیق‌تر: آیا هر آیتم همان ساختار را دارد؟
             for (let i = 0; i < oldItems.length; i++) {
@@ -15068,6 +15126,9 @@ function autoMigrateDatabase() {
         }
 
         if (changed) {
+            // 🔧 v289.123: قبل از هر نوشتن مهاجرت، نسخهٔ خام قدیمی را در بکاپ
+            //   IDB نگه دار تا در بدترین حالت هم قابل بازگردانی باشد.
+            try { saveBackupToIDB(oldItems, getGroups()); } catch(_eSnapMig) {}
             setDB(newItems);
         }
     }
@@ -15107,8 +15168,30 @@ function autoMigrateDatabase() {
         console.log('[AutoMigrate] Database up to date — no migration needed');
     }
 }
-function setDB(items) {
+// 🔧 v289.123 (الزام کاربر: «در اجرای اول برنامه قبل کل اطلاعات برنامه صفر
+//   شد بدترین اتفاق برای یک برنامه است»):
+//   سه لایهٔ محافظت:
+//   ① migrateItem هرگز آیتم را null نمی‌کند (فقط فیلد ناقص را پر می‌کند) و
+//      migrateItemsSchema هم تور ایمنی دارد.
+//   ② setDB هرگز اجازه نمی‌دهد یک آرایهٔ خالی، دیتابیس غیرخالی قبلی را
+//      بازنویسی کند — مگر مسیرهای صریح کاربر (حذف آخرین تسک، حذف گروه،
+//      حذف همهٔ تسک‌ها، جایگزینی بک‌آپ) که opts.allowEmpty می‌دهند.
+//   ③ هر نوشتن معتبر، هم در IDB backup (کلید main) و هم (با تأخیر کوتاه)
+//      در OPFS ذخیره می‌شود؛ و در بوت قبل از هر مهاجرت، اگر localStorage
+//      خالی بود از OPFS/IDB بازیابی خودکار انجام می‌شود.
+let _dbAllowEmptyWrite = false;
+let _dbBackupSaveTimer = null;
+function setDB(items, opts) {
     try {
+        const _allowEmpty = !!(opts && opts.allowEmpty) || _dbAllowEmptyWrite;
+        if (Array.isArray(items) && items.length === 0 && !_allowEmpty) {
+            let _prev = null;
+            try { _prev = JSON.parse(localStorage.getItem(DB_KEY) || '[]'); } catch(_ePrev) {}
+            if (Array.isArray(_prev) && _prev.length > 0) {
+                console.error('[setDB] v289.123: blocked accidental empty overwrite (' + _prev.length + ' existing items)');
+                return false;
+            }
+        }
         // 🔧 v289.93 (الزام کاربر: «هنوز منو و گروه فیلم و سریال با قطع نت و قطع
         //   اتصال به سرور و هر کوفت و زهر ماری صفر می‌شود و در حافظه محلی نیست»):
         //   سپر مطلقِ پایین‌ترین سطح — قبل از هر نوشتن، آیتم‌های سیستمیِ شبکه‌ای
@@ -15139,9 +15222,8 @@ function setDB(items) {
                     const _merged = items.slice();
                     _old.forEach(function(x) {
                         if (!x || !x.netId || !x.netCode) return;
-                        const _c = String(x.netCode);
-                        const _isSys = (_c.indexOf('EVSRV-') === 0 || _c === 'EVSRV' || _c.indexOf('MVSRV-') === 0 || _c === 'MVSRV');
-                        if (!_isSys) return;
+                        // 🔧 v289.123: سپر بازگردانی برای همهٔ گروه‌های شبکه‌ای
+                        //   (از جمله گروه‌هایی که کاربر خودش ساخته) فعال است.
                         // اگر در items جدید نیست و tombstone صریح ندارد → بازگردان
                         if (!_newIdsByNet[x.netId] && !_delIds[x.netId]) {
                             _merged.push(x);
@@ -15165,9 +15247,33 @@ function setDB(items) {
         // localStorage, not IDB, so a slow IDB write doesn't affect UX.
         // If idbBulkPutReminders fails, it logs a warning but doesn't break.
         try { idbBulkPutReminders(items); } catch(e) { console.warn('[setDB] IDB mirror failed:', e.message); }
+        // 🔧 v289.123: پشتیبان‌گیری خودکار در هر نوشتن (IDB فوری + OPFS با
+        //   تأخیر ۳۰۰ms تا نوشتن‌های پشت‌سرهم سریع ادغام شوند).
+        try {
+            const _bkGroups = (typeof getGroups === 'function') ? getGroups() : [];
+            if (typeof saveBackupToIDB === 'function') saveBackupToIDB(items, _bkGroups);
+            if (_dbBackupSaveTimer) { clearTimeout(_dbBackupSaveTimer); _dbBackupSaveTimer = null; }
+            if (_allowEmpty && items.length === 0) {
+                // 🔧 v289.123: پاک‌سازی عمدی (آخرین تسک/همهٔ تسک‌ها) → بکاپ
+                //   OPFS هم فوراً خالی نوشته شود تا بوت بعدی داده را زنده نکند.
+                if (typeof autoSaveToFile === 'function') autoSaveToFile(items, _bkGroups);
+            } else {
+                _dbBackupSaveTimer = setTimeout(function() {
+                    _dbBackupSaveTimer = null;
+                    try {
+                        const _latest = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
+                        if (Array.isArray(_latest) && typeof autoSaveToFile === 'function') {
+                            autoSaveToFile(_latest, (typeof getGroups === 'function') ? getGroups() : []);
+                        }
+                    } catch(_eAutoBk) {}
+                }, 300);
+            }
+        } catch(_eBk) { console.warn('[setDB] backup failed:', _eBk && _eBk.message); }
+        return true;
     } catch(e) {
         console.error('[setDB] ✗ DB write error:', e.message);
         showToast('خطا در ذخیره‌سازی: ' + e.message);
+        return false;
     }
 }
 
@@ -15555,73 +15661,85 @@ async function restoreDataIfEmpty() {
     const items = getDB();
     if (items.length > 0) return false; // localStorage has data, no need to restore
 
-    // 1. Try OPFS first (fully automatic — no user gesture, no prompt)
-    const opfsData = await readFromOPFS();
-    if (opfsData && opfsData.items && opfsData.items.length > 0) {
-        console.log(`[Restore] Found OPFS backup with ${opfsData.items.length} items. Restoring silently...`);
-        localStorage.setItem(DB_KEY, JSON.stringify(opfsData.items));
-        if (opfsData.groups && opfsData.groups.length > 0) {
-            const currentGroups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
-            const existingIds = new Set(currentGroups.map(g => g.id));
-            const newGroups = opfsData.groups.filter(g => !existingIds.has(g.id));
-            if (newGroups.length > 0) {
-                localStorage.setItem(GROUPS_KEY, JSON.stringify([...currentGroups, ...newGroups]));
-            }
+    // 🔧 v289.123 (بوت امن): به‌جای اولویت کورکورانهٔ OPFS، «جدیدترین»
+    //   بکاپ از میان OPFS / IDB / فایل انتخاب می‌شود. اگر جدیدترین بکاپ
+    //   عمداً خالی باشد (کاربر همهٔ تسک‌ها را حذف کرده) هرگز بکاپ قدیمی‌تر
+    //   را برنمی‌گردانیم — وگرنه داده‌های حذف‌شده دوباره ظاهر می‌شوند.
+    const candidates = [];
+    try {
+        const opfsData = await readFromOPFS();
+        if (opfsData && Array.isArray(opfsData.items)) {
+            candidates.push({ src: 'OPFS', data: opfsData, at: Date.parse(opfsData.exportedAt || opfsData.savedAt || '') || 0 });
         }
-        idbBulkPutReminders(opfsData.items);
-        saveBackupToIDB(opfsData.items, getGroups());
-        return true; // restored silently — no toast, no prompt
-    }
-
-    // 2. Try IndexedDB backup
-    const backup = await restoreBackupFromIDB();
-    if (backup && backup.items && backup.items.length > 0) {
-        console.log(`[Restore] Found IDB backup with ${backup.items.length} items. Restoring silently...`);
-        localStorage.setItem(DB_KEY, JSON.stringify(backup.items));
-        if (backup.groups && backup.groups.length > 0) {
-            const currentGroups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
-            const existingIds = new Set(currentGroups.map(g => g.id));
-            const newGroups = backup.groups.filter(g => !existingIds.has(g.id));
-            if (newGroups.length > 0) {
-                localStorage.setItem(GROUPS_KEY, JSON.stringify([...currentGroups, ...newGroups]));
-            }
+    } catch(e) {}
+    try {
+        const backup = await restoreBackupFromIDB();
+        if (backup && Array.isArray(backup.items)) {
+            candidates.push({ src: 'IDB', data: backup, at: Date.parse(backup.savedAt || backup.exportedAt || '') || 0 });
         }
-        idbBulkPutReminders(backup.items);
-        saveBackupToIDB(backup.items, getGroups());
-        return true; // restored silently — no toast, no prompt
-    }
-
-    // 3. Try File System Access API file (if handle is available from IDB)
+    } catch(e) {}
     if (_yadavarFileHandle) {
         try {
             const file = await _yadavarFileHandle.getFile();
             const text = await file.text();
             const data = JSON.parse(text);
-            if (data.items && data.items.length > 0) {
-                console.log(`[Restore] Found file backup with ${data.items.length} items. Restoring silently...`);
-                localStorage.setItem(DB_KEY, JSON.stringify(data.items));
-                if (data.groups && data.groups.length > 0) {
-                    const currentGroups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
-                    const existingIds = new Set(currentGroups.map(g => g.id));
-                    const newGroups = data.groups.filter(g => !existingIds.has(g.id));
-                    if (newGroups.length > 0) {
-                        localStorage.setItem(GROUPS_KEY, JSON.stringify([...currentGroups, ...newGroups]));
-                    }
-                }
-                idbBulkPutReminders(data.items);
-                saveBackupToIDB(data.items, getGroups());
-                return true; // restored silently
+            if (data && Array.isArray(data.items)) {
+                candidates.push({ src: 'File', data: data, at: Date.parse(data.exportedAt || data.savedAt || '') || 0 });
             }
         } catch(e) {
             console.warn('[Restore] File restore failed:', e.message);
         }
     }
+    if (!candidates.length) {
+        console.log('[Restore] No backup found in OPFS, IDB, or file. Starting fresh.');
+        return false;
+    }
+    candidates.sort(function(a, b) { return b.at - a.at; });
+    const best = candidates[0];
+    if (!best.data.items || best.data.items.length === 0) {
+        console.log('[Restore] Newest backup (' + best.src + ') is intentionally empty — starting fresh.');
+        return false;
+    }
+    console.log('[Restore] Found ' + best.src + ' backup with ' + best.data.items.length + ' items. Restoring silently...');
+    localStorage.setItem(DB_KEY, JSON.stringify(best.data.items));
+    if (best.data.groups && best.data.groups.length > 0) {
+        const currentGroups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
+        const existingIds = new Set(currentGroups.map(g => g.id));
+        const newGroups = best.data.groups.filter(g => !existingIds.has(g.id));
+        if (newGroups.length > 0) {
+            localStorage.setItem(GROUPS_KEY, JSON.stringify([...currentGroups, ...newGroups]));
+        }
+    }
+    try { idbBulkPutReminders(best.data.items); } catch(e) {}
+    try { saveBackupToIDB(best.data.items, getGroups()); } catch(e) {}
+    return true;
+}
 
-    // All automatic sources failed — no data found.
-    // Do NOT show any prompt or toast (user said: "نه نمایش دهد نه شاخهای بخواهد")
-    // The user can manually use 📥 import if they have a backup file.
-    console.log('[Restore] No backup found in OPFS, IDB, or file. Starting fresh.');
-    return false;
+// 🔧 v289.123 (بوت امن): هنگام «صفر کردن عمدی برنامه» (ریست کارخانه یا
+//   نصب اکانت خام) بکاپ‌های خودکار IDB/OPFS هم باید خالی/حذف شوند وگرنه
+//   بوت بعدی restoreDataIfEmpty داده‌های قبلی را «بازیابی» می‌کند و
+//   برنامهٔ صفرشده دوباره پر به نظر می‌رسد.
+async function clearBackupStoresForReset() {
+    try { if (_dbBackupSaveTimer) { clearTimeout(_dbBackupSaveTimer); _dbBackupSaveTimer = null; } } catch(e) {}
+    try { if (_autoSaveTimer) { clearTimeout(_autoSaveTimer); _autoSaveTimer = null; } } catch(e) {}
+    try {
+        const ok = await initOPFS();
+        if (ok) await writeToOPFS(JSON.stringify({ version: 3, exportedAt: new Date().toISOString(), items: [], groups: [] }));
+    } catch(e) {}
+    try {
+        if (idbAvailable()) {
+            const db = await openIDB();
+            await new Promise(function(resolve) {
+                try {
+                    const tx = db.transaction([STORE_BACKUP], 'readwrite');
+                    tx.objectStore(STORE_BACKUP).delete('main');
+                    tx.oncomplete = function() { resolve(); };
+                    tx.onerror = function() { resolve(); };
+                    tx.onabort = function() { resolve(); };
+                } catch(e) { resolve(); }
+            });
+        }
+    } catch(e) {}
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -17835,7 +17953,8 @@ function chooseDeleteTasks() {
     // 1. Delete all tasks in the group
     let items = getDB();
     items = items.filter(i => i.groupId !== targetId);
-    setDB(items);
+    // 🔧 v289.123: حذف عمدی همهٔ تسک‌های گروه (حتی اگر آخرین تسک‌ها باشند)
+    setDB(items, { allowEmpty: true });
     // 2. Delete the group itself
     deleteGroupRecord(targetId);
     // 3. Reset flow state
@@ -18089,7 +18208,8 @@ async function executeClearAllTasks() {
         //   بدون مشکل populate کند.
         _sysNetClearAllInProgress = true;
         try {
-            setDB(newDb);
+            // 🔧 v289.123: پاک‌سازی عمدی گروه → مجاز به نوشتن آرایهٔ خالی
+            setDB(newDb, { allowEmpty: true });
             // cache محلی را هم پاک کن تا محتوای تازه جایگزین شود (نه cache قدیمی)
             try { localStorage.removeItem('net_tasks_cache_' + nc); } catch(_eCc) {}
             // 🔧 v289.99 (الزام کاربر: «فیلم و سریال از حافظهٔ موقت برنگردد، از
@@ -18239,7 +18359,29 @@ async function executeClearAllTasks() {
         if (isNetGroup && i.netCode === nc) return false;
         return true;
     });
-    setDB(newDb);
+    // 🔧 v289.123 (الزام کاربر: «تسک‌های گروه‌های شبکه‌ای که کاربر می‌سازد ... ناپدید
+    //   هستند»): حذف عمدی «همهٔ تسک‌ها» در گروه شبکه‌ای دستی هم باید مثل گروه‌های
+    //   سیستمی رفتار کند تا سپرهای تازه (getDB/setDB/cache) تسک‌های حذف‌شده را
+    //   فوراً برنگردانند: cache پاک، مهر حذف ثبت، tombstone و pendDel برای سرور.
+    const _isManualNetClear = !!(nc && typeof nc === 'string' && !isNetGroup);
+    if (_isManualNetClear) {
+        try { localStorage.removeItem('net_tasks_cache_' + nc); } catch(_eCcM) {}
+        try { localStorage.setItem('_sysNetClearedAt_' + nc, String(Date.now())); } catch(_eCaM) {}
+        tasks.forEach(function(t) {
+            if (!t || !t.netId) return;
+            try { netPendAdd({ kind: 'del', netId: t.netId, code: nc }); } catch(_ePm) {}
+            if (NET_STATE.sb && typeof NET_STATE.sb.from === 'function') {
+                try {
+                    NET_STATE.sb.from('net_tasks').update({ deleted: true, updated_at: new Date().toISOString() }).eq('id', t.netId)
+                        .then(function(r) { if (r && !r.error) { try { netPendRemove('del', t.netId); } catch(_ePr) {} } })
+                        .catch(function() {});
+                } catch(_ePm2) {}
+            }
+        });
+    }
+    // 🔧 v289.123: حذف عمدی همهٔ تسک‌های گروه → مجاز به نوشتن آرایهٔ خالی
+    if (_isManualNetClear) _sysNetClearAllInProgress = true;
+    try { setDB(newDb, { allowEmpty: true }); } finally { if (_isManualNetClear) _sysNetClearAllInProgress = false; }
     let _rescuedMsg = '';
     if (isNetGroup) {
         const _rescued = (typeof rebuildSysNetGroupAfterDelete === 'function')
@@ -21940,7 +22082,8 @@ function deleteItem(id) {
     if (!confirm(msg)) return;
     if (item && item.netId) netDeleteTask(item.netId);   // BA-240: حذف از شبکه هم
     let newItems = items.filter(i => i.id !== id && i.parentId !== id);
-    setDB(newItems);
+    // 🔧 v289.123: حذف عمدی آخرین تسک → مجاز به نوشتن آرایهٔ خالی
+    setDB(newItems, { allowEmpty: true });
     // 🔧 حفظ موقعیت اسکرول — صفحه نپرد
     var savedScrollY = window.scrollY;
     expandedId = null;
@@ -22334,7 +22477,8 @@ function importDatabase() {
                         const allGroupIds = new Set(allGroups.map(g => g.id));
                         const fixedItems = migrateItemsSchema(normalizedItems, allGroupIds);
 
-                        setDB(fixedItems);
+                        // 🔧 v289.123: allowEmpty — جایگزینی عمدی بک‌آپ حتی اگر بک‌آپ خالی باشد
+                        setDB(fixedItems, { allowEmpty: true });
                         clearSentNotificationsFor(fixedItems);
 
                         // 3. 🔧 جایگزینی کامل contacts — حتی اگر بک‌آپ خالی باشد
@@ -31515,6 +31659,8 @@ async function factoryResetExecute() {
     try { ghStopPoll(); } catch(e) {}
     try { netStopGroupPoll(); } catch(e) {}
     try { netVoiceLeave(true); } catch(e) {}
+    // 🔧 v289.123: بکاپ‌های خودکار هم خالی شوند تا بوت بعدی دادهٔ قبلی را برنگرداند
+    try { await clearBackupStoresForReset(); } catch(e) {}
     // ۲) پاک‌سازی همهٔ localStorage
     try {
         // کلیدهای شناخته‌شده
@@ -32082,7 +32228,8 @@ async function netLoadTasks(overrideCode) {
             const cacheKey = 'net_tasks_cache_' + g.code;
             const cached = localStorage.getItem(cacheKey);
             const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
-            const _isSysNet = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+            // 🔧 v289.123: همهٔ گروه‌های شبکه‌ای (دستی + سیستمی) — نه فقط EVSRV/MVSRV
+            const _isSysNet = (typeof g.code === 'string') && !!g.code;
             if (cached) {
                 const cd = JSON.parse(cached);
                 const _pd = netPendLoad().filter(function(p) { return p.kind === 'del'; }).map(function(p) { return p.netId; });
@@ -32123,7 +32270,8 @@ async function netLoadTasks(overrideCode) {
             NET_STATE.tasks = (r.data || []).filter(function(t) { return !t.deleted && _pd.indexOf(t.id) < 0; });
             // 🔧 v289.94-۲: cache را فقط با ردیف‌های !deleted پر کن — نه همهٔ r.data.
             const _liveOnly = (r.data || []).filter(function(t) { return t && t.deleted !== true; });
-            const _isSysNet = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+            // 🔧 v289.123: همهٔ گروه‌های شبکه‌ای (دستی + سیستمی) — نه فقط EVSRV/MVSRV
+            const _isSysNet = (typeof g.code === 'string') && !!g.code;
             // 🔧 v289.95 (الزام کاربر: «اتوماتیک آمدن سرچ‌های جدید ... درست کن»):
             //   وقتی همهٔ ردیف‌های سرور deleted=true هستند (کاربر «حذف همه» زده و
             //   سرچ تازه در حال بارگذاری است)، cache محلی را بازنویسی نکن — وگرنه
@@ -32150,7 +32298,8 @@ async function netLoadTasks(overrideCode) {
             // 🔧 v289.80: اگر cache نیست ولی آیتم محلی هست، آن‌ها را حفظ کن + رندر.
             const cached = localStorage.getItem(cacheKey);
             const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
-            const _isSysNetErr = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+            // 🔧 v289.123: همهٔ گروه‌های شبکه‌ای (دستی + سیستمی)
+            const _isSysNetErr = (typeof g.code === 'string') && !!g.code;
             if (cached) {
                 try {
                     const cd = JSON.parse(cached);
@@ -32188,7 +32337,8 @@ async function netLoadTasks(overrideCode) {
         // 🔧 v289.80: اگر cache نیست ولی آیتم محلی هست، آن‌ها را حفظ کن + رندر.
         const cached = localStorage.getItem(cacheKey);
         const items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
-        const _isSysNetCatch = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+        // 🔧 v289.123: همهٔ گروه‌های شبکه‌ای (دستی + سیستمی)
+        const _isSysNetCatch = (typeof g.code === 'string') && !!g.code;
         if (cached) {
             try {
                 const cd = JSON.parse(cached);
@@ -32732,15 +32882,32 @@ function netMirror12hPast(t) {
 function netRebuildLocalFromCache(g, items, cacheKey) {
     try {
         if (!g || !g.code) return items;
-        const _isSys = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
-        if (!_isSys) return items;
+        // 🔧 v289.123 (مهار ریشه‌ای کشف‌شده در تست واقعی): این تابع قبلاً آیتم‌ها را
+        //   «درجا» (push روی همان آرایه) تغییر می‌داد؛ در نتیجه همهٔ فراخوان‌ها که
+        //   بعدش `if (rebuilt.length !== items.length)` را چک می‌کردند، طول‌ها
+        //   برابر (هر دو به‌روزشده) می‌دیدند و هرگز rebuilt را در DB_KEY نمی‌نوشتند!
+        //   یعنی بازسازی از cache فقط در حافظهٔ موقت بود و با اولین رفرش/رندر بعدی
+        //   دوباره از بین می‌رفت. حالا روی کپی کار می‌کنیم تا مقایسهٔ طول‌ها در همهٔ
+        //   فراخوان‌ها (netLoadTasks/netSyncGroupTasks/rebuild/movies) درست کار کند.
+        items = Array.isArray(items) ? items.slice() : [];
+        // 🔧 v289.123 (الزام کاربر: «تسک‌های گروه‌های شبکه‌ای که کاربر می‌سازد در زمان
+        //   قطع اتصال به سرور ناپدید هستند»): ریشه — این تابع فقط برای گروه‌های
+        //   سیستمی (EVSRV/MVSRV) کار می‌کرد و برای گروه‌های شبکه‌ایِ دستیِ کاربر
+        //   زود برمی‌گشت. حالا برای «همهٔ» گروه‌های دارای netCode کار می‌کند.
+        if (typeof _sysNetClearAllInProgress !== 'undefined' && _sysNetClearAllInProgress) return items;
         const cached = JSON.parse(localStorage.getItem(cacheKey) || '[]');
         if (!Array.isArray(cached) || !cached.length) return items;
+        // 🔧 v289.123: آیتم‌های در صف حذف آفلاین (pendDel) دوباره تزریق نشوند
+        const _pdReb = (typeof netPendLoad === 'function') ? netPendLoad() : [];
+        const _delIdsReb = {};
+        if (Array.isArray(_pdReb)) _pdReb.forEach(function(p) { if (p && p.kind === 'del' && p.netId) _delIdsReb[p.netId] = true; });
         const gid = 'net_' + g.code;
-        const existing = new Set(items.filter(function(x) { return x.netCode === g.code && x.netId; }).map(function(x) { return x.netId; }));
+        const existing = new Set(items.filter(function(x) { return x && x.netCode === g.code && x.netId; }).map(function(x) { return x.netId; }));
         let added = 0;
         cached.forEach(function(t) {
+            if (!t || !t.id) return;
             if (t.deleted) return;
+            if (_delIdsReb[t.id]) return;
             if (existing.has(t.id)) return;   // قبلاً هست — دست نزن
             const _ad = netMirror12hPast(t);
             items.push({
@@ -32769,10 +32936,9 @@ function netRebuildLocalFromCache(g, items, cacheKey) {
 function netRebuildAllSysGroupsFromCache() {
     try {
         const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
+        // 🔧 v289.123: همهٔ گروه‌های شبکه‌ای (گروه‌های دستیِ کاربر هم شامل می‌شوند)
         const sysGroups = groups.filter(function(g) {
-            if (!g || !g.netCode) return false;
-            const c = String(g.netCode);
-            return c.indexOf('EVSRV-') === 0 || c === 'EVSRV' || c.indexOf('MVSRV-') === 0 || c === 'MVSRV';
+            return !!(g && g.netCode);
         });
         if (!sysGroups.length) return;
         let items = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
@@ -32784,7 +32950,7 @@ function netRebuildAllSysGroupsFromCache() {
             if (items.length !== before) changed = true;
         });
         if (changed) {
-            localStorage.setItem(DB_KEY, JSON.stringify(items));
+            try { localStorage.setItem(DB_KEY, JSON.stringify(items)); } catch(_eS) {}
             if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) {
                 try { render(); } catch(e) {}
             }
@@ -32907,7 +33073,10 @@ function netSyncGroupTasks(g, tasks) {
     //   می‌کرد و بلوک cache-rebuild (پایین‌تر) هرگز اجرا نمی‌شد. حالا ابتدا برای
     //   گروه‌های سیستمی، cache محلی را بازسازی می‌کنیم (مثل رویدادها)، حتی اگر
     //   آفلاین باشیم — سپس اگر سرور نیست برمی‌گردیم.
-    const _isSys0 = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+    // 🔧 v289.123 (الزام کاربر: «تسک‌های گروه‌های شبکه‌ای که کاربر می‌سازد در زمان
+    //   قطع اتصال به سرور ناپدید هستند»): بازسازی cache/خودترمیمی حالا برای همهٔ
+    //   گروه‌های شبکه‌ای (دستی + سیستمی) اجرا می‌شود، نه فقط EVSRV/MVSRV.
+    const _isSys0 = (typeof g.code === 'string') && !!g.code;
     if (_isSys0 && !ghEnabled()) {
         try {
             const _items0 = JSON.parse(localStorage.getItem(DB_KEY) || '[]');
@@ -32978,7 +33147,18 @@ function netSyncGroupTasks(g, tasks) {
         //   (از net_tasks_cache_* بخوان و به تسک محلی تبدیل کن) و orphan
         //   deletion نکن. این گروه‌ها همیشه سروری‌اند — خالی بودن سرور به‌معنای
         //   قطعی است، نه حذف واقعی. مثل رویدادها.
-        const _isSysNetGroup = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+        // 🔧 v289.123: همهٔ گروه‌های شبکه‌ای (دستی + سیستمی)
+        const _isSysNetGroup = (typeof g.code === 'string') && !!g.code;
+        // 🔧 v289.123: تفکیک گروه سیستمی از گروه دستیِ کاربر — فقط برای رفتار
+        //   «حذف همه» (گروه دستی پس از حذف همه تا ۹۰ث پاسخ کهنهٔ سرور را نادیده می‌گیرد)
+        const _isSysCodeNow = (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+        const _isManualNetGroup = _isSysNetGroup && !_isSysCodeNow;
+        if (_isManualNetGroup && serverTasks.length > 0 && !ghEnabled()) {
+            try {
+                const _caM = parseInt(localStorage.getItem('_sysNetClearedAt_' + g.code) || '0', 10);
+                if (_caM && (Date.now() - _caM) < 90000) return;   // حذف همهٔ تازه — پاسخ کهنهٔ سرور تسک‌ها را برنگرداند
+            } catch(_eCaM) {}
+        }
         if (serverTasks.length === 0 && _isSysNetGroup && !ghEnabled()) {
             // قطعی موقت برای گروه سیستمی — cache محلی را بازسازی کن (مثل رویدادها)
             // 🔧 v289.75: حالا هم در hasLocalTasks=false و هم true بازسازی کن
@@ -33105,7 +33285,10 @@ function netSyncGroupTasks(g, tasks) {
         //   deletion نکن. این گروه‌ها همیشه سروری‌اند و تسک‌های محلی باید
         //   بمانند تا در آفلاین نمایش داده شوند. حذف واقعی فقط با tombstone
         //   صریح (t.deleted === true) انجام می‌شود، نه با غیبت در پاسخ سرور.
-        const _isSysNetGroup2 = (typeof g.code === 'string') && (g.code.indexOf('EVSRV-') === 0 || g.code === 'EVSRV' || g.code.indexOf('MVSRV-') === 0 || g.code === 'MVSRV');
+        // 🔧 v289.123: همهٔ گروه‌های شبکه‌ای — حذف واقعی فقط با tombstone صریح
+        //   سرور (t.deleted === true)؛ غیبت در پاسخ سرور هرگز تسک محلی را پاک نمی‌کند
+        //   (حتی برای گروه‌های دستیِ کاربر که قبلاً با کوچک‌ترین پاسخ ناقص پاک می‌شدند).
+        const _isSysNetGroup2 = (typeof g.code === 'string') && !!g.code;
         // 🔧 v289.76 (الزام کاربر: «بازهم گروه خالی می‌شود تا اتصال به سرور را
         //   برنامه از دست می‌دهد»): ریشهٔ واقعی — این حلقه وقتی سرور حتی ۱ ردیف
         //   هم برمی‌گرداند، بقیهٔ آیتم‌های محلیِ MVSRV/EVSRV را پاک می‌کرد (چون
@@ -33275,8 +33458,16 @@ async function netLoadTasksAll() {
             //   همیشه به‌معنای قطعی است (این گروه‌ها همیشه تسک دارند). حتی اگر
             //   hasLocalForGroup=false، netSyncGroupTasks(g, []) صدا نزن چون
             //   آنجا orphan deletion می‌کند. cache محلی را نگه دار.
-            const _isSysNet = (typeof gm.code === 'string') && (gm.code.indexOf('EVSRV-') === 0 || gm.code === 'EVSRV' || gm.code.indexOf('MVSRV-') === 0 || gm.code === 'MVSRV');
-            if (rows.length === 0 && (hasLocalForGroup || _isSysNet)) continue;   // قطعی موقت — پاک نکن
+            // 🔧 v289.123: همهٔ گروه‌های شبکه‌ای (دستی + سیستمی) — پاسخ خالی/ناقص
+            //   هرگز باعث حذف یا overwrite تسک‌های محلی نمی‌شود.
+            const _isSysNet = (typeof gm.code === 'string') && !!gm.code;
+            if (rows.length === 0 && (hasLocalForGroup || _isSysNet)) {
+                // 🔧 v289.123: به‌جای رد کردن بی‌صدا، بازسازی محلی از cache را
+                //   هم انجام بده (netSyncGroupTasks خودش پاک نمی‌کند و فقط
+                //   آیتم‌های cache را برمی‌گرداند) — سپس صبر کن.
+                try { netSyncGroupTasks(g, rows); } catch(_eEmptySync) {}
+                continue;   // قطعی موقت — پاک نکن
+            }
             netSyncGroupTasks(g, rows);
         } catch(e) {}
     }
@@ -36113,7 +36304,8 @@ function applyAppBackupData(data) {
             if (it.parentId && !ai.has(it.parentId)) { const cp = Object.assign({}, it); delete cp.parentId; return cp; }
             return it;
         });
-        setDB(ci);
+        // 🔧 v289.123: جایگزینی کامل از بکاپ (شاید فقط حسابداری/اشخاص) → مجاز به خالی
+        setDB(ci, { allowEmpty: true });
         setContacts(vic);
         if (importedAccounting) setAccounting(importedAccounting);
         if (importKv) { for (const k in importKv) { try { localStorage.setItem(k, importKv[k]); } catch (e) {} } }
@@ -36352,6 +36544,9 @@ async function _accRestoreExecute() {
 
     // ═══ مرحله ۲: پاک‌سازی کامل localStorage ═══
     const _keepUid = net.uid;
+    // 🔧 v289.123: بکاپ‌های خودکار (IDB/OPFS) هم خالی شوند تا «صفر کردن برنامه»
+    //   با بوت بعدی دوباره داده‌های قبلی را زنده نکند.
+    try { await clearBackupStoresForReset(); } catch (e) {}
     try { localStorage.clear(); } catch (e) {}
     try { localStorage.setItem('net_uid', _keepUid); } catch (e) {}
 
@@ -42059,11 +42254,14 @@ async function _loadRainViewerFrames() {
 
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.120: لایهٔ مدل بارش/ابر Open-Meteo (پوشش گپ رادار RainViewer)
-//   گرید ۱۰×۱۲ ≈ ۱۲۰ نقطه حول موقعیت انتخابی (±۱۲° عرض، ±۱۴° طول)
-//   با یک fetch (CORS آزاد). درون‌یابی دوخطی روی canvas → L.imageOverlay:
-//     • لایهٔ ابر: خاکستری-آبی نیم‌شفاف بر اساس cloud_cover
-//     • لایهٔ بارش: آبی (رگبار/باران) → آبی تیره/بنفش (شدید) و سفید-آبی (برف)
-//   اگر بارشی نباشد ولی ابر باشد، ابر نمایش داده می‌شود + پیام صریح.
+// 🔧 v289.123 (الزام کاربر: «رنگ‌های ابر و برف و باران در نقشه هواشناسی را
+//   برای همه دنیا رسم کن»): ریشه — گرید قبلی فقط یک کادر محلی ۱۰×۱۲ حدود
+//   موقعیت انتخابی بود (±۱۲° عرض، ±۱۴° طول)، پس بقیهٔ دنیا هیچ رنگ ابر/برف/
+//   بارانی نداشت. حالا گرید «جهانی» ۱۲×۲۰ = ۲۴۰ نقطه (عرض ۸۰- تا ۸۰+، طول
+//   ۱۸۰- تا ۱۸۰+) با «یک» درخواست fetch (بدون شکستن به چند درخواست تا
+//   محدودیت دقیقه‌ای Open-Meteo 429 نخورد) گرفته می‌شود و روی bounds کل دنیا
+//   رسم می‌شود. رنگ‌ها همان رنگ‌های پررنگ v289.122 (باران آبی، برف سفید/آبی،
+//   ابر خاکستری-آبی) هستند.
 // ════════════════════════════════════════════════════════════════════
 let _weatherModelSeq = 0;
 function _wxModelClean() {
@@ -42140,19 +42338,15 @@ async function _drawWeatherModelOverlay() {
     const mapRef = _weatherRadarMap;
     if (!mapRef || typeof L === 'undefined') return;
     const seq = ++_weatherModelSeq;
-    const s = getWeatherState();
-    const clat = (s.lat != null) ? Number(s.lat) : 35.6892;
-    const clon = (s.lon != null) ? Number(s.lon) : 51.3890;
-    const NLAT = 10, NLON = 12;
-    const halfLat = 12, halfLon = 14;
-    const latMin = Math.max(-60, clat - halfLat), latMax = Math.min(70, clat + halfLat);
-    const lonMin = Math.max(-180, clon - halfLon), lonMax = Math.min(180, clon + halfLon);
+    // 🔧 v289.123: گرید جهانی (مستقل از موقعیت انتخابی) — پوشش همهٔ دنیا
+    const NLAT = 12, NLON = 20;
+    const latMin = -80, latMax = 80, lonMin = -180, lonMax = 180;
     const lats = [], lons = [];
     for (let i = 0; i < NLAT; i++) {
         const la = latMin + (latMax - latMin) * i / (NLAT - 1);
         for (let j = 0; j < NLON; j++) {
-            const lo = lonMin + (lonMax - lonMin) * j / (NLON - 1);
-            lats.push(la.toFixed(3)); lons.push(lo.toFixed(3));
+            const lo = lonMin + (lonMax - lonMin) * j / NLON;
+            lats.push(la.toFixed(2)); lons.push(lo.toFixed(2));
         }
     }
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lats.join(',')
@@ -42160,7 +42354,7 @@ async function _drawWeatherModelOverlay() {
         + '&current=precipitation,rain,showers,snowfall,cloud_cover'
         + '&timezone=auto';
     const ctl = (window.AbortController ? new AbortController() : null);
-    const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 12000) : null;
+    const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 18000) : null;
     let data = null;
     try {
         const res = await fetch(url, { signal: ctl ? ctl.signal : undefined });
@@ -42199,7 +42393,8 @@ async function _drawWeatherModelOverlay() {
         if (!obsTime && cur.time) obsTime = String(cur.time);
     }
     _wxModelClean();
-    const bounds = [[latMin, lonMin], [latMax, lonMax]];
+    // 🔧 v289.123: bounds کل دنیا (قبلاً فقط کادر محلی حول موقعیت انتخابی بود)
+    const bounds = [[-85, -180], [85, 180]];
     if (cloudPts > 0) {
         try {
             const cl = L.imageOverlay(_wxModelCanvas(grid, NLAT, NLON, 'cloud'), bounds, {
@@ -42238,11 +42433,12 @@ async function _drawWeatherModelOverlay() {
         } else {
             summary = 'بارش فعالی در مدل ثبت نشد';
         }
+        if (cloudPts > 0) summary += ' · ' + toPersianDigits(cloudPts) + ' نقطه ابر';
         leg.innerHTML =
             '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2563eb"></i> باران</span>' +
             '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#93c5fd;border:1px solid #fff;box-shadow:0 0 0 1px #60a5fa"></i> برف</span>' +
             '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(228,235,246,0.95);border:1px solid #bbb"></i> ابر</span>' +
-            '<span style="color:#777;">مدل Open-Meteo' + timeTxt + ': ' + summary + ' — مناطق دارای پوشش رادار: RainViewer</span>';
+            '<span style="color:#777;">مدل Open-Meteo — پوشش جهانی' + timeTxt + ': ' + summary + ' — مناطق دارای پوشش رادار: RainViewer</span>';
         _weatherRadarLegendHtml = leg.innerHTML;
     }
 }
@@ -45554,7 +45750,7 @@ async function refreshGlobalMarket(manual, silent) {
                 lastPrice: String(d.last),
                 priceChangePercent: String(d.ch24)
             },
-            klines: Array.isArray(d.klines) ? d.klines : [],
+            klines: gmNormalizeKlines(d.klines),
             glSource: d.source || fallbackSource || '',
             irSource: d.source || ''
         };
@@ -45591,7 +45787,7 @@ async function refreshGlobalMarket(manual, silent) {
             s2.cache[sym] = {
                 last: result.tick.lastPrice,
                 pct: result.tick.priceChangePercent,
-                klines: result.klines || [],
+                klines: gmNormalizeKlines(result.klines || []),
                 source: result.irSource || result.glSource || '',
                 ts: Date.now()
             };
@@ -45686,7 +45882,7 @@ async function refreshGlobalMarket(manual, silent) {
         s2.cache[sym] = {
             last: result.tick.lastPrice,
             pct: result.tick.priceChangePercent,
-            klines: result.klines || [],
+            klines: gmNormalizeKlines(result.klines || []),
             source: result.irSource || result.glSource || '',
             ts: Date.now()
         };
@@ -45888,10 +46084,13 @@ function renderGmFromCache() {
             const ageTxt = ageMin < 1 ? 'هم‌اکنون' : (ageMin + ' دقیقه پیش');
             timeEl.textContent = '🔄 آخرین آپدیت: ' + ageTxt + (src ? ' · ' + src : '');
         }
-        if (canvas && Array.isArray(entry.klines) && entry.klines.length) {
+        // 🔧 v289.123: نرمال‌سازی کندل‌ها قبل از تصمیم رسم (مسطح/تودرتو/شیء)
+        const _klNorm = gmNormalizeKlines(entry.klines);
+        if (canvas && _klNorm.length) {
             if (loadEl) loadEl.style.display = 'none';
-            drawGmCandles(canvas, entry.klines);
+            drawGmCandles(canvas, _klNorm);
         } else if (loadEl) {
+            loadEl.style.display = 'block';
             loadEl.textContent = 'بدون دادهٔ کندل';
         }
     }
@@ -45935,10 +46134,13 @@ function renderGmOneFromCache(sym) {
         const ageTxt = ageMin < 1 ? 'هم‌اکنون' : (ageMin + ' دقیقه پیش');
         timeEl.textContent = '🔄 آخرین آپدیت: ' + ageTxt + (src ? ' · ' + src : '');
     }
-    if (canvas && Array.isArray(entry.klines) && entry.klines.length) {
+    // 🔧 v289.123: نرمال‌سازی کندل‌ها قبل از تصمیم رسم (مسطح/تودرتو/شیء)
+    const _klNorm1 = gmNormalizeKlines(entry.klines);
+    if (canvas && _klNorm1.length) {
         if (loadEl) loadEl.style.display = 'none';
-        drawGmCandles(canvas, entry.klines);
+        drawGmCandles(canvas, _klNorm1);
     } else if (loadEl) {
+        loadEl.style.display = 'block';
         loadEl.textContent = 'بدون دادهٔ کندل';
     }
 }
@@ -45981,6 +46183,78 @@ function startGmAutoRefresh() {
     }
 }
 
+// 🔧 v289.123 (الزام کاربر: «کندل‌های نمودارها خراب است»):
+//   ریشه — خروجی RPC بازار (net_market_quote در SQL) آرایهٔ «مسطح» برمی‌گرداند:
+//   [t,o,h,l,c, t,o,h,l,c, ...] ولی drawGmCandles آرایهٔ تودرتو (k[0]..k[4])
+//   انتظار داشت → همهٔ مقادیر NaN و نمودار خالی/خراب. این نرمال‌ساز هر سه شکل
+//   (مسطح، تودرتو، شیء {t,o,h,l,c}) و ثانیه/میلی‌ثانیه را می‌پذیرد و ردیف‌های
+//   نامعتبر را حذف می‌کند.
+function gmNormalizeKlines(raw) {
+    try {
+        if (!Array.isArray(raw) || !raw.length) return [];
+        const rows = [];
+        const num = function(v) {
+            if (typeof v === 'number') return v;
+            if (typeof v === 'string' && v.trim() !== '') return parseFloat(v);
+            return NaN;
+        };
+        const pushRow = function(t, o, h, l, c) {
+            let ts = num(t);
+            let oo = num(o), hh = num(h), ll = num(l), cc = num(c);
+            if (!isFinite(ts)) return;
+            if (ts <= 0) return;
+            if (ts < 1e12) ts = ts * 1000;   // ثانیه → میلی‌ثانیه (مثل خروجی SQL)
+            if (!isFinite(oo) || !isFinite(hh) || !isFinite(ll) || !isFinite(cc)) return;
+            if (oo <= 0 || hh <= 0 || ll <= 0 || cc <= 0) return;
+            // اصلاح سقف/کف ناسازگار (مثلاً اگر بر اثر گردکردن جابجا شده باشند)
+            const hi = Math.max(oo, hh, ll, cc);
+            const lo = Math.min(oo, hh, ll, cc);
+            rows.push({ t: ts, o: oo, h: hi, l: lo, c: cc });
+        };
+        // حالت ۱: آرایهٔ مسطح از اعداد → دسته‌های ۵تایی
+        let flatBuf = [];
+        const flushFlat = function() {
+            if (flatBuf.length >= 5) {
+                for (let i = 0; i + 4 < flatBuf.length; i += 5) {
+                    pushRow(flatBuf[i], flatBuf[i + 1], flatBuf[i + 2], flatBuf[i + 3], flatBuf[i + 4]);
+                }
+            }
+            flatBuf = [];
+        };
+        for (let i = 0; i < raw.length; i++) {
+            const it = raw[i];
+            if (Array.isArray(it)) {
+                flushFlat();
+                // Binance: [openTime, open, high, low, close, volume, ...]
+                if (it.length >= 5) pushRow(it[0], it[1], it[2], it[3], it[4]);
+            } else if (it && typeof it === 'object') {
+                flushFlat();
+                // شیء: {t|time|timestamp|openTime, o|open, h|high, l|low, c|close}
+                pushRow(
+                    it.t != null ? it.t : (it.time != null ? it.time : (it.timestamp != null ? it.timestamp : it.openTime)),
+                    it.o != null ? it.o : it.open,
+                    it.h != null ? it.h : it.high,
+                    it.l != null ? it.l : it.low,
+                    it.c != null ? it.c : it.close
+                );
+            } else {
+                // عدد یا رشتهٔ عددی → در بافر آرایهٔ مسطح
+                flatBuf.push(it);
+            }
+        }
+        flushFlat();
+        if (!rows.length) return [];
+        rows.sort(function(a, b) { return a.t - b.t; });
+        // حذف زمان‌های تکراری (آخری برنده)
+        const dedup = [];
+        for (let i = 0; i < rows.length; i++) {
+            if (dedup.length && dedup[dedup.length - 1].t === rows[i].t) dedup[dedup.length - 1] = rows[i];
+            else dedup.push(rows[i]);
+        }
+        return dedup.slice(-400);
+    } catch(e) { return []; }
+}
+
 // رسم کندل‌های روزانه روی canvas (مینی‌چارت)
 // 🔧 v289.13 (الزام کاربر): کندل‌ها بزرگتر، واضح (DPR-aware — نه تار) و زیباتر.
 //   - canvas با نسبت پیکسل دستگاه (DPR) مقیاس می‌شود تا روی صفحه‌های رتینا
@@ -46001,14 +46275,21 @@ function drawGmCandles(canvas, klines) {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);   // مقیاس به DPR
     const W = cssW, H = cssH;
     ctx.clearRect(0, 0, W, H);
-    // هر کندل: [openTime, open, high, low, close, volume, ...]
-    const candles = klines.map(k => ({
-        t: parseInt(k[0]),
-        o: parseFloat(k[1]), h: parseFloat(k[2]), l: parseFloat(k[3]), c: parseFloat(k[4])
-    }));
-    if (!candles.length) return;
+    // 🔧 v289.123: نرمال‌سازی ورودی (مسطح/تودرتو/شیء + ثانیه/میلی‌ثانیه) —
+    //   قبلاً خروجی مسطح RPC باعث NaN و نمودار خراب/خالی می‌شد.
+    const candles = gmNormalizeKlines(klines);
+    if (!candles.length) {
+        // پیام واضح روی نمودار خالی (به‌جای کادر مشکی بی‌پیام)
+        ctx.fillStyle = '#8b949e';
+        ctx.font = '600 11px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('بدون دادهٔ کندل', W / 2, H / 2);
+        return;
+    }
     let minP = Infinity, maxP = -Infinity;
     for (const cnd of candles) { if (cnd.l < minP) minP = cnd.l; if (cnd.h > maxP) maxP = cnd.h; }
+    if (!isFinite(minP) || !isFinite(maxP)) return;
     // 🔧 حاشیه ۵٪ بالا/پایین تا کندل‌ها به لبه نچسبند.
     const pad = (maxP - minP) * 0.05 || maxP * 0.02 || 1;
     minP -= pad; maxP += pad;
@@ -49092,8 +49373,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     // PHASE 1 — SYNCHRONOUS, FAST (< 50ms). The user sees the groups list
     // (همه کارها) immediately. No async work, no network, no IDB, no OPFS.
     // ─────────────────────────────────────────────────────────────────────
-    // 🔧 v242: initRecognition حذف شد — ضبط تسک عین حسابداری است و هر بار
-    // شروع، خودش یک new SR() تازه می‌سازد (بدون شیء سراسری از قبل ساخته)
+    // 🔧 v289.123 (الزام کاربر: «در اجرای اول برنامه قبل کل اطلاعات برنامه
+    //   صفر شد بدترین اتفاق برای یک برنامه است»): قبل از هر مهاجرت/رندر،
+    //   OPFS را راه‌اندازی و اگر localStorage خالی بود از جدیدترین بکاپ
+    //   خودکار (OPFS/IDB/فایل) بازیابی کن. سقف انتظار ۱.۵ ثانیه تا بوت
+    //   هیچ‌وقت معطل نماند.
+    try {
+        await Promise.race([
+            (async function() {
+                try { await initOPFS(); } catch(_eOp) {}
+                try { await restoreDataIfEmpty(); } catch(_eRs) {}
+            })(),
+            new Promise(function(res) { setTimeout(res, 1500); })
+        ]);
+    } catch(e) {}
     updateHeaderDate();
     // 🔧 v287.7 ج: اعمال رنگ‌بندی هواشناسی هدر در بارگذاری اولیه
     refreshWeatherHeader();
