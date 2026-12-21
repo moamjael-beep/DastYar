@@ -13815,8 +13815,14 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   مدل استاندارد محلی Open-Meteo (v289.124) دست‌نخورده باقی ماند. راهنما/لِجند
 //   منبع فعال رادار را نشان می‌دهد و attribution به LibreWXR / RainViewer
 //   به‌روز شد.
+// ✨ v289.126-2026-12-21 — الزام کاربر: «لایه مدل محلی رنگ های هواشناسی را پاک کن»:
+//   لایهٔ مدل محلی Open-Meteo (ImageOverlayهای رنگارنگ بارش/برف/ابر + توابع
+//   _wxModelColor/_wxModelCanvas/_wxModelClean/_drawWeatherModelOverlay و
+//   legend مدل) کامل حذف شد؛ نقشهٔ رادار فقط OSM + ماهوارهٔ مادون‌قرمز +
+//   رادار LibreWXR/RainViewer (با جایگزین خودکار) است و هیچ fetch ای به
+//   Open-Meteo برای overlay انجام نمی‌شود. متن راهنما/وضعیت/لِجند به‌روز شد.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.125-2026-12-21-librewxr-radar';
+const APP_VERSION = 'v289.126-2026-12-21-remove-wx-local-model';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -41844,7 +41850,7 @@ function renderWeatherPanel() {
         //   (RainViewer) زیر متئوگرام — رادار باران/برف + پوشش ابر مادون قرمز روی
         //   نقشهٔ کشور/منطقهٔ محل انتخابی. در initWeatherRadarMap ساخته می‌شود.
         html += '<div class="weather-section-title" style="margin-top:14px;">🗺️ نقشهٔ رادار بارش (باران / برف / ابر)</div>';
-        html += '<div class="weather-hint">نقشهٔ بارش و ابر روی کشور و منطقهٔ محل انتخابی شما. رادار مدل LibreWXR (سازگار با RainViewer و با پوشش جهانی، شامل ایران) لایهٔ اصلی است و در صورت در دسترس نبودن آن، رادار RainViewer به‌صورت خودکار جایگزین می‌شود. مدل محلی بارش/ابر Open-Meteo هم مثل قبل روی نقشه رسم می‌شود. آخرین فریم رادار + مدل لحظه‌ای.</div>';
+        html += '<div class="weather-hint">نقشهٔ بارش و ابر روی کشور و منطقهٔ محل انتخابی شما. رادار مدل LibreWXR (سازگار با RainViewer و با پوشش جهانی، شامل ایران) لایهٔ اصلی است و در صورت در دسترس نبودن آن، رادار RainViewer به‌صورت خودکار جایگزین می‌شود. آخرین فریم رادار + ماهواره.</div>';
         html += '<div id="weatherRadarMap" style="height:300px;border-radius:10px;overflow:hidden;border:1px solid #ccc;margin:6px 0;"></div>';
         html += '<div class="weather-hint" id="weatherRadarTime" style="margin-top:2px;">⏳ در حال بارگذاری رادار بارش...</div>';
     }
@@ -42159,6 +42165,11 @@ function renderMeteogram15(daily15, table, srcInfo) {
 //   مادون‌قرمز. متادیتای LibreWXR و RainViewer موازی گرفته می‌شود؛ رادار
 //   LibreWXR لایهٔ اصلی و رادار RainViewer جایگزین خودکار (fallback) است.
 //   ماهواره از RainViewer و در نبودش از LibreWXR. مدل محلی Open-Meteo مثل قبل.
+// 🔧 v289.126 (الزام کاربر: «لایه مدل محلی رنگ های هواشناسی را پاک کن»):
+//   لایهٔ مدل محلی Open-Meteo (ImageOverlayهای رنگارنگ بارش/برف/ابر) کامل حذف
+//   شد؛ نقشه اکنون فقط نقشهٔ پایه + ماهوارهٔ مادون‌قرمز + رادار LibreWXR
+//   (با جایگزین خودکار RainViewer) است و هیچ fetch ای به Open-Meteo برای
+//   overlay انجام نمی‌شود.
 // ════════════════════════════════════════════════════════════════════
 let _weatherRadarInitTries = 0;
 function initWeatherRadarMapRetry() {
@@ -42189,10 +42200,8 @@ function initWeatherRadarMap() {
         } catch(_eR) {}
         const key = lat.toFixed(3) + ',' + lon.toFixed(3);
         _wxSyncRadarInfo();
-        if (key !== _weatherRadarKey) {
-            _weatherRadarKey = key;
-            try { _drawWeatherModelOverlay(); } catch(_eM) {}
-        }
+        // 🔧 v289.126: لایهٔ مدل محلی حذف شد — فقط کلید موقعیت را به‌روز کن.
+        if (key !== _weatherRadarKey) _weatherRadarKey = key;
         return;
     }
     _weatherRadarMap = null;
@@ -42230,6 +42239,30 @@ function _wxSyncRadarInfo() {
         tEl.parentNode.insertBefore(leg, tEl.nextSibling);
     }
     if (leg) leg.innerHTML = _weatherRadarLegendHtml;
+}
+// 🔧 v289.126: لِجَند سادهٔ منبع رادار (لایهٔ مدل محلی Open-Meteo حذف شد؛
+//   فقط منبع فعال رادار نمایش داده می‌شود).
+function _setWxRadarLegend(src) {
+    const s = src || _weatherRadarSourceLabel || 'RainViewer';
+    const label = (s === 'LibreWXR') ? 'LibreWXR (librewxr.net)'
+        : (s === 'LibreWXR/RainViewer' ? 'LibreWXR + RainViewer (جایگزین خودکار)' : 'RainViewer');
+    _weatherRadarLegendHtml = '<span style="color:#777;">🛰️ منبع رادار: ' + label + '</span>';
+    let leg = document.getElementById('iranPrecipLegend');
+    if (!leg) {
+        const tEl = document.getElementById('weatherRadarTime');
+        if (tEl && tEl.parentNode) {
+            leg = document.createElement('div');
+            leg.id = 'iranPrecipLegend';
+            leg.style.cssText = 'margin-top:4px;font-size:10px;color:#555;display:flex;gap:10px;flex-wrap:wrap;align-items:center;';
+            tEl.parentNode.insertBefore(leg, tEl.nextSibling);
+        }
+    }
+    if (leg) leg.innerHTML = _weatherRadarLegendHtml;
+}
+function _clearWxRadarLegend() {
+    _weatherRadarLegendHtml = '';
+    const leg = document.getElementById('iranPrecipLegend');
+    if (leg) leg.remove();
 }
 async function _fetchWxMeta(url) {
     try {
@@ -42313,6 +42346,7 @@ async function _loadRainViewerFrames() {
                             rl2.addTo(mapRef);
                             _weatherRadarLayers.push(rl2);
                             _weatherRadarSourceLabel = 'LibreWXR/RainViewer';
+                            _setWxRadarLegend('LibreWXR/RainViewer');
                             const d2 = rvRadar.frame.time ? new Date(rvRadar.frame.time * 1000) : new Date();
                             _wxSetRadarTime('🛰️ رادار RainViewer (جایگزین خودکار LibreWXR): '
                                 + toPersianDigits(d2.toLocaleString('fa-IR')));
@@ -42328,216 +42362,25 @@ async function _loadRainViewerFrames() {
                 ? '🛰️ رادار LibreWXR (مدل جدید شبیه RainViewer — پوشش جهانی، شامل ایران): '
                 : '🛰️ رادار RainViewer (مناطق دارای پوشش): ';
             _wxSetRadarTime(via + toPersianDigits(d.toLocaleString('fa-IR'))
-                + (chosen.isNowcast ? ' (شامل پیش‌بینی کوتاه‌مدت)' : '')
-                + (source === 'LibreWXR' && !rvRadar ? ' — در صورت قطع بودن LibreWXR، مدل Open-Meteo نمایش داده می‌شود.' : ' — مدل محلی بارش/ابر Open-Meteo هم روی نقشه رسم می‌شود.'));
+                + (chosen.isNowcast ? ' (شامل پیش‌بینی کوتاه‌مدت)' : ''));
+            _setWxRadarLegend(source);
         } else {
-            _wxSetRadarTime('⚠️ رادار RainViewer/LibreWXR در دسترس نیست — لایهٔ مدل بارش/ابر Open-Meteo نمایش داده می‌شود.');
+            _clearWxRadarLegend();
+            _wxSetRadarTime('⚠️ رادار RainViewer/LibreWXR در دسترس نیست — نقشهٔ پایه نمایش داده می‌شود.');
         }
     } catch(_e) {
-        if (alive()) _wxSetRadarTime('⚠️ رادار RainViewer/LibreWXR در دسترس نیست — لایهٔ مدل بارش/ابر Open-Meteo نمایش داده می‌شود.');
+        if (alive()) {
+            _clearWxRadarLegend();
+            _wxSetRadarTime('⚠️ رادار RainViewer/LibreWXR در دسترس نیست — نقشهٔ پایه نمایش داده می‌شود.');
+        }
     }
-    // 🔧 v289.120 (فیکس «روی نقشه ایران هیچ نیست»): رادار RainViewer روی ایران/
-    //   باکو/مسکو گپ واقعی دارد (تایل خالی ~۳۳۴ بایت؛ تست زنده). حالا مستقل از
-    //   موفقیت RainViewer، مدل Open-Meteo را با گرید پویا روی canvas می‌کشیم:
-    //   بارش (آبی/برف) + ابرها — برای هر موقعیتی که کاربر انتخاب کند.
-    if (!alive()) return;
-    try { await _drawWeatherModelOverlay(); } catch(_eP) {}
 }
+// 🔧 v289.126 (الزام کاربر: «لایه مدل محلی رنگ های هواشناسی را پاک کن»):
+//   کل لایهٔ مدل محلی Open-Meteo (canvas رنگارنگ بارش/برف/ابر + _wxModelColor،
+//   _wxModelCanvas، _wxModelClean، _drawWeatherModelOverlay و legend مدل) حذف
+//   شد. نقشهٔ رادار فقط شامل OSM + ماهوارهٔ مادون‌قرمز + رادار LibreWXR/RainViewer
+//   است و مدل Open-Meteo دیگر روی این نقشه رسم نمی‌شود.
 
-// ════════════════════════════════════════════════════════════════════
-// 🔧 v289.120: لایهٔ مدل بارش/ابر Open-Meteo (پوشش گپ رادار RainViewer)
-// 🔧 v289.124 (الزام کاربر: «رسم جهانی رنگ‌های ابر/برف/باران بسیار بد است —
-//   لکه‌های آبی بزرگ به وسعت چند کشور؛ همان مدل استاندارد اصلی را می‌خواهم»):
-//   گرید جهانی ۱۲×۲۰ v289.123 به‌دلیل درشت‌بودن سلول‌ها (~۱۶° طول، ~۱۴° عرض)
-//   با درون‌یابی خطی لکه‌های غول‌آسا می‌ساخت. به همان مدل استاندارد/اصلی
-//   v289.120/122 برگشتیم: گرید محلی ۱۰×۱۲ (±۱۲° عرض، ±۱۴° طول) حول موقعیت
-//   انتخابی با bounds همان کادر و رنگ‌های پررنگ v289.122. بقیهٔ دنیا مثل قبل
-//   با رادار/ماهوارهٔ RainViewer پوشش داده می‌شود (بدون لکه‌های درشت ساختگی).
-// ════════════════════════════════════════════════════════════════════
-let _weatherModelSeq = 0;
-function _wxModelClean() {
-    if (!_weatherRadarMap) return;
-    _weatherRadarLayers = (_weatherRadarLayers || []).filter(function(l) {
-        if (l && l._wxModel) { try { _weatherRadarMap.removeLayer(l); } catch(_e) {} return false; }
-        return true;
-    });
-}
-function _wxModelColor(amt, snowFrac) {
-    // 🔧 v289.122 (الزام کاربر: «رنگ برف و باران در نقشه را پررنگ‌تر کن»):
-    //   آستانهٔ نمایش از ۰٫۰۴ به ۰٫۰۲ کاهش یافت (بارش‌های سبک هم دیده شوند)،
-    //   آلفا از بازهٔ ۰٫۲۸–۰٫۷۸ به ۰٫۵۰–۰٫۹۴ رسید و رنگ‌ها اشباع‌تر شدند
-    //   (لایهٔ آبی روشن قبلی روی نقشه تقریباً محو بود). شفافیت لایه هم در
-    //   _drawWeatherModelOverlay بالا رفت — نتیجه: باران/برف پررنگ و خوانا.
-    if (!(amt > 0.02)) return [0, 0, 0, 0];
-    const a = Math.min(0.94, 0.50 + Math.min(amt, 4) * 0.13);
-    if (snowFrac > 0.5) {
-        if (amt >= 1.0) return [255, 255, 255, a];
-        if (amt >= 0.3) return [219, 234, 254, Math.min(0.92, a)];
-        return [147, 197, 253, Math.min(0.88, a)];
-    }
-    if (amt >= 2.5) return [91, 33, 182, a];
-    if (amt >= 1.2) return [30, 64, 175, a];
-    if (amt >= 0.5) return [37, 99, 235, a];
-    if (amt >= 0.2) return [59, 130, 246, a];
-    return [96, 165, 250, Math.min(0.90, a)];
-}
-function _wxModelCanvas(grid, rows, cols, kind) {
-    const W = kind === 'cloud' ? 180 : 240;
-    const H = kind === 'cloud' ? 150 : 200;
-    const cv = document.createElement('canvas');
-    cv.width = W; cv.height = H;
-    const ctx = cv.getContext('2d');
-    if (!ctx) return '';
-    const img = ctx.createImageData(W, H);
-    const data = img.data;
-    function sample(arr, fx, fy) {
-        const x0 = Math.max(0, Math.min(cols - 1, Math.floor(fx)));
-        const y0 = Math.max(0, Math.min(rows - 1, Math.floor(fy)));
-        const x1 = Math.min(cols - 1, x0 + 1), y1 = Math.min(rows - 1, y0 + 1);
-        const tx = fx - x0, ty = fy - y0;
-        const v00 = arr[y0 * cols + x0] || 0, v10 = arr[y0 * cols + x1] || 0;
-        const v01 = arr[y1 * cols + x0] || 0, v11 = arr[y1 * cols + x1] || 0;
-        const a0 = v00 + (v10 - v00) * tx, a1 = v01 + (v11 - v01) * tx;
-        return a0 + (a1 - a0) * ty;
-    }
-    for (let py = 0; py < H; py++) {
-        const gy = (1 - py / (H - 1)) * (rows - 1);   // بالا = شمال
-        for (let px = 0; px < W; px++) {
-            const gx = (px / (W - 1)) * (cols - 1);
-            const idx = (py * W + px) * 4;
-            if (kind === 'cloud') {
-                const c = sample(grid.cloud, gx, gy);
-                if (c > 6) {
-                    data[idx] = 228; data[idx + 1] = 235; data[idx + 2] = 246;
-                    data[idx + 3] = Math.round(Math.min(150, c * 1.5));
-                }
-            } else {
-                const amt = sample(grid.precip, gx, gy);
-                const sf = sample(grid.snow, gx, gy);
-                const col = _wxModelColor(amt, sf);
-                data[idx] = col[0]; data[idx + 1] = col[1]; data[idx + 2] = col[2];
-                // 🔧 v289.122: کلمپ آلفا تا هرگز از ۲۵۵ رد نشود (مقادیر آلفای
-                //   جدید تا ۰٫۹۴ می‌روند؛ ضرب و گرد کردن باید در محدوده بماند).
-                data[idx + 3] = Math.max(0, Math.min(255, Math.round(col[3] * 255)));
-            }
-        }
-    }
-    ctx.putImageData(img, 0, 0);
-    try { return cv.toDataURL('image/png'); } catch(_eD) { return ''; }
-}
-async function _drawWeatherModelOverlay() {
-    const mapRef = _weatherRadarMap;
-    if (!mapRef || typeof L === 'undefined') return;
-    const seq = ++_weatherModelSeq;
-    // 🔧 v289.124: بازگشت به مدل استاندارد محلی (v289.120/122) حول موقعیت انتخابی
-    const s = getWeatherState();
-    const clat = (s.lat != null) ? Number(s.lat) : 35.6892;
-    const clon = (s.lon != null) ? Number(s.lon) : 51.3890;
-    const NLAT = 10, NLON = 12;
-    const halfLat = 12, halfLon = 14;
-    const latMin = Math.max(-60, clat - halfLat), latMax = Math.min(70, clat + halfLat);
-    const lonMin = Math.max(-180, clon - halfLon), lonMax = Math.min(180, clon + halfLon);
-    const lats = [], lons = [];
-    for (let i = 0; i < NLAT; i++) {
-        const la = latMin + (latMax - latMin) * i / (NLAT - 1);
-        for (let j = 0; j < NLON; j++) {
-            const lo = lonMin + (lonMax - lonMin) * j / (NLON - 1);
-            lats.push(la.toFixed(3)); lons.push(lo.toFixed(3));
-        }
-    }
-    const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lats.join(',')
-        + '&longitude=' + lons.join(',')
-        + '&current=precipitation,rain,showers,snowfall,cloud_cover'
-        + '&timezone=auto';
-    const ctl = (window.AbortController ? new AbortController() : null);
-    const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 12000) : null;
-    let data = null;
-    try {
-        const res = await fetch(url, { signal: ctl ? ctl.signal : undefined });
-        if (to) clearTimeout(to);
-        if (!res.ok) return;
-        data = await res.json();
-    } catch(_eF) { if (to) clearTimeout(to); return; }
-    if (seq !== _weatherModelSeq || _weatherRadarMap !== mapRef) return;
-    if (!mapRef.getContainer || !document.documentElement.contains(mapRef.getContainer())) return;
-    const arr = Array.isArray(data) ? data : [data];
-    if (arr.length !== NLAT * NLON) return;
-    const px = NLAT * NLON;
-    const grid = {
-        precip: new Float32Array(px),
-        snow: new Float32Array(px),
-        cloud: new Float32Array(px)
-    };
-    let precipPts = 0, snowPts = 0, cloudPts = 0, maxAmt = 0, obsTime = '';
-    for (let k = 0; k < px; k++) {
-        const d = arr[k] || {};
-        const cur = d.current || {};
-        const p = Number(cur.precipitation || 0);
-        const rain = Number(cur.rain || 0);
-        const showers = Number(cur.showers || 0);
-        const snow = Number(cur.snowfall || 0);
-        const cloud = Number(cur.cloud_cover || 0);
-        const total = p > 0.001 ? p : Math.max(rain + showers, snow > 0.001 ? snow : 0);
-        // 🔧 v289.122: آستانهٔ تشخیص برف به ۰٫۰۱ کاهش یافت تا برف‌های سبک هم
-        //   با رنگ‌های سفید/آبی روشنِ پررنگ (نه بارانِ آبی) نمایش داده شوند.
-        const snowFrac = (snow > 0.01 && (rain + showers) < 0.03) ? 1 : 0;
-        grid.precip[k] = total;
-        grid.snow[k] = snowFrac;
-        grid.cloud[k] = Math.max(0, Math.min(100, cloud));
-        if (total > 0.02) { precipPts++; if (total > maxAmt) maxAmt = total; if (snowFrac) snowPts++; }
-        if (cloud > 15) cloudPts++;
-        if (!obsTime && cur.time) obsTime = String(cur.time);
-    }
-    _wxModelClean();
-    // 🔧 v289.124: bounds کادر محلی مدل استاندارد (نه کل دنیا)
-    const bounds = [[latMin, lonMin], [latMax, lonMax]];
-    if (cloudPts > 0) {
-        try {
-            const cl = L.imageOverlay(_wxModelCanvas(grid, NLAT, NLON, 'cloud'), bounds, {
-                opacity: 0.72, interactive: false, className: 'wx-overlay-cloud'
-            });
-            cl._wxModel = true; cl._wxCloud = true;
-            cl.addTo(mapRef); _weatherRadarLayers.push(cl);
-        } catch(_eC) {}
-    }
-    if (precipPts > 0) {
-        try {
-            const pl = L.imageOverlay(_wxModelCanvas(grid, NLAT, NLON, 'precip'), bounds, {
-                opacity: 0.85, interactive: false, className: 'wx-overlay-precip'
-            });
-            pl._wxModel = true; pl._wxPrecip = true;
-            pl.addTo(mapRef); _weatherRadarLayers.push(pl);
-        } catch(_eP) {}
-    }
-    // legend + status (id قبلی حفظ شد تا ارجاع‌های احتمالی نشکند)
-    let leg = document.getElementById('iranPrecipLegend');
-    if (!leg) {
-        const tEl = document.getElementById('weatherRadarTime');
-        if (tEl && tEl.parentNode) {
-            leg = document.createElement('div');
-            leg.id = 'iranPrecipLegend';
-            leg.style.cssText = 'margin-top:4px;font-size:10px;color:#555;display:flex;gap:10px;flex-wrap:wrap;align-items:center;';
-            tEl.parentNode.insertBefore(leg, tEl.nextSibling);
-        }
-    }
-    if (leg) {
-        const timeTxt = obsTime ? (' (' + obsTime.replace('T', ' ') + ')') : '';
-        let summary;
-        if (precipPts > 0) {
-            summary = toPersianDigits(precipPts) + ' نقطه بارش (بیشینه ' + toPersianDigits(maxAmt.toFixed(1)) + ' mm)' +
-                (snowPts > 0 ? ' · ' + toPersianDigits(snowPts) + ' نقطه برف' : '');
-        } else {
-            summary = 'بارش فعالی در مدل ثبت نشد';
-        }
-        if (cloudPts > 0) summary += ' · ' + toPersianDigits(cloudPts) + ' نقطه ابر';
-        leg.innerHTML =
-            '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2563eb"></i> باران</span>' +
-            '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#93c5fd;border:1px solid #fff;box-shadow:0 0 0 1px #60a5fa"></i> برف</span>' +
-            '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(228,235,246,0.95);border:1px solid #bbb"></i> ابر</span>' +
-            '<span style="color:#777;">مدل Open-Meteo' + timeTxt + ': ' + summary + ' — منبع رادار: ' + ((_weatherRadarSourceLabel || 'RainViewer') === 'LibreWXR' ? 'LibreWXR (librewxr.net)' : (_weatherRadarSourceLabel || 'RainViewer')) + '</span>';
-        _weatherRadarLegendHtml = leg.innerHTML;
-    }
-}
 // 🔧 v289.42: انتخاب روز در متئوگرام — کاربر روی هر روز ضربه می‌زند تا
 //   جزئیات آن در جدول پایین بیاید. انتخاب در localStorage ذخیره می‌شود.
 function meteoSelectDay(idx, n) {
