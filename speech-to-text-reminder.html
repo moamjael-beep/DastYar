@@ -13804,8 +13804,19 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //      #globalMarketBody .gm-sym-chip پس‌زمینهٔ چیپ فعال را هم روشن (#f8fafc)
 //      می‌کرد و رنگ سفید .gm-sym-chip.active نامرئی می‌شد؛ قاعدهٔ صریح
 //      #globalMarketBody .gm-sym-chip.active (آبی #1976D2 + متن سفید) اضافه شد.
+// ✨ v289.125-2026-12-21 — الزام کاربر: «نقشهٔ هواشناسی یک مدل دیگر شبیه
+//   rain viewer پیدا کن»:
+//   منبع LibreWXR (https://librewxr.net — API سازگار با RainViewer، بدون کلید،
+//   CORS آزاد، رادار ترکیبی جهانی NOAA RRQPE + ECMWF IFS + رادارهای منطقه‌ای
+//   شامل ایران + ماهوارهٔ مادون‌قرمز) اضافه شد. در _loadRainViewerFrames متادیتای
+//   LibreWXR و RainViewer موازی گرفته می‌شود؛ رادار LibreWXR لایهٔ اصلی است و
+//   در صورت خطا (یا نبود متادیتا/تایل) رادار RainViewer به‌صورت خودکار جایگزین
+//   می‌شود (fallback کامل). ماهواره از RainViewer و در نبودش از LibreWXR؛
+//   مدل استاندارد محلی Open-Meteo (v289.124) دست‌نخورده باقی ماند. راهنما/لِجند
+//   منبع فعال رادار را نشان می‌دهد و attribution به LibreWXR / RainViewer
+//   به‌روز شد.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.124-2026-12-21-fix-wx-standard-market-chips';
+const APP_VERSION = 'v289.125-2026-12-21-librewxr-radar';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -41676,6 +41687,7 @@ let _weatherRadarLayers = [];   // لایه‌های رادار/ابر برای 
 let _weatherRadarKey = '';      // 🔧 v289.120: کلید موقعیت آخرین مدل رسم‌شده
 let _weatherRadarLegendHtml = '';
 let _weatherRadarTimeTxt = '';
+let _weatherRadarSourceLabel = 'RainViewer';   // 🔧 v289.125: منبع فعال رادار (LibreWXR / RainViewer)
 
 function openWeatherPanel() {
     document.getElementById('weatherSettingsOverlay').classList.add('active');
@@ -41832,7 +41844,7 @@ function renderWeatherPanel() {
         //   (RainViewer) زیر متئوگرام — رادار باران/برف + پوشش ابر مادون قرمز روی
         //   نقشهٔ کشور/منطقهٔ محل انتخابی. در initWeatherRadarMap ساخته می‌شود.
         html += '<div class="weather-section-title" style="margin-top:14px;">🗺️ نقشهٔ رادار بارش (باران / برف / ابر)</div>';
-        html += '<div class="weather-hint">نقشهٔ بارش و ابر روی کشور و منطقهٔ محل انتخابی شما. رادار RainViewer در بعضی مناطق (از جمله ایران) پوشش ندارد؛ برای همان مناطق لایهٔ مدل بارش/ابر Open-Meteo به‌صورت خودکار روی نقشه رسم می‌شود. آخرین فریم رادار + مدل لحظه‌ای.</div>';
+        html += '<div class="weather-hint">نقشهٔ بارش و ابر روی کشور و منطقهٔ محل انتخابی شما. رادار مدل LibreWXR (سازگار با RainViewer و با پوشش جهانی، شامل ایران) لایهٔ اصلی است و در صورت در دسترس نبودن آن، رادار RainViewer به‌صورت خودکار جایگزین می‌شود. مدل محلی بارش/ابر Open-Meteo هم مثل قبل روی نقشه رسم می‌شود. آخرین فریم رادار + مدل لحظه‌ای.</div>';
         html += '<div id="weatherRadarMap" style="height:300px;border-radius:10px;overflow:hidden;border:1px solid #ccc;margin:6px 0;"></div>';
         html += '<div class="weather-hint" id="weatherRadarTime" style="margin-top:2px;">⏳ در حال بارگذاری رادار بارش...</div>';
     }
@@ -42139,6 +42151,14 @@ function renderMeteogram15(daily15, table, srcInfo) {
 //       past + nowcast (پیش‌بینی کوتاه‌مدت)
 //     • ماهونهٔ مادون‌قرمز RainViewer (پوشش ابر) — آخرین فریم infrared
 //   هر بار پنل باز/به‌روز می‌شود، فریم تازه از api.rainviewer.com گرفته می‌شود.
+// 🔧 v289.125 (الزام کاربر: «نقشهٔ هواشناسی یک مدل دیگر شبیه RainViewer پیدا کن»):
+//   منبع دوم LibreWXR (https://librewxr.net) اضافه شد: API آن سازگار با
+//   RainViewer است (همان مسیر تایل‌ها /v2/radar/{time}/256/{z}/{x}/{y}/{color}/
+//   {smooth}_{snow}.png)، بدون کلید و با CORS آزاد؛ رادار ترکیبی جهانی
+//   (NOAA RRQPE + مدل ECMWF IFS + رادارهای منطقه‌ای) شامل ایران + ماهوارهٔ
+//   مادون‌قرمز. متادیتای LibreWXR و RainViewer موازی گرفته می‌شود؛ رادار
+//   LibreWXR لایهٔ اصلی و رادار RainViewer جایگزین خودکار (fallback) است.
+//   ماهواره از RainViewer و در نبودش از LibreWXR. مدل محلی Open-Meteo مثل قبل.
 // ════════════════════════════════════════════════════════════════════
 let _weatherRadarInitTries = 0;
 function initWeatherRadarMapRetry() {
@@ -42180,12 +42200,13 @@ function initWeatherRadarMap() {
     _weatherRadarKey = '';
     _weatherRadarLegendHtml = '';
     _weatherRadarTimeTxt = '';
+    _weatherRadarSourceLabel = 'RainViewer';
     if (el._leaflet_id) { try { el.innerHTML = ''; el._leaflet_id = null; } catch(_e) {} }
     try {
         _weatherRadarMap = L.map(el, { zoomControl: true, scrollWheelZoom: false });
         _weatherRadarMap.setView([lat, lon], 6);
         L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-            maxZoom: 12, attribution: '© OpenStreetMap + RainViewer', subdomains: 'abc'
+            maxZoom: 12, attribution: '© OpenStreetMap + Weather data via <a href="https://librewxr.net" target="_blank" rel="noopener">LibreWXR (librewxr.net)</a> / RainViewer', subdomains: 'abc'
         }).addTo(_weatherRadarMap);
     } catch(_e) { _weatherRadarMap = null; return; }
     _weatherRadarKey = lat.toFixed(3) + ',' + lon.toFixed(3);
@@ -42210,6 +42231,16 @@ function _wxSyncRadarInfo() {
     }
     if (leg) leg.innerHTML = _weatherRadarLegendHtml;
 }
+async function _fetchWxMeta(url) {
+    try {
+        const ctl = (window.AbortController ? new AbortController() : null);
+        const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 10000) : null;
+        const res = await fetch(url, { signal: ctl ? ctl.signal : undefined });
+        if (to) clearTimeout(to);
+        if (!res.ok) return null;
+        return await res.json();
+    } catch(_e) { return null; }
+}
 async function _loadRainViewerFrames() {
     const mapRef = _weatherRadarMap;
     if (!mapRef) return;
@@ -42219,50 +42250,91 @@ async function _loadRainViewerFrames() {
             && mapRef.getContainer && document.documentElement.contains(mapRef.getContainer());
     };
     try {
-        const res = await fetch('https://api.rainviewer.com/public/weather-maps.json');
-        if (!res.ok) throw new Error('RainViewer HTTP ' + res.status);
-        const data = await res.json();
+        // 🔧 v289.125: متادیتای LibreWXR (مدل جدید شبیه RainViewer با پوشش جهانی)
+        //   و RainViewer (پشتیبان) موازی گرفته می‌شود؛ خطای هر کدام مستقل است.
+        const metas = await Promise.all([
+            _fetchWxMeta('https://api.librewxr.net/public/weather-maps.json'),
+            _fetchWxMeta('https://api.rainviewer.com/public/weather-maps.json')
+        ]);
         if (!alive()) return;
-        const host = data.host || 'https://tilecache.rainviewer.com';
-        // رادار بارش: آخرین فریم past + اولین nowcast (پیش‌بینی)
-        const radarFrames = [];
-        if (data.radar && data.radar.past && data.radar.past.length) {
-            radarFrames.push(data.radar.past[data.radar.past.length - 1]);
-        }
-        if (data.radar && data.radar.nowcast && data.radar.nowcast.length) {
-            radarFrames.push(data.radar.nowcast[0]);
-        }
-        // ماهوارهٔ مادون‌قرمز (پوشش ابر): آخرین فریم infrared
-        const satFrame = (data.satellite && data.satellite.infrared && data.satellite.infrared.length)
-            ? data.satellite.infrared[data.satellite.infrared.length - 1] : null;
+        const lwx = metas[0], rv = metas[1];
+        const pickRadar = function(d) {
+            if (!d || !d.radar) return null;
+            const now = (d.radar.nowcast && d.radar.nowcast.length) ? d.radar.nowcast[0] : null;
+            const past = (d.radar.past && d.radar.past.length) ? d.radar.past[d.radar.past.length - 1] : null;
+            if (now) return { frame: now, isNowcast: true };
+            if (past) return { frame: past, isNowcast: false };
+            return null;
+        };
+        const pickSat = function(d) {
+            if (!d || !d.satellite || !d.satellite.infrared || !d.satellite.infrared.length) return null;
+            return d.satellite.infrared[d.satellite.infrared.length - 1];
+        };
+        const lwxRadar = pickRadar(lwx);
+        const rvRadar = pickRadar(rv);
+        const rvSat = pickSat(rv), lwxSat = pickSat(lwx);
+        const satFrame = rvSat || lwxSat;
+        const satHost = rvSat ? ((rv && rv.host) || 'https://tilecache.rainviewer.com')
+            : ((lwx && lwx.host) || 'https://api.librewxr.net');
         // لایهٔ ابر (مادون‌قرمز) زیر، رادار بارش روی آن
         if (satFrame) {
-            const satUrl = host + satFrame.path + '/256/{z}/{x}/{y}/0/0_0.png';
+            const satUrl = satHost + satFrame.path + '/256/{z}/{x}/{y}/0/0_0.png';
             try {
                 const sl = L.tileLayer(satUrl, { opacity: 0.45, maxZoom: 12, tileSize: 256 });
                 sl.addTo(mapRef);
                 _weatherRadarLayers.push(sl);
             } catch(_eS) {}
         }
-        if (radarFrames.length) {
-            const frame = radarFrames[radarFrames.length - 1];   // ترجیحاً nowcast (پیش‌بینی)
-            const radarUrl = host + frame.path + '/256/{z}/{x}/{y}/2/1_1.png';
+        let source = '', chosen = null, chosenHost = '';
+        if (lwxRadar) {
+            source = 'LibreWXR'; chosen = lwxRadar;
+            chosenHost = (lwx && lwx.host) || 'https://api.librewxr.net';
+        } else if (rvRadar) {
+            source = 'RainViewer'; chosen = rvRadar;
+            chosenHost = (rv && rv.host) || 'https://tilecache.rainviewer.com';
+        }
+        _weatherRadarSourceLabel = source || 'RainViewer';
+        if (chosen) {
+            const radarUrl = chosenHost + chosen.frame.path + '/256/{z}/{x}/{y}/2/1_1.png';
             try {
                 const rl = L.tileLayer(radarUrl, { opacity: 0.68, maxZoom: 12, tileSize: 256 });
+                // 🔧 v289.125: اگر تایل‌های LibreWXR خطا دادند، رادار RainViewer
+                //   به‌صورت خودکار جایگزین می‌شود (بدون دخالت کاربر).
+                if (source === 'LibreWXR' && rvRadar && rl.on) {
+                    let lwxTileErr = 0, rvAdded = false;
+                    rl.on('tileerror', function() {
+                        lwxTileErr++;
+                        if (rvAdded || lwxTileErr < 3 || !alive()) return;
+                        rvAdded = true;
+                        try {
+                            const rvHost = (rv && rv.host) || 'https://tilecache.rainviewer.com';
+                            const rl2 = L.tileLayer(rvHost + rvRadar.frame.path + '/256/{z}/{x}/{y}/2/1_1.png',
+                                { opacity: 0.68, maxZoom: 12, tileSize: 256 });
+                            rl2.addTo(mapRef);
+                            _weatherRadarLayers.push(rl2);
+                            _weatherRadarSourceLabel = 'LibreWXR/RainViewer';
+                            const d2 = rvRadar.frame.time ? new Date(rvRadar.frame.time * 1000) : new Date();
+                            _wxSetRadarTime('🛰️ رادار RainViewer (جایگزین خودکار LibreWXR): '
+                                + toPersianDigits(d2.toLocaleString('fa-IR')));
+                        } catch(_eF) {}
+                    });
+                }
                 rl.addTo(mapRef);
                 _weatherRadarLayers.push(rl);
             } catch(_eR) {}
-            const t = frame.time;
+            const t = chosen.frame.time;
             const d = t ? new Date(t * 1000) : new Date();
-            const isNowcast = !!(data.radar && data.radar.nowcast && data.radar.nowcast.length);
-            _wxSetRadarTime('🛰️ رادار RainViewer (مناطق دارای پوشش): ' + toPersianDigits(d.toLocaleString('fa-IR'))
-                + (isNowcast ? ' (شامل پیش‌بینی کوتاه‌مدت)' : '')
-                + ' — مناطقی که رادار پوشش ندارد (از جمله ایران) با مدل بارش/ابر Open-Meteo پر می‌شود.');
+            const via = (source === 'LibreWXR')
+                ? '🛰️ رادار LibreWXR (مدل جدید شبیه RainViewer — پوشش جهانی، شامل ایران): '
+                : '🛰️ رادار RainViewer (مناطق دارای پوشش): ';
+            _wxSetRadarTime(via + toPersianDigits(d.toLocaleString('fa-IR'))
+                + (chosen.isNowcast ? ' (شامل پیش‌بینی کوتاه‌مدت)' : '')
+                + (source === 'LibreWXR' && !rvRadar ? ' — در صورت قطع بودن LibreWXR، مدل Open-Meteo نمایش داده می‌شود.' : ' — مدل محلی بارش/ابر Open-Meteo هم روی نقشه رسم می‌شود.'));
         } else {
-            _wxSetRadarTime('⚠️ فریم رادار RainViewer در دسترس نیست — لایهٔ مدل بارش/ابر Open-Meteo نمایش داده می‌شود.');
+            _wxSetRadarTime('⚠️ رادار RainViewer/LibreWXR در دسترس نیست — لایهٔ مدل بارش/ابر Open-Meteo نمایش داده می‌شود.');
         }
     } catch(_e) {
-        if (alive()) _wxSetRadarTime('⚠️ رادار RainViewer در دسترس نیست — لایهٔ مدل بارش/ابر Open-Meteo نمایش داده می‌شود.');
+        if (alive()) _wxSetRadarTime('⚠️ رادار RainViewer/LibreWXR در دسترس نیست — لایهٔ مدل بارش/ابر Open-Meteo نمایش داده می‌شود.');
     }
     // 🔧 v289.120 (فیکس «روی نقشه ایران هیچ نیست»): رادار RainViewer روی ایران/
     //   باکو/مسکو گپ واقعی دارد (تایل خالی ~۳۳۴ بایت؛ تست زنده). حالا مستقل از
@@ -42462,7 +42534,7 @@ async function _drawWeatherModelOverlay() {
             '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2563eb"></i> باران</span>' +
             '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#93c5fd;border:1px solid #fff;box-shadow:0 0 0 1px #60a5fa"></i> برف</span>' +
             '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(228,235,246,0.95);border:1px solid #bbb"></i> ابر</span>' +
-            '<span style="color:#777;">مدل Open-Meteo' + timeTxt + ': ' + summary + ' — مناطق دارای پوشش رادار: RainViewer</span>';
+            '<span style="color:#777;">مدل Open-Meteo' + timeTxt + ': ' + summary + ' — منبع رادار: ' + ((_weatherRadarSourceLabel || 'RainViewer') === 'LibreWXR' ? 'LibreWXR (librewxr.net)' : (_weatherRadarSourceLabel || 'RainViewer')) + '</span>';
         _weatherRadarLegendHtml = leg.innerHTML;
     }
 }
