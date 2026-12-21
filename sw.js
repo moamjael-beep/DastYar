@@ -73,7 +73,8 @@
 //   (۵) کش تصویر زمان‌اجرا (yadavar-img-cache-v1) برای پوستر فیلم/سریال و عکس بازیکنان اسنوکر/تنیس (image.tmdb.org / themoviedb.org / thesportsdb.com / r2.thesportsdb.com / media.api-sports.io) —
 //       cache-first + پاسخ‌های opaque مجاز + prune (۱۶۰ مورد) + حفظ در activate تا آفلاین/تماس تلفنی تصاویر از حافظهٔ گوشی بیایند.
 // 🔧 v289.123: bump — ۴ اصلاح درخواستی کاربر: جلوگیری از صفرشدن کل داده در اجرای اول (migrateItem/shield/setDB guard/بکاپ خودکار/بوت امن/بازیابی جدیدترین بکاپ)، نرمال‌سازی کندل‌های مسطح RPC برای نمودارهای بازار (gmNormalizeKlines)، حفظ و بازسازی تسک‌های گروه‌های شبکه‌ای دستی کاربر در قطعی سرور (تعمیم همهٔ سپرها/cache به همهٔ netCodeها)، و رسم رنگ‌های ابر/برف/باران برای همهٔ دنیا روی نقشهٔ هواشناسی (گرید جهانی ۱۲×۲۰ با یک درخواست). جزئیات در changelog HTML و BEHAVIOR-SPEC.md.
-const CACHE_NAME = 'yadavar-cache-v289123';
+// 🔧 v289.124: bump — بازگشت نقشهٔ هواشناسی به مدل استاندارد محلی Open-Meteo (حذف لکه‌های غول‌آسای گرید جهانی v289.123) + رفع سفید شدن نام نمادهای فعال بازار جهانی (قاعدهٔ #globalMarketBody .gm-sym-chip.active).
+const CACHE_NAME = 'yadavar-cache-v289124';
 const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
 const SW_NET_TIMEOUT_MS = 5000;
 const SW_VERSION_TIMEOUT_MS = 3000;

@@ -7573,7 +7573,16 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
     padding: 6px 10px;
     border: 1px solid #dbe4ee;
     background: #f8fafc;
+    color: #1976D2;
     font-size: 11.5px;
+}
+/* 🔧 v289.124 (الزام کاربر: «بعضی نام نمادها سفید شده»): قاعدهٔ v289.121
+   پس‌زمینهٔ چیپ فعال را هم روشن می‌کرد و رنگ سفید .gm-sym-chip.active روی
+   پس‌زمینهٔ #f8fafc نامرئی می‌شد. حالت فعال دوباره آبی/سفید خوانا شد. */
+#globalMarketBody .gm-sym-chip.active {
+    background: #1976D2;
+    border-color: #1565C0;
+    color: #fff;
 }
 #globalMarketBody .gm-add-row select,
 #globalMarketBody .gm-add-row input {
@@ -13784,8 +13793,19 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //      (عرض ۸۰- تا ۸۰+، طول ۱۸۰- تا ۱۸۰+) با یک fetch Open-Meteo و bounds کل
 //      دنیا تغییر کرد؛ رنگ‌های پررنگ باران/برف/ابر v289.122 حفظ شد و راهنما/خلاصه
 //      شمارش ابر و «پوشش جهانی» را نشان می‌دهد.
+// ✨ v289.124-2026-12-21 — ۲ اصلاح درخواستی کاربر:
+//   ۱) «رسم جهانی رنگ‌های ابر/برف/باران بسیار بد است؛ لکه‌های آبی بزرگ به وسعت
+//      چند کشور. همان مدل استاندارد اصلی را می‌خواهم»: گرید جهانی ۱۲×۲۰ v289.123
+//      به‌دلیل سلول‌های درشت (~۱۶° طول) با درون‌یابی خطی لکه‌های غول‌آسا می‌ساخت؛
+//      به مدل استاندارد اصلی v289.120/122 برگشتیم — گرید محلی ۱۰×۱۲ (±۱۲° عرض،
+//      ±۱۴° طول) حول موقعیت انتخابی، bounds همان کادر، opacity ۰٫۸۵ و timeout
+//      ۱۲s و راهنمای بدون «پوشش جهانی». رنگ‌های پررنگ باران/برف/ابر v289.122 حفظ شد.
+//   ۲) «بازارهای جهانی بعضی نام نمادها سفید شده»: قاعدهٔ v289.121
+//      #globalMarketBody .gm-sym-chip پس‌زمینهٔ چیپ فعال را هم روشن (#f8fafc)
+//      می‌کرد و رنگ سفید .gm-sym-chip.active نامرئی می‌شد؛ قاعدهٔ صریح
+//      #globalMarketBody .gm-sym-chip.active (آبی #1976D2 + متن سفید) اضافه شد.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.123-2026-12-20-fix-datawipe-candles-nettasks-worldwx';
+const APP_VERSION = 'v289.124-2026-12-21-fix-wx-standard-market-chips';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -42254,14 +42274,13 @@ async function _loadRainViewerFrames() {
 
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.120: لایهٔ مدل بارش/ابر Open-Meteo (پوشش گپ رادار RainViewer)
-// 🔧 v289.123 (الزام کاربر: «رنگ‌های ابر و برف و باران در نقشه هواشناسی را
-//   برای همه دنیا رسم کن»): ریشه — گرید قبلی فقط یک کادر محلی ۱۰×۱۲ حدود
-//   موقعیت انتخابی بود (±۱۲° عرض، ±۱۴° طول)، پس بقیهٔ دنیا هیچ رنگ ابر/برف/
-//   بارانی نداشت. حالا گرید «جهانی» ۱۲×۲۰ = ۲۴۰ نقطه (عرض ۸۰- تا ۸۰+، طول
-//   ۱۸۰- تا ۱۸۰+) با «یک» درخواست fetch (بدون شکستن به چند درخواست تا
-//   محدودیت دقیقه‌ای Open-Meteo 429 نخورد) گرفته می‌شود و روی bounds کل دنیا
-//   رسم می‌شود. رنگ‌ها همان رنگ‌های پررنگ v289.122 (باران آبی، برف سفید/آبی،
-//   ابر خاکستری-آبی) هستند.
+// 🔧 v289.124 (الزام کاربر: «رسم جهانی رنگ‌های ابر/برف/باران بسیار بد است —
+//   لکه‌های آبی بزرگ به وسعت چند کشور؛ همان مدل استاندارد اصلی را می‌خواهم»):
+//   گرید جهانی ۱۲×۲۰ v289.123 به‌دلیل درشت‌بودن سلول‌ها (~۱۶° طول، ~۱۴° عرض)
+//   با درون‌یابی خطی لکه‌های غول‌آسا می‌ساخت. به همان مدل استاندارد/اصلی
+//   v289.120/122 برگشتیم: گرید محلی ۱۰×۱۲ (±۱۲° عرض، ±۱۴° طول) حول موقعیت
+//   انتخابی با bounds همان کادر و رنگ‌های پررنگ v289.122. بقیهٔ دنیا مثل قبل
+//   با رادار/ماهوارهٔ RainViewer پوشش داده می‌شود (بدون لکه‌های درشت ساختگی).
 // ════════════════════════════════════════════════════════════════════
 let _weatherModelSeq = 0;
 function _wxModelClean() {
@@ -42338,15 +42357,20 @@ async function _drawWeatherModelOverlay() {
     const mapRef = _weatherRadarMap;
     if (!mapRef || typeof L === 'undefined') return;
     const seq = ++_weatherModelSeq;
-    // 🔧 v289.123: گرید جهانی (مستقل از موقعیت انتخابی) — پوشش همهٔ دنیا
-    const NLAT = 12, NLON = 20;
-    const latMin = -80, latMax = 80, lonMin = -180, lonMax = 180;
+    // 🔧 v289.124: بازگشت به مدل استاندارد محلی (v289.120/122) حول موقعیت انتخابی
+    const s = getWeatherState();
+    const clat = (s.lat != null) ? Number(s.lat) : 35.6892;
+    const clon = (s.lon != null) ? Number(s.lon) : 51.3890;
+    const NLAT = 10, NLON = 12;
+    const halfLat = 12, halfLon = 14;
+    const latMin = Math.max(-60, clat - halfLat), latMax = Math.min(70, clat + halfLat);
+    const lonMin = Math.max(-180, clon - halfLon), lonMax = Math.min(180, clon + halfLon);
     const lats = [], lons = [];
     for (let i = 0; i < NLAT; i++) {
         const la = latMin + (latMax - latMin) * i / (NLAT - 1);
         for (let j = 0; j < NLON; j++) {
-            const lo = lonMin + (lonMax - lonMin) * j / NLON;
-            lats.push(la.toFixed(2)); lons.push(lo.toFixed(2));
+            const lo = lonMin + (lonMax - lonMin) * j / (NLON - 1);
+            lats.push(la.toFixed(3)); lons.push(lo.toFixed(3));
         }
     }
     const url = 'https://api.open-meteo.com/v1/forecast?latitude=' + lats.join(',')
@@ -42354,7 +42378,7 @@ async function _drawWeatherModelOverlay() {
         + '&current=precipitation,rain,showers,snowfall,cloud_cover'
         + '&timezone=auto';
     const ctl = (window.AbortController ? new AbortController() : null);
-    const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 18000) : null;
+    const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 12000) : null;
     let data = null;
     try {
         const res = await fetch(url, { signal: ctl ? ctl.signal : undefined });
@@ -42393,8 +42417,8 @@ async function _drawWeatherModelOverlay() {
         if (!obsTime && cur.time) obsTime = String(cur.time);
     }
     _wxModelClean();
-    // 🔧 v289.123: bounds کل دنیا (قبلاً فقط کادر محلی حول موقعیت انتخابی بود)
-    const bounds = [[-85, -180], [85, 180]];
+    // 🔧 v289.124: bounds کادر محلی مدل استاندارد (نه کل دنیا)
+    const bounds = [[latMin, lonMin], [latMax, lonMax]];
     if (cloudPts > 0) {
         try {
             const cl = L.imageOverlay(_wxModelCanvas(grid, NLAT, NLON, 'cloud'), bounds, {
@@ -42407,7 +42431,7 @@ async function _drawWeatherModelOverlay() {
     if (precipPts > 0) {
         try {
             const pl = L.imageOverlay(_wxModelCanvas(grid, NLAT, NLON, 'precip'), bounds, {
-                opacity: 0.95, interactive: false, className: 'wx-overlay-precip'
+                opacity: 0.85, interactive: false, className: 'wx-overlay-precip'
             });
             pl._wxModel = true; pl._wxPrecip = true;
             pl.addTo(mapRef); _weatherRadarLayers.push(pl);
@@ -42438,7 +42462,7 @@ async function _drawWeatherModelOverlay() {
             '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#2563eb"></i> باران</span>' +
             '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:#93c5fd;border:1px solid #fff;box-shadow:0 0 0 1px #60a5fa"></i> برف</span>' +
             '<span><i style="display:inline-block;width:10px;height:10px;border-radius:50%;background:rgba(228,235,246,0.95);border:1px solid #bbb"></i> ابر</span>' +
-            '<span style="color:#777;">مدل Open-Meteo — پوشش جهانی' + timeTxt + ': ' + summary + ' — مناطق دارای پوشش رادار: RainViewer</span>';
+            '<span style="color:#777;">مدل Open-Meteo' + timeTxt + ': ' + summary + ' — مناطق دارای پوشش رادار: RainViewer</span>';
         _weatherRadarLegendHtml = leg.innerHTML;
     }
 }
