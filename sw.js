@@ -76,7 +76,8 @@
 // 🔧 v289.124: bump — بازگشت نقشهٔ هواشناسی به مدل استاندارد محلی Open-Meteo (حذف لکه‌های غول‌آسای گرید جهانی v289.123) + رفع سفید شدن نام نمادهای فعال بازار جهانی (قاعدهٔ #globalMarketBody .gm-sym-chip.active).
 // 🔧 v289.125: bump — افزودن منبع رادار جدید LibreWXR (سازگار با RainViewer، بدون کلید، پوشش جهانی شامل ایران + ماهواره) به نقشهٔ هواشناسی؛ LibreWXR لایهٔ اصلی و RainViewer جایگزین خودکار (fallback)؛ مدل محلی Open-Meteo حفظ شد.
 // 🔧 v289.126: bump — حذف کامل لایهٔ مدل محلی Open-Meteo (رنگ‌های بارش/برف/ابر) از نقشهٔ رادار؛ فقط OSM + ماهواره + رادار LibreWXR/RainViewer (با جایگزین خودکار).
-const CACHE_NAME = 'yadavar-cache-v289126';
+// 🔧 v289.127: bump — ۳ اصلاح: (۱) دیده‌شدن عضو جدید گروه شبکه‌ای برای بقیه (اعلان members-refresh پس از SUBSCRIBED + نظرسنجی اعضای تب فعال + کانال جانبی)؛ (۲) حذف تسک‌های آینهٔ منابع غیرفعال رویدادها حتی persist=true/tombstone (سرور mirrorTasks + کلاینت evSrvClientMirror) + تلاش مجدد evPrefsSave؛ (۳) بازگشت آپدیت خودکار فیلم/سریال با گاردهای امن/بی‌صدا (ensure 3m، refresh TMDB 20m، sync سرور 30m، اولیه پس از اتصال، بازگشت تب، باز شدن پنل، پس از حذف همه). نیاز به redeploy دستی ev-sync.
+const CACHE_NAME = 'yadavar-cache-v289127';
 const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
 const SW_NET_TIMEOUT_MS = 5000;
 const SW_VERSION_TIMEOUT_MS = 3000;

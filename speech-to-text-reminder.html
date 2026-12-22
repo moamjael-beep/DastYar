@@ -13821,8 +13821,32 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   legend مدل) کامل حذف شد؛ نقشهٔ رادار فقط OSM + ماهوارهٔ مادون‌قرمز +
 //   رادار LibreWXR/RainViewer (با جایگزین خودکار) است و هیچ fetch ای به
 //   Open-Meteo برای overlay انجام نمی‌شود. متن راهنما/وضعیت/لِجند به‌روز شد.
+// ✨ v289.127-2026-12-22 — ۳ اصلاح درخواستی کاربر (شبکه + رویدادها + فیلم/سریال):
+//   ۱) «عضوی که جدیداً عضو گروه شبکه‌ای شده ... اسم اون برای بقیه دیده نمی‌شه»:
+//      ریشه — netJoinGroup اعلان members-refresh را قبل از NET_subscribe (روی
+//      کانال قدیمی/خالی) می‌فرستاد و گم می‌شد و نظرسنجی ۱۲ثانیه‌ای هم فقط
+//      تسک/چت را می‌خواند نه اعضا. حالا NET_STATE.chSubscribed/pendingMembersRefresh
+//      + netBroadcastMembersRefresh (فلاش پس از SUBSCRIBED) در پیوستن/ساخت/سوییچ
+//      گروه + netPollActiveMembers در نظرسنجی (فقط وقتی تب «اعضا» باز است و
+//      فقط در صورت تغییر اعضا رندر می‌کند) + شنوندهٔ members-refresh در کانال‌های
+//      جانبی برای تازه‌کردن cache اعضای گروه‌های غیرفعال.
+//   ۲) «وقتی ۱ از رویدادهای شبکه‌ای رو حذف می‌کنیم تیکش ... اعمال نمی‌شه و اون
+//      تعداد از بازی‌های ورزشی که اضافه قبلاً شده بود حذف نمی‌شه»: ریشه — تسک‌های
+//      آینهٔ persist=true (و tombstone) در پاک‌سازی یتیم رد می‌شدند و evPrefsSave
+//      در صورت اشتغال EV_FLOW/دکمه/نبود اتصال درخواست را بی‌صدا دور می‌ریخت.
+//      حالا سرور (mirrorTasks با تیک‌ها/نام تیم‌ها از handleEvSync) و کلاینت
+//      (evSrvClientMirror حتی با evRows خالی) تسک‌های منابع غیرفعال را (از روی
+//      subgroup_id = src|date|time|query) حذف می‌کنند؛ منطق فوتبال/ملی هم‌راستا
+//      با purgeDisabled؛ evPrefsSave تا ۱۵ بار هر ۲ثانیه تلاش مجدد می‌کند.
+//   ۳) «در لحظه فیلم‌ها و سریال‌ها تا زمانی که توی منوم بریم آپدیت نمی‌شه و
+//      می‌خوام اتوماتیک باشه مثل قبل»: تایمرهای آپدیت خودکار فیلم/سریال برگشتند
+//      (۵s/۱۲s after connect، هر ۳ دقیقه ensure، هر ۲۰ دقیقه refresh TMDB، هر ۳۰
+//      دقیقه sync سرور، بازگشت تب/آنلاین با throttle ۶۰ثانیه، باز شدن پنل و پس از
+//      «حذف همه») با گاردهای امن: فقط آنلاین/احراز‌شده/تب نمایان، تک‌اجرایی و
+//      silent؛ dedupe/نرمال‌سازی/کش پوستر/دکمهٔ دستی دست‌نخورده.
+//   ⚠️ نیاز به redeploy دستی Edge Function «ev-sync» (فایل edge-function-ev-sync.ts).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.126-2026-12-21-remove-wx-local-model';
+const APP_VERSION = 'v289.127-2026-12-22-net-members-ev-uncheck-movies-auto';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -18309,12 +18333,17 @@ async function executeClearAllTasks() {
         try { localStorage.setItem('_sysNetClearedAt_' + nc, String(Date.now())); } catch(_eCa) {}
         let _freshMsg = '';
         if (nc.indexOf('MVSRV') === 0) {
-            // 🔧 v289.122 (الزام کاربر: «فیلم و سریال‌ها ... مدام از سرور یا آدرس
-            //   اینترنتی‌شان آپدیت نشود»): پس از «حذف همه» دیگر به‌صورت خودکار
-            //   moviesSyncNow/تایمرهای retry اجرا نمی‌شوند؛ فقط با دکمهٔ دستی
-            //   «آپدیت الآن» دوباره محتوا گرفته می‌شود (جلوگیری از درخواست‌های
-            //   مکرر و ساخت تکراری‌ها/بازنویسی مداوم سررسید و پوسترها).
-            _freshMsg = ' — برای دریافت مجدد «آپدیت الآن» را بزنید';
+            // 🔧 v289.127 (الزام کاربر: «آپدیت فیلم و سریال اتوماتیک باشه مثل قبل»):
+            //   بعد از «حذف همه» هم مثل قبل دریافت خودکار محتوای تازه (TMDB/سرور،
+            //   بی‌صدا و با گاردهای moviesAutoRun) زمان‌بندی می‌شود؛ دکمهٔ دستی
+            //   «آپدیت الآن» هم سر جایش است. dedupe/کش پوستر/سررسید=تاریخ ساخت
+            //   دست‌نخورده می‌ماند.
+            _freshMsg = ' — دریافت خودکار محتوای تازه...';
+            try {
+                setTimeout(function() { try { moviesAutoRun('refresh'); } catch(eMv1) {} }, 800);
+                setTimeout(function() { try { moviesAutoRun('refresh'); } catch(eMv2) {} }, 8000);
+                setTimeout(function() { try { moviesAutoRun('refresh'); } catch(eMv3) {} }, 20000);
+            } catch(eMv0) {}
         } else if (nc.indexOf('EVSRV') === 0) {
             // رویدادها: reset TTL تا invoke اجباری شود + پرچم force-recreate تا
             // evSrvClientMirror mirrorهای tombstoned را دوباره بسازد + backgroundSync فوری
@@ -26876,6 +26905,8 @@ const NET_SQL_HELP = '-- ══════════════════�
 let NET_STATE = {
     sb: null,          // کلاینت Supabase
     ch: null,          // کانال Realtime گروه فعال
+    chSubscribed: false,        // 🔧 v289.127: کانال فعال واقعاً SUBSCRIBED شده؟
+    pendingMembersRefresh: false, // 🔧 v289.127: اعلان تغییر اعضا در انتظار اتصال کانال
     myName: '',
     lastErr: null,     // BA-225: آخرین خطای اتصال {raw, hint}
     showSetup: false,  // BA-226: true → فرم اتصال حتی با تنظیمات ذخیره‌شده نشان داده می‌شود
@@ -27002,12 +27033,16 @@ function netAutoConnectStart() {
     setTimeout(function() {
         try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {}
     }, 8000);
-    // 🔧 v289.122 (الزام کاربر: «فیلم و سریال‌ها ... مدام از سرور یا آدرس
-    //   اینترنتی‌شان آپدیت نشود»): همهٔ تایمرهای sync خودکار فیلم/سریال
-    //   (۱۲ثانیه‌ای ensureGroupAndSync، ۲۰ثانیه‌ای moviesSyncNow، هر ۳ دقیقه
-    //   ensureGroupAndSync، auto-refresh هر ۲۰ دقیقه، و هر ۳۰ دقیقه moviesSyncNow)
-    //   حذف شدند. به‌روزرسانی فقط با دکمهٔ دستی «آپدیت الآن» در منوی فیلم انجام
-    //   می‌شود. تایمرهای رویدادها (evSrvAutoJoin) دست‌نخورده ماندند.
+    // 🔧 v289.127 (الزام کاربر: «آپدیت فیلم و سریال اتوماتیک باشه مثل قبل»):
+    //   تایمرهای آپدیت خودکار فیلم/سریال برگشتند — moviesStartAutoRefresh
+    //   (ensure هر ۳ دقیقه، refresh مستقیم TMDB هر ۲۰ دقیقه، sync سرور هر ۳۰
+    //   دقیقه، به‌علاوهٔ اجرای اولیه بعد از اتصال) با گاردهای امن: فقط آنلاین و
+    //   احراز‌شده، تب نمایان، تک‌اجرایی و silent. مسیر رویدادها (evSrvAutoJoin)
+    //   دست‌نخورده است. اگر NET_connect زودتر اجرا شده باشد، این‌جا فقط دوباره
+    //   مطمئن می‌شویم تایمرها روشن‌اند.
+    setTimeout(function() {
+        try { if (!_moviesAutoRefreshTimer && typeof moviesStartAutoRefresh === 'function') moviesStartAutoRefresh(); } catch(eMvA) {}
+    }, 8000);
     // 🔧 v289.28: هر ۵ دقیقه اگر هنوز autojoin انجام نشده، دوباره تلاش کن.
     setInterval(function() {
         try {
@@ -27016,7 +27051,7 @@ function netAutoConnectStart() {
             }
         } catch(e) {}
     }, 5 * 60 * 1000);
-    // 🔧 v289.122: تایمر ۳۰ دقیقه‌ای moviesSyncNow حذف شد (فقط آپدیت دستی).
+    // 🔧 v289.127: تایمر ۳۰ دقیقه‌ای moviesSyncNow (داخل moviesStartAutoRefresh) برگشت.
 }
 document.addEventListener('DOMContentLoaded', function() { try { netCleanupEvsrvGroupNames(); } catch(e) {} try { netAutoConnectStart(); } catch(e) {} try { setTimeout(function(){ if (typeof warmupFnResolver === 'function') warmupFnResolver(); }, 2000); } catch(e) {} try { if (typeof newsStartAutoCollect === 'function') newsStartAutoCollect(); } catch(e) {} try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {} try { if (typeof moviesHealLocalItems === 'function') moviesHealLocalItems(); } catch(e) {} try { if (typeof netRebuildAllSysGroupsFromCache === 'function') netRebuildAllSysGroupsFromCache(); } catch(e) {} });
 function netStatusSet(txt, cls) {
@@ -27333,11 +27368,13 @@ async function NET_connect() {
         netDiagPatch();
         await NET_subscribe();
         try { evSrvAutoJoin(); } catch(e) {}   // 🔧 v282.4: عضویت اتوماتیک گروه رویدادها (بی‌صدا، پس‌زمینه)
-        // 🔧 v289.122 (الزام کاربر: «فیلم و سریال‌ها ... مدام از سرور یا آدرس
-        //   اینترنتی‌شان آپدیت نشود»): در NET_connect هیچ sync خودکار فیلم/سریال
-        //   انجام نمی‌شود؛ فقط همان دادهٔ ذخیره‌شده (cache/DB) نمایش داده می‌شود
-        //   و به‌روزرسانی فقط با دکمهٔ دستی «آپدیت الآن» است. مسیر رویدادها
-        //   (evSrvAutoJoin بالا) دست‌نخورده است.
+        // 🔧 v289.127 (الزام کاربر: «در لحظه فیلم‌ها و سریال‌ها تا زمانی که توی
+        //   منوم بریم ... آپدیت نمی‌شه و من می‌خوام این اتوماتیک باشه مثل قبل»):
+        //   آپدیت خودکار پس‌زمینهٔ فیلم/سریال (که در v289.122 موقتاً غیرفعال شده بود)
+        //   با گاردهای امن برگشت — بعد از اتصال، moviesStartAutoRefresh تایمرهای
+        //   ensure/sync/refresh را روشن می‌کند (بی‌صدا، بدون نیاز به باز کردن منو).
+        //   دکمهٔ دستی «آپدیت الآن» هم دست‌نخورده باقی است.
+        try { if (typeof moviesStartAutoRefresh === 'function') moviesStartAutoRefresh(); } catch(eMv) {}
         // 🔧 v289.71 (الزام کاربر: «گروه ساخته شده دیروزم هنوز برنگشته»):
         //   ریشه — بعد از اتصال، کلاینت فقط netMyGroups() از localStorage می‌خواند.
         //   اگر localStorage پاک شده باشد یا کاربر در دستگاه دیگری باشد، گروه‌های
@@ -27409,6 +27446,8 @@ function NET_leaveChannel() {
         try { NET_STATE.ch.untrack(); NET_STATE.sb.removeChannel(NET_STATE.ch); } catch(e) {}
     }
     NET_STATE.ch = null;
+    NET_STATE.chSubscribed = false;        // 🔧 v289.127
+    NET_STATE.pendingMembersRefresh = false; // 🔧 v289.127
     // 🔧 v287: تمیزکردن فوری نقشهٔ حاضرین — تا sync بعدی، کاربر خودش را
     // در گروه قدیمی «آنلاین» نمی‌بیند و لیست با گروه جدید قاطی نمی‌شود.
     NET_STATE.online = {};
@@ -27417,6 +27456,28 @@ function NET_broadcast(event, payload) {
     if (NET_STATE.ch) {
         try { NET_STATE.ch.send({ type: 'broadcast', event: event, payload: payload }); } catch(e) {}
     }
+}
+// 🔧 v289.127 (الزام کاربر: «عضوی که جدیداً عضو گروه شبکه‌ای شده ... اسم اون
+//   برای بقیه دیده نمی‌شه»): ریشه — netJoinGroup اعلان members-refresh را
+//   قبل از NET_subscribe (وقتی کانال هنوز گروه قبلی/خالی بود) می‌فرستاد و
+//   گم می‌شد. حالا: اگر کانال فعالِ همین گروه SUBSCRIBED است همان‌جا بفرست؛
+//   وگرنه در صف بگذار تا در رویداد SUBSCRIBED داخل NET_subscribe فلاش شود.
+function netBroadcastMembersRefresh(code) {
+    try {
+        if (typeof ghEnabled === 'function' && ghEnabled()) return;
+        const ag = NET_STATE.group || netActiveGroup();
+        const wantCode = code ? String(code) : (ag && ag.code ? String(ag.code) : '');
+        if (!wantCode) return;
+        // اگر کد گروهی که عضو آن شده‌ایم با گروه فعال فرق دارد، روی کانال گروه
+        // فعال نمی‌فرستیم (اعلان به گروه اشتباه می‌رفت)؛ نظرسنجی/سوییچ بعدی جبران می‌کند.
+        if (ag && ag.code && String(ag.code) !== wantCode) return;
+        if (NET_STATE.ch && NET_STATE.chSubscribed) {
+            try { NET_STATE.ch.send({ type: 'broadcast', event: 'members-refresh', payload: {} }); } catch(e) {}
+            return;
+        }
+        // کانال همین الان در حال subscribe است — بعد از SUBSCRIBED فلاش می‌شود
+        NET_STATE.pendingMembersRefresh = true;
+    } catch(e) {}
 }
 // ─── 🔧 v283.5 — دینگِ آنلاین‌شدن کاربر دیگر (الزام کاربر) ───
 // «اگر کاربری دیگر آنلاین شد و برنامه ما فعال بود این موضوع را بفهمد و یک
@@ -27650,13 +27711,25 @@ function NET_subscribe() {
         const ov = document.getElementById('netOverlay');
         if (NET_STATE.tab === 'groups' && ov && ov.classList.contains('active')) netRenderMembersList();
     });
+    // 🔧 v289.127: NET_STATE.ch را قبل از subscribe ست می‌کنیم تا اگر callback
+    //   هم‌زمان/همگام اجرا شد، وضعیت اشتراک درست ثبت شود.
+    NET_STATE.ch = ch;
+    NET_STATE.chSubscribed = false;
     ch.subscribe(function(status) {
         if (status === 'SUBSCRIBED') {
             // 🔧 N-4 (v261): lis=false — تازه آنلاین شده هنوز در جلسهٔ صوتی نیست
             try { ch.track({ uid: netMyUid(), name: NET_STATE.myName, mic: NET_STATE.voice.in ? NET_STATE.voice.mic : false, lis: !!NET_STATE.voice.in }); } catch(e) {}
+            // 🔧 v289.127: فقط اگر این هنوز کانال فعال است وضعیت را ثبت کن؛ سپس
+            //   اعلان members-refreshِ به‌صف‌مانده (مثلاً بعد از پیوستن/ساخت گروه) را بفرست.
+            if (NET_STATE.ch === ch) {
+                NET_STATE.chSubscribed = true;
+                if (NET_STATE.pendingMembersRefresh) {
+                    NET_STATE.pendingMembersRefresh = false;
+                    try { ch.send({ type: 'broadcast', event: 'members-refresh', payload: {} }); } catch(e) {}
+                }
+            }
         }
     });
-    NET_STATE.ch = ch;
     netEnsureSideChannels();   // L-5 (BA-252): همهٔ گروه‌های عضو آنلاین می‌مانند
     netSigEnsureMine();        // 🔧 N-5 (v261): کانال سیگنال شخصی — تماس/چت خصوصی
     netStartGroupPoll();   // BA-237: هم‌گام‌سازی دوره‌ای همهٔ گروه‌ها
@@ -27695,6 +27768,16 @@ function netEnsureSideChannels() {
         c.on('broadcast', { event: 'chat-refresh' }, function() {
             // پیام حذف‌شده/ویرایش‌شدهٔ گروه غیرفعال — هنگام باز شدن چت تازه می‌شود
             delete NET_STATE.lastMsgAt[code];
+        });
+        // 🔧 v289.127: عضو جدید در گروه غیرفعال — cache اعضای همان گروه را تازه کن
+        c.on('broadcast', { event: 'members-refresh' }, function() {
+            try {
+                const mg = netMyGroups().find(function(x) { return x.code === code; });
+                if (!mg || !mg.id || mg.id === code || !NET_STATE.sb) return;
+                NET_STATE.sb.from('net_members').select('*').eq('group_id', mg.id).then(function(r) {
+                    if (r && !r.error && r.data) { try { netCacheMembers(code, r.data); } catch(eC) {} }
+                }).catch(function() {});
+            } catch(e) {}
         });
         c.on('broadcast', { event: 'voice-join' }, function(msg) {
             const p = msg && msg.payload;
@@ -28153,6 +28236,7 @@ function openEventsPanel() {
 // و تسک‌های آینهٔ یتیم را از گروه حذف می‌کند و با نام جدید پر می‌کند.
 let _evNamesT = 0;
 let _evPrefsT = 0;   // 🔧 v289.40: debounce برای تغییر تیک‌ها (مثل _evNamesT برای نام‌ها)
+let _evPrefsRetryLeft = 0;   // 🔧 v289.127: تعداد تلاش مجدد وقتی جریان دیگری/اتصال در جریان است
 function evNamesSave() {
     const wstInp = document.getElementById('evWstName');
     const tnInp = document.getElementById('evTennisName');
@@ -28191,6 +28275,26 @@ function evPrefsLoad() {
         };
     } catch(e) { return { wst: true, f1: true, tennis: true, nba: true, football: true, national: true }; }
 }
+// 🔧 v289.127 (الزام کاربر: «تیکش رو برداشتیم حذف نمی‌شه»): قبلاً اگر هنگام
+//   باز شدن پنجرهٔ تیک‌ها جریان EV_FLOW در حال اجرا بود یا دکمهٔ سروری موقتاً
+//   غیرفعال/شبکه هنوز وصل نبود، درخواست sync تیک‌ها بی‌صدا دور ریخته می‌شد و
+//   دیگر هیچ‌وقت اعمال نمی‌شد. حالا به‌جای رهاکردن، تا ۱۵ بار هر ۲ ثانیه
+//   دوباره تلاش می‌شود (وقتی جریان/اتصال آزاد شد اعمال می‌شود).
+function evPrefsTryRun() {
+    _evPrefsT = 0;
+    const _busyFlow = (typeof EV_FLOW !== 'undefined' && EV_FLOW);
+    const _noNet = (typeof NET_STATE === 'undefined' || !NET_STATE.sb);
+    const _btn0 = document.getElementById('evSrvBtn');
+    const _btnBusy = !!(_btn0 && _btn0.disabled);
+    if (_busyFlow || _noNet || _btnBusy) {
+        if (_evPrefsRetryLeft > 0) {
+            _evPrefsRetryLeft--;
+            _evPrefsT = setTimeout(evPrefsTryRun, 2000);
+        }
+        return;
+    }
+    try { evServerAll(true); } catch(e3) {}
+}
 function evPrefsSave() {
     const prefs = {
         wst: !!(document.getElementById('evEnableWst') || {}).checked,
@@ -28216,14 +28320,8 @@ function evPrefsSave() {
     //   بدون توجه به TTL، سرور scrape می‌کند، purgeDisabled/purgeStale رویدادهای
     //   قدیمی را پاک می‌کنند، و evSrvClientMirror تسک‌های یتیم را از گروه پاک
     //   می‌کند. قبلاً force نبود → اگر TTL نگذشته بود invoke skip می‌شد.
-    _evPrefsT = setTimeout(function() {
-        _evPrefsT = 0;
-        if (typeof EV_FLOW !== 'undefined' && EV_FLOW) return;          // جریان دیگری در اجراست
-        if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) return;  // بدون شبکه — دکمهٔ دستی راهنما می‌دهد
-        const btn = document.getElementById('evSrvBtn');
-        if (btn && btn.disabled) return;
-        try { evServerAll(true); } catch(e3) {}   // 🔧 v289.43: force=true — TTL دور زده می‌شود
-    }, 1500);
+    _evPrefsRetryLeft = 15;
+    _evPrefsT = setTimeout(evPrefsTryRun, 1500);
     return prefs;
 }
 function evPrefsApplyToUI() {
@@ -31218,8 +31316,10 @@ async function evSrvClientMirror() {
             return;
         }
         if (!evRes.data) return;
-        const evRows = evRes.data;
-        if (!evRows.length) return;
+        const evRows = evRes.data || [];
+        // 🔧 v289.127 (الزام کاربر: «تیک رو برداشتیم حذف نمی‌شه»): قبلاً اگر
+        //   evRows خالی بود کل تابع زود return می‌کرد و حتی پاک‌سازی تسک‌های
+        //   منابع غیرفعال/یتیم هم اجرا نمی‌شد. حالا ادامه می‌دهیم.
         // 🔧 v289.46: فیلتر pref — اگر تیک یک منبع خاموش است، ردیف‌های آن src را
         //   skip کن (در newTasks نیایند) و به‌عنوان یتیم علامت‌گذاری کن (تا تسک‌های
         //   قدیمی پاک شوند). این لایهٔ کلاینت است؛ purge سرور هم همزمان کار می‌کند.
@@ -31227,6 +31327,10 @@ async function evSrvClientMirror() {
         //     wst.tv → wst, ergast (F1) → f1, tennis24.com → tennis,
         //     espn.com/nba → nba, espn.com/soccer → football یا national (با query)
         const _prefs = (typeof evPrefsLoad === 'function') ? evPrefsLoad() : { wst:true, f1:true, tennis:true, nba:true, football:true, national:true };
+        const _normTeam = function(x) { return String(x || '').trim().toLowerCase().replace(/\s+/g, ' '); };
+        let _fbNorm = '', _natNorm = '';
+        try { _fbNorm = _normTeam(localStorage.getItem(EV_FOOTBALL_TEAM_KEY) || EV_FOOTBALL_DEFAULT_TEAM || ''); } catch(eFbN) {}
+        try { _natNorm = _normTeam(localStorage.getItem(EV_NATIONAL_TEAM_KEY) || EV_NATIONAL_DEFAULT_TEAM || ''); } catch(eNatN) {}
         function _srcEnabled(src, query) {
             if (!src) return true;
             if (src === 'wst.tv') return _prefs.wst !== false;
@@ -31235,16 +31339,17 @@ async function evSrvClientMirror() {
             if (src === 'espn.com/nba') return _prefs.nba !== false;
             if (src === 'espn.com/soccer') {
                 // football و national هر دو espn.com/soccer هستند. با query تمایز.
-                // query = normName(team). اگر nationalTeam با query مطابقت دارد → national.
-                // 🔧 v289.46: تطبیق case-insensitive (Brazil == brazil) — قبلاً حساس بود.
-                let isNational = false;
-                try {
-                    const nat = (localStorage.getItem(EV_NATIONAL_TEAM_KEY) || EV_NATIONAL_DEFAULT_TEAM || '').toLowerCase();
-                    const q = String(query || '').toLowerCase();
-                    if (nat && q && (q.indexOf(nat) >= 0 || nat.indexOf(q) >= 0)) isNational = true;
-                } catch(e) {}
-                if (isNational) return _prefs.national !== false;
-                return _prefs.football !== false;
+                // 🔧 v289.127: هم‌راستا با purgeDisabled سرور — اگر هر دو فعال‌اند
+                //   بماند؛ اگر هر دو خاموش‌اند حذف؛ اگر یکی خاموش است فقط ردیف‌هایی
+                //   که نام تیمِ سمتِ فعال را دارند بمانند (بقیه = منبع خاموش).
+                const fOn = _prefs.football !== false;
+                const nOn = _prefs.national !== false;
+                if (fOn && nOn) return true;
+                if (!fOn && !nOn) return false;
+                const q = _normTeam(query);
+                if (!q) return false;
+                if (fOn) return !!_fbNorm && q === _fbNorm;
+                return !!_natNorm && q === _natNorm;
             }
             return true;
         }
@@ -31265,6 +31370,21 @@ async function evSrvClientMirror() {
         }
         const byKey = {};
         (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (!k) return; (byKey[k] = byKey[k] || []).push(t); });
+        // 🔧 v289.127: تسک‌های آینهٔ منابع غیرفعال — حتی persist=true و tombstone —
+        //   برای حذف مشخص می‌شوند. subgroup_id = ev_key = «src|date|time|query».
+        const disabledTaskIds = [];
+        const disabledTaskKeys = {};
+        (tkRows || []).forEach(function(t) {
+            const k = String(t.subgroup_id || '');
+            if (!k) return;
+            const _kp = k.split('|');
+            const _src = _kp[0] || '';
+            const _q = _kp.length > 3 ? _kp.slice(3).join('|') : '';
+            if (!_srcEnabled(_src, _q)) {
+                if (t.id) disabledTaskIds.push(String(t.id));
+                disabledTaskKeys[k] = true;
+            }
+        });
         // 🔧 v289.95 (الزام کاربر: «اتوماتیک آمدن سرچ‌های جدید ... بعد از حذف همه»):
         //   پرچم force-recreate — وقتی کاربر «حذف همه تسک‌ها» روی رویدادها می‌زند،
         //   همهٔ mirrorها tombstone می‌شوند. بدون این پرچم، evSrvClientMirror برای
@@ -31275,13 +31395,14 @@ async function evSrvClientMirror() {
         try { _forceRecreate = !!localStorage.getItem('evsrv_force_recreate'); } catch(eFr) {}
         const seenKeys = {};
         const newTasks = [];
-        let upd = 0, skipDeleted = 0;
+        let upd = 0, skipDeleted = 0, _activeEvCount = 0;
         for (const r of evRows) {
             const k = String(r.ev_key || ''); if (!k) continue;
             // 🔧 v289.46: اگر تیک این منبع خاموش است، skip کن (در seenKeys نیاید
             //   → یتیم می‌شود → تسکش پاک می‌شود). این یعنی برداشتن تیک فوتبال،
             //   تسک‌های فوتبال را از گروه پاک می‌کند (حتی اگر ردیف در DB بماند).
             if (!_srcEnabled(String(r.src || ''), String(r.query || ''))) continue;
+            _activeEvCount++;
             seenKeys[k] = true;
             const want = evMirrorText({ title: String(r.title || ''), sub: String(r.sub || ''), time: String(r.ev_time || ''), dateJ: String(r.date_j || '') });
             const dl = evMirrorDeadline(String(r.ev_date || ''), String(r.ev_time || ''));
@@ -31341,9 +31462,17 @@ async function evSrvClientMirror() {
         // 🔧 v289.48 (الزام کاربر: «هیچ وقت توسط سرور پاک نشوند»): تسک‌های با
         //   persist=true هرگز پاک نمی‌شوند (حتی یتیم). کاربر Done/Restore می‌زند.
         const orphanIds = [];
-        (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (k && !seenKeys[k] && t.persist !== true) orphanIds.push(String(t.id)); });
+        (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (k && !seenKeys[k] && t.persist !== true && !disabledTaskKeys[k]) orphanIds.push(String(t.id)); });
         for (const oid of orphanIds.slice(0, 60)) {
             try { await sb.from('net_tasks').delete().eq('id', oid); } catch(e) {}
+        }
+        // 🔧 v289.127: حذف تسک‌های آینهٔ منابع غیرفعال (persist=true هم حذف می‌شود
+        //   تا با فعال‌شدن مجدد تیک، آینه از نو ساخته شود). دسته‌ای، بی‌صدا.
+        if (disabledTaskIds.length) {
+            for (let _di = 0; _di < disabledTaskIds.length && _di < 240; _di += 60) {
+                const _chunk = disabledTaskIds.slice(_di, _di + 60);
+                try { await sb.from('net_tasks').delete().in('id', _chunk); } catch(eDd) {}
+            }
         }
         // ④ ساخت دسته‌ای تسک‌های جدید
         if (newTasks.length) {
@@ -31375,13 +31504,16 @@ async function evSrvClientMirror() {
         //   EVSRV_LAST_KEY را پاک + evSrvInvoke را صدا بزن (TTL bypass) تا
         //   ev-sync با service_role خودش mirrorTasks را بسازد (RLS را دور می‌زند).
         //   ev-sync قطعاً deploy شده چون net_events را با ۷ ردیف پر کرده.
-        if (evRows.length > 0) {
+        //   اگر فقط رویدادهای غیرفعال مانده بودند (activeEvCount=0)، نباید
+        //   بازسازی اجباری/پیام «بازسازی شد» اجرا شود — وگرنه بعد از برداشتن تیک
+        //   آخرین منبع، بی‌جهت هشدار می‌داد (🔧 v289.127).
+        if (_activeEvCount > 0) {
             try {
                 const _rc = await sb.from('net_tasks').select('id', { count: 'exact', head: true })
                     .eq('group_id', evg.id).eq('owner_id', 'ev-sync').eq('deleted', false);
                 const _alive = (_rc && typeof _rc.count === 'number') ? _rc.count : 0;
                 if (_alive === 0) {
-                    console.warn('[evSrvClientMirror] alive mirror tasks = 0 (evRows=' + evRows.length + ') → forcing evSrvInvoke (server-side mirrorTasks, service_role)');
+                    console.warn('[evSrvClientMirror] alive mirror tasks = 0 (activeEv=' + _activeEvCount + ') → forcing evSrvInvoke (server-side mirrorTasks, service_role)');
                     try { localStorage.removeItem(EVSRV_LAST_KEY); } catch(_eLk) {}
                     const _tnQ = (function(){ try { return localStorage.getItem(EV_TENNIS_NAME_KEY) || ''; } catch(e){ return ''; } })();
                     const _snQ = (function(){ try { return localStorage.getItem(EV_WST_NAME_KEY) || ''; } catch(e){ return ''; } })();
@@ -32071,6 +32203,7 @@ async function netCreateGroup() {
         const g = { id: cd.id, code: cd.code, name: cd.name };
         netSetActiveGroup({ id: g.id, code: g.code, name: g.name });
         await NET_subscribe();
+        netBroadcastMembersRefresh(g.code);   // 🔧 v289.127: بعد از SUBSCRIBED کانال، اعضای دیگر اعضای جدید را ببینند
         await netLoadMembers();
         // 🔧 v289.76: self-heal display_name — اگر net_create_group قدیمی نام
         //   گروه را به‌جای نام نمایشی نوشته، این net_join با myName آن را در
@@ -32120,9 +32253,13 @@ async function netJoinGroup() {
         const jd = (jr.data || {});
         if (!jd.ok) { showToast('⚠️ گروهی با این کد پیدا نشد'); return; }
         const g = { id: jd.id, code: code, name: jd.name };
-        NET_broadcast('members-refresh', {});   // 🔧 v246: اعضای دیگر زنده ببینند
         netSetActiveGroup({ id: g.id, code: g.code, name: g.name });
         await NET_subscribe();
+        // 🔧 v289.127 (الزام کاربر: «اسم عضو جدید برای بقیه دیده نمی‌شود»):
+        //   قبلاً members-refresh قبل از NET_subscribe فرستاده می‌شد و روی کانال
+        //   قدیمی/خالی گم می‌شد. حالا بعد از subscribe (و فلاش بعد از SUBSCRIBED)
+        //   فرستاده می‌شود تا کانال همین گروه آن را بگیرد.
+        netBroadcastMembersRefresh(g.code);
         await netLoadMembers();
         netEnsureGroupInMain(g, !!jd.creator);   // BA-238: بلافاصله در گروه‌های صفحهٔ اصلی
         await netLoadTasksAll();
@@ -32220,6 +32357,12 @@ async function netSilentJoinByCode(code) {
         if (jr.error || !((jr.data || {}).ok)) return false;
         const g = { id: jr.data.id, code: code, name: jr.data.name };
         netEnsureGroupInMain(g, !!jr.data.creator);   // سازندگی از حقیقت سرور
+        // 🔧 v289.127: اگر همین کد گروه فعال است، اعضای دیگر را مطلع کن (وگرنه
+        //   کانال آن گروه فعال نیست و نظرسنجی/سوییچ بعدی اعضا را تازه می‌کند).
+        try {
+            const _agS = NET_STATE.group || netActiveGroup();
+            if (_agS && _agS.code === code) netBroadcastMembersRefresh(code);
+        } catch(eB) {}
         return true;
     } catch(e) { return false; }
 }
@@ -32245,10 +32388,11 @@ async function netLoadTasks(overrideCode) {
     }
     if (!g) return;
     if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.tasks = (gr && gr.tasks) || []; netSyncToMain(); return; }
-    // 🔧 v289.122 (الزام کاربر: «فیلم و سریال‌ها ... مدام از سرور ... آپدیت نشود»):
-    //   گروه فیلم/سریال (MVSRV) هرگز از سرور بازخوانی نمی‌شود — همیشه مسیر
-    //   محلی (cache/DB_KEY) مثل حالت آفلاین اجرا می‌شود. فقط دکمهٔ «آپدیت الآن»
-    //   (moviesSyncNow) با سرور/TMDB تماس می‌گیرد.
+    // 🔧 v289.122 + v289.127: خواندن عمومیِ netLoadTasks برای MVSRV محلی می‌ماند تا
+    //   مسیر تخصصی فیلم (moviesEnsureGroupAndSync / moviesSyncNow با تایمرهای
+    //   خودکار v289.127) دور زده نشود — نرمال‌سازی/یکتاسازی/کش پوستر/به‌روزرسانی
+    //   cache و DB_KEY و صفحهٔ اصلی از همان مسیر تخصصی (بی‌صدا) انجام می‌شود و
+    //   دکمهٔ دستی «آپدیت الآن» هم سر جایش است.
     const _isMvGroupCode = (typeof g.code === 'string') && (g.code.indexOf('MVSRV') === 0 || g.code === 'MVSRV');
     if (!NET_STATE.sb || _isMvGroupCode) {
         // 🔧 v289.75: سرور نیست (آفلاین) — برای گروه‌های سیستمی، cache محلی را
@@ -33436,8 +33580,10 @@ async function netLoadTasksAll() {
     for (var i = 0; i < list.length; i++) {
         const gm = list[i];
         try {
-            // 🔧 v289.122: گروه فیلم/سریال در نظرسنجی ۱۲ثانیه‌ای از سرور خوانده نمی‌شود
-            //   (نه net_groups و نه net_tasks) — فقط ترمیم محلی. به‌روزرسانی فقط دستی.
+            // 🔧 v289.122/v289.127: گروه فیلم/سریال در نظرسنجی عمومی ۱۲ثانیه‌ای از
+            //   سرور خوانده نمی‌شود؛ به‌روزرسانی خودکارش از مسیر تخصصی
+            //   moviesStartAutoRefresh (ensure/sync/refresh بی‌صدا) انجام می‌شود و
+            //   این‌جا فقط ترمیم محلی است.
             if (typeof gm.code === 'string' && (gm.code.indexOf('MVSRV') === 0 || gm.code === 'MVSRV')) {
                 try { moviesHealLocalItems(); } catch(_eH) {}
                 continue;
@@ -33552,12 +33698,48 @@ function netAutoDonePastEventMirrors() {
 }
 // BA-237: نظرسنجی سبک ۲۰ ثانیه‌ای برای هم‌گام ماندن همهٔ گروه‌ها (Supabase)
 let netGroupPoll = null;
+let _netMembersPollBusy = false;   // 🔧 v289.127: جلوگیری از اجرای هم‌زمان نظرسنجی اعضا
+// 🔧 v289.127 (الزام کاربر: «اسم عضو جدید برای بقیه دیده نمی‌شود»): پشتیبانِ
+//   کانال Realtime — اگر broadcast گم شود (قطعی لحظه‌ای/پلن)، تا وقتی تب «اعضا»
+//   باز است هر ۱۲ ثانیه net_members را می‌خوانیم و فقط اگر ترکیب اعضا/نام‌ها
+//   عوض شده بود لیست را دوباره رندر می‌کنیم (بدون رندر بی‌مورد/پرش).
+async function netPollActiveMembers() {
+    if (_netMembersPollBusy) return;
+    try {
+        if (typeof ghEnabled === 'function' && ghEnabled()) return;
+        if (!NET_STATE.sb || NET_STATE.tab !== 'members') return;
+        const ov = document.getElementById('netOverlay');
+        if (!ov || !ov.classList.contains('active')) return;
+        const el = document.getElementById('netMembersList');
+        if (!el) return;
+        const g = NET_STATE.group || netActiveGroup();
+        if (!g || !g.code) return;
+        _netMembersPollBusy = true;
+        try {
+            const _sig = function(arr) {
+                return (arr || []).map(function(m) {
+                    return String((m && m.user_id) || '') + '|' + String((m && m.display_name) || '');
+                }).sort().join('\n');
+            };
+            const before = _sig(NET_STATE.members);
+            await netLoadMembers();
+            const ag = NET_STATE.group || netActiveGroup();
+            if (!ag || ag.code !== g.code) return;
+            if (NET_STATE.tab !== 'members') return;
+            if (!document.getElementById('netMembersList')) return;
+            if (_sig(NET_STATE.members) !== before) netRenderMembersList();
+        } finally {
+            _netMembersPollBusy = false;
+        }
+    } catch(e) { _netMembersPollBusy = false; }
+}
 function netStartGroupPoll() {
     if (netGroupPoll) return;
     netGroupPoll = setInterval(function() {
         if (ghEnabled() || !NET_STATE.sb) return;
         netLoadTasksAll();
         netPollAllChats();   // L-5: پیام‌های تازهٔ همهٔ گروه‌ها — پشتیبانِ کانال‌ها
+        netPollActiveMembers();   // 🔧 v289.127: اعضای گروه فعال — پشتیبانِ broadcast
     }, 12000);   // 🔧 v283.0: ۲۰→۱۲ ثانیه — پشتیبانِ کانال زودتر می‌آید
 }
 function netStopGroupPoll() { if (netGroupPoll) { clearInterval(netGroupPoll); netGroupPoll = null; } }
@@ -33762,6 +33944,9 @@ function netSwitchGroup(code) {
     netVoiceLeave(true);
     netSetActiveGroup({ id: mine.id, code: code, name: mine.name });
     NET_subscribe();
+    // 🔧 v289.127: با فعال‌شدن/سوییچ گروه، پس از SUBSCRIBED یک members-refresh
+    //   بفرست تا اعضای همین گروه (اگر عضو جدیدی اضافه شده) لیست خود را تازه کنند.
+    netBroadcastMembersRefresh(code);
     netLoadMembers().then(function() { if (NET_STATE.tab === 'groups') netRenderMembersList(); });
     netLoadTasks();
     netLoadMessages().then(function() { if (NET_STATE.tab === 'chat') netRenderChatList(); });
@@ -43191,9 +43376,11 @@ function openMoviesPanel() {
     moviesRenderFromServer();
     // 🔧 v289.63: تضمین محلیِ حضور گروه MVSRV در صفحه اصلی (بدون RPC، امن).
     try { if (typeof moviesEnsureGroupLocal === 'function') moviesEnsureGroupLocal(); } catch(e) {}
-    // 🔧 v289.122: دیگر در بوت/باز شدن پنل، عضویت سروری و sync خودکار انجام
-    //   نمی‌شود (فقط آپدیت دستی). این خط بی‌اثر است تا هیچ درخواست شبکه‌ای از
-    //   باز کردن منو ساخته نشود.
+    // 🔧 v289.127 (الزام کاربر: «آپدیت فیلم و سریال اتوماتیک باشه مثل قبل» و
+    //   «تا وارد منو نشیم آپدیت نمی‌شه»): آپدیت خودکار حالا در پس‌زمینه هم اجرا
+    //   می‌شود؛ باز کردن پنل هم یک چرخهٔ بی‌صدای ensure + sync سرور را در صف
+    //   می‌گذارد تا لیست و تسک‌های گروه MVSRV تازه شوند (بدون toast).
+    try { if (typeof moviesAutoRun === 'function') { moviesAutoRun('ensure'); moviesAutoRun('server'); } } catch(eMvO) {}
 }
 
 function closeMoviesPanel() {
@@ -45103,16 +45290,109 @@ async function moviesRefreshGroupFromClient() {
 
 // 🔧 v289.95: تایمر دوره‌ای سرچ‌های تازهٔ فیلم (هر ۲۰ دقیقه) — مثل
 //   evSrvStartAutoDiscover برای رویدادها. فقط اگر آنلاین و uid هست اجرا می‌شود.
+// 🔧 v289.127 (الزام کاربر: «در لحظه فیلم‌ها و سریال‌ها تا زمانی که توی منوم
+//   بریم مال نمی‌شه آپدیتش و من می‌خوام این اتوماتیک باشه مثل قبل»): تایمرهای
+//   آپدیت خودکار که در v289.122 بی‌اثر شده بودند برگشتند — اما این‌بار با
+//   گاردهای محکم‌تر تا هیچ درخواست اضافه/پیام مزاحمی نسازند:
+//     • فقط وقتی NET_STATE.sb هست، احراز هویت کامل است (secureAuthDone)،
+//       uid داریم، gh خاموش است، تنظیمات شبکه هست و navigator.onLine=false نیست.
+//     • فقط وقتی تب نمایان است (document.hidden=false) — در پس‌زمینهٔ کامل نه.
+//     • تک‌اجرایی (_moviesAutoBusy) — دو چرخهٔ هم‌زمان هرگز.
+//     • silent=true — هیچ toast ای؛ خطاها فقط وضعیت گذرا/پاک‌شونده‌اند.
+//     • dedupe/نرمال‌سازی/کش پوستر/دکمهٔ دستی از v289.122 دست‌نخورده.
+//   زمان‌بندی: ۵s بعد از اتصال ensure (عضویت + sync سرور به گروه/کش)، ۱۲s بعد
+//   اتصال moviesSyncNow(true)، سپس هر ۳ دقیقه ensure، هر ۲۰ دقیقه refresh
+//   مستقیم TMDB، هر ۳۰ دقیقه sync سرور. بازگشت تب/آنلاین‌شدن هم (با throttle
+//   ۶۰ ثانیه‌ای) یک ensure+server بی‌صدا می‌زند.
 let _moviesAutoRefreshTimer = null;
-const MOVIES_AUTOREFRESH_MS = 20 * 60 * 1000;   // ۲۰ دقیقه
+let _moviesAutoEnsureTimer = null;
+let _moviesAutoServerTimer = null;
+let _moviesAutoBootT = null;
+let _moviesAutoServerBootT = null;
+let _moviesAutoBusy = false;
+let _moviesAutoPendingKind = '';
+let _moviesAutoLastRunAt = 0;
+let _moviesAutoListenersBound = false;
+const MOVIES_AUTOREFRESH_MS = 20 * 60 * 1000;         // ۲۰ دقیقه — جستجوی تازهٔ TMDB
+const MOVIES_AUTO_ENSURE_MS = 3 * 60 * 1000;          // ۳ دقیقه — تضمین گروه/عضویت + sync سرور
+const MOVIES_AUTO_SERVER_MS = 30 * 60 * 1000;         // ۳۰ دقیقه — sync کامل از سرور
+const MOVIES_AUTO_RESUME_MIN_MS = 60 * 1000;          // حداقل فاصلهٔ اجرای ناشی از بازگشت تب
+function moviesAutoReady() {
+    try {
+        if (typeof ghEnabled === 'function' && ghEnabled()) return false;
+        if (typeof NET_STATE === 'undefined' || !NET_STATE.sb) return false;
+        if (!NET_STATE.secureAuthDone) return false;
+        if (typeof netMyUid !== 'function' || !netMyUid()) return false;
+        if (typeof netIsConfigured === 'function' && !netIsConfigured()) return false;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+        return true;
+    } catch(e) { return false; }
+}
+async function moviesAutoRun(kind) {
+    // kind: 'ensure' | 'refresh' | 'server'
+    try {
+        if (!moviesAutoReady()) return false;
+        if (typeof document !== 'undefined' && document.hidden) return false;
+        if (_moviesAutoBusy) { _moviesAutoPendingKind = kind || 'ensure'; return false; }
+        _moviesAutoBusy = true;
+        _moviesAutoLastRunAt = Date.now();
+        try {
+            if (kind === 'server') {
+                if (typeof moviesSyncNow === 'function') await moviesSyncNow(true);
+                return true;
+            }
+            if (kind === 'refresh') {
+                let ok = false;
+                if (typeof moviesRefreshGroupFromClient === 'function') ok = await moviesRefreshGroupFromClient();
+                if (!ok && typeof moviesSyncNow === 'function') await moviesSyncNow(true);
+                return true;
+            }
+            if (typeof moviesEnsureGroupAndSync === 'function') await moviesEnsureGroupAndSync();
+            return true;
+        } finally {
+            _moviesAutoBusy = false;
+            const pk = _moviesAutoPendingKind;
+            _moviesAutoPendingKind = '';
+            if (pk) {
+                try { setTimeout(function() { try { moviesAutoRun(pk); } catch(eP) {} }, 1500); } catch(ePt) {}
+            }
+        }
+    } catch(e) { _moviesAutoBusy = false; return false; }
+}
+function moviesAutoOnResume() {
+    try {
+        if (typeof document !== 'undefined' && document.hidden) return;
+        if (Date.now() - _moviesAutoLastRunAt < MOVIES_AUTO_RESUME_MIN_MS) return;
+        moviesAutoRun('ensure');
+        moviesAutoRun('server');
+    } catch(e) {}
+}
 function moviesStartAutoRefresh() {
-    // 🔧 v289.122 (الزام کاربر: «مدام از سرور ... آپدیت نشود»): تایمر خودکار
-    //   فیلم/سریال غیرفعال شد — هرگز interval نمی‌سازد. آپدیت فقط دستی
-    //   (دکمهٔ «آپدیت الآن» → moviesSyncNow) است.
-    moviesStopAutoRefresh();
+    try { moviesStopAutoRefresh(); } catch(e0) {}
+    if (typeof ghEnabled === 'function' && ghEnabled()) return;
+    _moviesAutoBootT = setTimeout(function() {
+        _moviesAutoBootT = null;
+        try { moviesAutoRun('ensure'); } catch(e1) {}
+    }, 5000);
+    _moviesAutoServerBootT = setTimeout(function() {
+        _moviesAutoServerBootT = null;
+        try { moviesAutoRun('server'); } catch(e2) {}
+    }, 12000);
+    _moviesAutoEnsureTimer = setInterval(function() { try { moviesAutoRun('ensure'); } catch(e3) {} }, MOVIES_AUTO_ENSURE_MS);
+    _moviesAutoRefreshTimer = setInterval(function() { try { moviesAutoRun('refresh'); } catch(e4) {} }, MOVIES_AUTOREFRESH_MS);
+    _moviesAutoServerTimer = setInterval(function() { try { moviesAutoRun('server'); } catch(e5) {} }, MOVIES_AUTO_SERVER_MS);
+    if (!_moviesAutoListenersBound) {
+        _moviesAutoListenersBound = true;
+        try { document.addEventListener('visibilitychange', moviesAutoOnResume); } catch(e6) {}
+        try { window.addEventListener('online', moviesAutoOnResume); } catch(e7) {}
+    }
 }
 function moviesStopAutoRefresh() {
     if (_moviesAutoRefreshTimer) { clearInterval(_moviesAutoRefreshTimer); _moviesAutoRefreshTimer = null; }
+    if (_moviesAutoEnsureTimer) { clearInterval(_moviesAutoEnsureTimer); _moviesAutoEnsureTimer = null; }
+    if (_moviesAutoServerTimer) { clearInterval(_moviesAutoServerTimer); _moviesAutoServerTimer = null; }
+    if (_moviesAutoBootT) { clearTimeout(_moviesAutoBootT); _moviesAutoBootT = null; }
+    if (_moviesAutoServerBootT) { clearTimeout(_moviesAutoServerBootT); _moviesAutoServerBootT = null; }
 }
 
 // انجام شد (PATCH done=true)
