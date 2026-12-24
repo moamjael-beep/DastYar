@@ -13845,8 +13845,35 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //      «حذف همه») با گاردهای امن: فقط آنلاین/احراز‌شده/تب نمایان، تک‌اجرایی و
 //      silent؛ dedupe/نرمال‌سازی/کش پوستر/دکمهٔ دستی دست‌نخورده.
 //   ⚠️ نیاز به redeploy دستی Edge Function «ev-sync» (فایل edge-function-ev-sync.ts).
+// ✨ v289.128-2026-12-23 — ۳ اصلاح درخواستی کاربر (شبکه + زیرگروه‌ها + اسنوکر):
+//   ۱) «چرا رویدادها و فیلم و سریال‌ها در گروه شبکه‌ای که خودم ساختم هم نشان
+//      داده می‌شود»: پنل شبکه («گروه‌های من») ردیف‌های سیستمی EVSRV-/MVSRV- را
+//      با netIsSystemGroupCode فیلتر می‌کند؛ netActiveGroup/netSwitchGroup/
+//      netTouchGroup هم کد سیستمی را فعال/لمس نمی‌کنند (گروه‌های صفحهٔ اصلی و
+//      ذخیره‌سازی/سینک دست‌نخورده‌اند).
+//   ۲) «زیرگروه‌های یک گروه شبکه‌ای برای عضو جدید یا سایر اعضا دیده و ساخته
+//      نمی‌شود و تسک‌های آن در روت گروه دیگران می‌آیند؛ هر زیرگروهی که سازنده
+//      ساخت اتوماتیک برای همه اعمال شود»: ستون net_groups.subgroups (jsonb) +
+//      RPC امن net_set_subgroups (فقط سازنده، با پاک‌سازی ورودی) + سیاست UPDATE
+//      فقط-سازنده. کلاینت: netGroupIsOwner (فقط سازنده حق ساخت/تغییر نام/حذف؛
+//      در گروه محلی خالص آزاد)، netPushSubgroups (فوری بعد از هر تغییر)،
+//      netApplyServerSubgroups (اعمال خودکار در نظرسنجی/بارگذاری/پیوستن؛
+//      اجتماع سازنده با سرور + جایگزینی عضو عادی با لیست سرور) و مخفی‌شدن
+//      باکس «افزودن زیرگروه»، منوی ☰ زیرگروه و دکمه‌های ویرایش/حذف برای
+//      غیرسازنده. ستون subgroups در Gist (غیرسازنده فقط‌خواندنی) هم پشتیبانی شد.
+//      ⚠️ نیاز به اجرای migration-v289128-net-subgroups.sql (یا اسکریپت کامل).
+//   ۳) «رنکینگ کلی و سال اخیر هر اسنوکر باز در کنار عکس آن‌ها نمایش داده شود و
+//      نتیجهٔ بازی هم نمایش داده شود»: رنکینگ‌های زندهٔ WST (جدول ۱ جهانی/کلی
+//      + جدول ۲ لیست یک‌سالهٔ فصل) با کش ۱۲ساعته در کلاینت و ۶ساعته در Edge؛
+//      عکس رسمی WST اولویت اول عکس بازیکن اسنوکر؛ کپشن «نام — رنکینگ کلی/سال
+//      اخیر» کنار هر عکس (خط 🖼️ متادیتادار + کپشن خودکار برای تسک‌های قدیمی/
+//      سروری)؛ نتیجهٔ بازی (امتیاز/برنده/در حال اجرا) در زیرعنوان تسک‌های
+//      سروری، fallback کلاینت و فهرست نتایج؛ جستجوی اسنوکر حالا بازی‌های در حال
+//      اجرا و نتایج ۷ روز اخیر را هم می‌آورد (نتیجه‌های پایان‌یافته به‌صورت
+//      تسک انجام‌شده)؛ میزبان images.gc.wstservices.co.uk به کش تصویر SW اضافه شد.
+//   ⚠️ نیاز به redeploy دستی Edge Function «ev-sync» + اجرای migration SQL.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.127-2026-12-22-net-members-ev-uncheck-movies-auto';
+const APP_VERSION = 'v289.128-2026-12-23-net-subgroups-wst-rankings-results';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -16112,11 +16139,15 @@ function addSubgroupToGroup(gid, name) {
     const groups = getGroups();
     const g = groups.find(x => x.id === gid);
     if (!g) return null;
+    // 🔧 v289.128: فقط سازندهٔ گروه شبکه‌ای اجازهٔ ساخت زیرگروه دارد (گروه محلی خالص: آزاد)
+    if (g.netCode && typeof netGroupIsOwner === 'function' && !netGroupIsOwner(g.id)) return null;
     if (!Array.isArray(g.subgroups)) g.subgroups = [];
     if (g.subgroups.length >= 500) return null;   // سقف منطقی برای کارایی
-    const sg = { id: 'sg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7), name: name, createdAt: Date.now() };
+    const sg = { id: 'sg_' + Date.now() + '_' + Math.random().toString(36).substr(2, 7), name: name.slice(0, 200), createdAt: Date.now() };
     g.subgroups.push(sg);
     setGroups(groups);
+    // 🔧 v289.128: انتشار خودکار زیرگروه برای همهٔ اعضا روی سرور
+    if (g.netCode && typeof netPushSubgroups === 'function') { try { netPushSubgroups(g.netCode, g.subgroups, { force: true }); } catch(e) {} }
     return sg;
 }
 function renameSubgroupOfGroup(gid, sgid, name) {
@@ -16125,10 +16156,13 @@ function renameSubgroupOfGroup(gid, sgid, name) {
     const groups = getGroups();
     const g = groups.find(x => x.id === gid);
     if (!g || !Array.isArray(g.subgroups)) return false;
+    if (g.netCode && typeof netGroupIsOwner === 'function' && !netGroupIsOwner(g.id)) return false;
     const sg = g.subgroups.find(s => s.id === sgid);
     if (!sg) return false;
-    sg.name = name;
+    sg.name = name.slice(0, 200);
     setGroups(groups);
+    // 🔧 v289.128: تغییر نام خودکار برای همهٔ اعضا
+    if (g.netCode && typeof netPushSubgroups === 'function') { try { netPushSubgroups(g.netCode, g.subgroups, { force: true }); } catch(e) {} }
     return true;
 }
 function deleteSubgroupOfGroup(gid, sgid) {
@@ -16136,14 +16170,20 @@ function deleteSubgroupOfGroup(gid, sgid) {
     const groups = getGroups();
     const g = groups.find(x => x.id === gid);
     if (!g || !Array.isArray(g.subgroups)) return false;
+    if (g.netCode && typeof netGroupIsOwner === 'function' && !netGroupIsOwner(g.id)) return false;
     const before = g.subgroups.length;
     g.subgroups = g.subgroups.filter(s => s.id !== sgid);
     if (g.subgroups.length === before) return false;
     const items = getDB();
-    let moved = 0;
-    items.forEach(it => { if (it.groupId === gid && it.subgroupId === sgid) { it.subgroupId = null; moved++; } });
+    const movedItems = [];
+    items.forEach(it => { if (it.groupId === gid && it.subgroupId === sgid) { it.subgroupId = null; movedItems.push(it); } });
     setDB(items);
     setGroups(groups);
+    // 🔧 v289.128: انتقال تسک‌های شبکه‌ای به ریشه روی سرور هم سینک شود + حذف زیرگروه برای همه
+    movedItems.forEach(function(it) {
+        if (it.netId && typeof netSyncTaskFromMain === 'function') { try { netSyncTaskFromMain(it); } catch(e) {} }
+    });
+    if (g.netCode && typeof netPushSubgroups === 'function') { try { netPushSubgroups(g.netCode, g.subgroups, { force: true }); } catch(e) {} }
     return true;
 }
 function subgroupNameOf(gid, sgid) {
@@ -16247,27 +16287,44 @@ function renderSubgroupsPanelBody() {
     const gid = ov.dataset.gid || '';
     const g = getGroupById(gid);
     const subs = groupSubgroups(gid);
+    // 🔧 v289.128: فقط سازندهٔ گروه شبکه‌ای می‌تواند زیرگروه بسازد/تغییر دهد/حذف کند؛
+    //   بقیه فقط لیست زیرگروه‌های سازنده را (که خودکار هم‌گام شده) می‌بینند.
+    const _canEdit = (typeof netGroupIsOwner !== 'function') || netGroupIsOwner(gid);
     let h = '<div style="font-size:13.5px; font-weight:700; color:#37474f; padding:8px 12px 2px;">🗂 زیرگروه‌های «' + escapeHtml(g.name) + '»</div>'
         + '<div style="padding:0 12px 4px; font-size:11px; color:#90a4ae;">زیرگروه زیرمجموعه نمی‌گیرد (دو سطح: گروه ← زیرگروه). از v262 زیرگروه‌ها در نمای گروه کارت‌های قابل‌کلیک دارند و با کلیک، صفحهٔ داخلی خودشان باز می‌شود.</div>'
+        + (_canEdit ? '' : '<div style="padding:2px 12px 6px; font-size:11.5px; color:#ef6c00;">🔒 فقط سازندهٔ گروه می‌تواند زیرگروه‌ها را مدیریت کند؛ زیرگروه‌های ساختهٔ سازنده خودکار برای همهٔ اعضا نمایش داده می‌شود.</div>')
         + '<div style="padding:2px 12px 6px;">';
     subs.forEach(s => {
         const cnt = getDB().filter(i => i.groupId === gid && i.subgroupId === s.id).length;
         h += '<div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-bottom:1px solid #eef1f4;">'
             + '<span style="flex:1;font-size:13px;color:#37474f;">' + escapeHtml(s.name) + ' <span style="font-size:10.5px;color:#90a4ae;">(' + toPersianDigits(cnt) + ' کار)</span></span>'
-            + '<button class="net-btn small secondary" onclick="renameSubgroupUi(\'' + escA(gid) + '\',\'' + escA(s.id) + '\')">✏️</button>'
-            + '<button class="net-btn small danger" onclick="if(confirm(\'حذف زیرگروه؟ تسک‌هایش به ریشهٔ گروه برمی‌گردند.\')){ deleteSubgroupOfGroup(\'' + escA(gid) + '\',\'' + escA(s.id) + '\'); renderSubgroupsPanelBody(); }">🗑</button>'
+            + (_canEdit
+                ? ('<button class="net-btn small secondary" onclick="renameSubgroupUi(\'' + escA(gid) + '\',\'' + escA(s.id) + '\')">✏️</button>'
+                    + '<button class="net-btn small danger" onclick="if(confirm(\'حذف زیرگروه؟ تسک‌هایش به ریشهٔ گروه برمی‌گردند.\')){ deleteSubgroupOfGroup(\'' + escA(gid) + '\',\'' + escA(s.id) + '\'); renderSubgroupsPanelBody(); }">🗑</button>')
+                : '')
             + '</div>';
     });
     if (!subs.length) h += '<div style="font-size:12px;color:#90a4ae;padding:6px 0;">هنوز زیرگروهی نیست.</div>';
     h += '</div>'
         + '<div style="display:flex; gap:6px; padding:4px 12px 10px;">'
-        + '<input id="tvfNewSub" placeholder="نام زیرگروه جدید" style="flex:1; font-size:13px; padding:7px 8px; border:1px solid #cfd8dc; border-radius:8px;">'
-        + '<button class="btn-primary" onclick="addSubgroupUi(\'' + escA(gid) + '\')">＋</button>'
+        + (_canEdit
+            ? ('<input id="tvfNewSub" placeholder="نام زیرگروه جدید" style="flex:1; font-size:13px; padding:7px 8px; border:1px solid #cfd8dc; border-radius:8px;">'
+                + '<button class="btn-primary" onclick="addSubgroupUi(\'' + escA(gid) + '\')">＋</button>')
+            : '')
         + '<button class="btn-secondary" onclick="closeTvfPanel()">تأیید</button>'
         + '</div>';
     body.innerHTML = h;
 }
+// 🔧 v289.128: گارد مالکیت برای عملیات زیرگروه — پیام روشن برای غیرسازنده
+function _subgroupOwnerDeny(gid, actionFa) {
+    if (typeof netGroupIsOwner === 'function' && !netGroupIsOwner(gid)) {
+        showToast('⛔ فقط سازندهٔ گروه می‌تواند زیرگروه ' + actionFa + ' — تغییرات سازنده خودکار برای همه اعمال می‌شود');
+        return true;
+    }
+    return false;
+}
 function addSubgroupUi(gid) {
+    if (_subgroupOwnerDeny(gid, 'بسازد')) return;
     const inp = document.getElementById('tvfNewSub');
     const name = ((inp && inp.value) || '').trim();
     if (!name) { showToast('نام زیرگروه را بنویسید'); return; }
@@ -16278,6 +16335,7 @@ function addSubgroupUi(gid) {
     if (typeof currentView !== 'undefined' && currentView === 'tasks') renderTasksView(currentGroupId);
 }
 function renameSubgroupUi(gid, sgid) {
+    if (_subgroupOwnerDeny(gid, 'را تغییر نام دهد')) return;
     const cur = subgroupNameOf(gid, sgid);
     const name = prompt('نام جدید زیرگروه:', cur);
     if (name === null) return;
@@ -16303,6 +16361,7 @@ function buildSubgroupBadges(sgItems) {
 
 // 🔧 O (v262): حذف زیرگروه از منوی ☰ صفحهٔ خودش — تسک‌ها به ریشهٔ گروه برمی‌گردند
 function deleteSubgroupUi(gid, sgid) {
+    if (_subgroupOwnerDeny(gid, 'را حذف کند')) return;
     const sg = subgroupById(gid, sgid);
     const n = getDB().filter(i => i.groupId === gid && i.subgroupId === sgid).length;
     if (!confirm('حذف زیرگروه «' + ((sg && sg.name) || '') + '»؟ ' + toPersianNumber(n) + ' تسک به ریشهٔ گروه برمی‌گردد.')) return;
@@ -21258,8 +21317,12 @@ function _renderTasksViewBody(groupId) {
     let menuHtml = '';
     let dropdownHtml = '';
     if (activeSub) {
-        menuHtml = `<button class="group-menu-btn" title="منوی زیرگروه" onclick="event.stopPropagation(); toggleGroupMenu('${escA(activeSub.id)}', this)">☰</button>`;
-        dropdownHtml = `
+        // 🔧 v289.128 (الزام کاربر: «هر زیرگروهی که سازندهٔ گروه ساخت اتوماتیک برای همه اعمال شود»):
+        //   تغییر نام/حذف زیرگروه فقط برای سازندهٔ گروه شبکه‌ای؛ عضو عادی منوی ☰ زیرگروه را نمی‌بیند.
+        const _sgCanEdit = (typeof netGroupIsOwner !== 'function') || netGroupIsOwner(group.id);
+        if (_sgCanEdit) {
+            menuHtml = `<button class="group-menu-btn" title="منوی زیرگروه" onclick="event.stopPropagation(); toggleGroupMenu('${escA(activeSub.id)}', this)">☰</button>`;
+            dropdownHtml = `
             <div class="group-menu-dropdown" id="group-menu-${activeSub.id}">
                 <button class="group-menu-item" onclick="closeGroupMenu(); renameSubgroupUi('${escA(group.id)}', '${escA(activeSub.id)}')">
                     <span class="menu-icon">✏️</span> تغییر نام زیرگروه
@@ -21270,6 +21333,7 @@ function _renderTasksViewBody(groupId) {
                 </button>
             </div>
         `;
+        }
     } else if (!isDefaultGroup && !_isSystemNetGroup) {
         // 🔧 v289.96 (الزام کاربر: «امکان حذف گروه فوری و گروه‌های شبکه‌ای ایجاد
         //   شده توسط کاربر را هم از منوی همبرگری آن‌ها حذف کن»):
@@ -21658,19 +21722,24 @@ function _renderTasksViewBody(groupId) {
             container.appendChild(card);
         });
         // مستطیل افزودن زیرگروه — کپی همان باکس «افزودن گروه جدید» صفحهٔ اصلی
-        const addSub = document.createElement('div');
-        addSub.className = 'group-item add-group';
-        addSub.style.background = 'linear-gradient(135deg, #9E9E9E, #757575)';
-        addSub.innerHTML = `<div class="group-item-row add-group-row"><span class="add-plus">+</span><span class="group-name">افزودن زیرگروه جدید</span><span class="add-plus">+</span></div>`;
-        addSub.onclick = () => {
-            const name = prompt('نام زیرگروه جدید:');
-            if (!name || !name.trim()) return;
-            const sg = addSubgroupToGroup(groupId, name.trim());
-            if (!sg) { showToast('⚠️ زیرگروه ساخته نشد'); return; }
-            renderTasksView(groupId);
-            showToast('زیرگروه ایجاد شد ✓');
-        };
-        container.appendChild(addSub);
+        // 🔧 v289.128: فقط سازندهٔ گروه شبکه‌ای (و گروه محلی خالص) — عضو عادی باکس افزودن را نمی‌بیند
+        const _canAddSub = (typeof netGroupIsOwner !== 'function') || netGroupIsOwner(groupId);
+        if (_canAddSub) {
+            const addSub = document.createElement('div');
+            addSub.className = 'group-item add-group';
+            addSub.style.background = 'linear-gradient(135deg, #9E9E9E, #757575)';
+            addSub.innerHTML = `<div class="group-item-row add-group-row"><span class="add-plus">+</span><span class="group-name">افزودن زیرگروه جدید</span><span class="add-plus">+</span></div>`;
+            addSub.onclick = () => {
+                if (_subgroupOwnerDeny(groupId, 'بسازد')) return;
+                const name = prompt('نام زیرگروه جدید:');
+                if (!name || !name.trim()) return;
+                const sg = addSubgroupToGroup(groupId, name.trim());
+                if (!sg) { showToast('⚠️ زیرگروه ساخته نشد'); return; }
+                renderTasksView(groupId);
+                showToast('زیرگروه ایجاد شد ✓');
+            };
+            container.appendChild(addSub);
+        }
     }
     // تسک‌های بدون زیرگروه (ریشهٔ گروه) — بعد از کارت‌ها و باکس افزودن
     // 🔧 v283.4: در «نمایش یکپارچه» همهٔ تسک‌ها (ریشه + همهٔ زیرگروه‌ها) در
@@ -27059,7 +27128,12 @@ function netStatusSet(txt, cls) {
     if (d) { d.textContent = txt; d.className = 'net-dot' + (cls ? ' ' + cls : ''); }
 }
 function netActiveGroup() {
-    try { return JSON.parse(localStorage.getItem('net_active_group') || 'null'); } catch(e) { return null; }
+    try {
+        const g = JSON.parse(localStorage.getItem('net_active_group') || 'null');
+        // 🔧 v289.128: گروه سیستمی (EVSRV/MVSRV) هرگز گروه فعال چت/صوت شبکه نیست
+        if (g && netIsSystemGroupCode(g.code)) return null;
+        return g;
+    } catch(e) { return null; }
 }
 function netSetActiveGroup(g) {
     if (g) localStorage.setItem('net_active_group', JSON.stringify(g));
@@ -27224,6 +27298,8 @@ function ghStartPoll() {
                     if (!gr2) { netRemoveGroupEverywhere(gm2.code, gm2.name, 'گروه «' + gm2.name + '» حذف شد'); return; }
                     const fresh = netMyGroups().find(function(x) { return x.code === gm2.code; });
                     if (fresh) { fresh.name = gr2.name || gm2.name; fresh.isOwner = gr2.createdBy === netMyUid(); netGroupsSave(netMyGroups()); }
+                    // 🔧 v289.128: زیرگروه‌های سازنده در Gist — اعمال خودکار برای همهٔ اعضا
+                    if (gr2 && Array.isArray(gr2.subgroups)) { try { netApplyServerSubgroups(gm2.code, gr2.subgroups); } catch(eSg3) {} }
                     netSyncGroupTasks({ code: gm2.code, name: (gr2 && gr2.name) || gm2.name }, (gr2 && gr2.tasks) || []);
                 });
                 const lastM = (gr.messages || [])[(gr.messages || []).length - 1];
@@ -28807,7 +28883,11 @@ function evRenderResults() {
         const tTitle = evFaDigits(evTranslateText(r.title || ''));
         const tTime = r.time ? evFaDigits(r.time) + ' — ' : '';
         const tDate = r.dateJ ? evFaDigits(r.dateJ) + ' — ' : '';
-        return '<label class="ev-item"><input type="checkbox" class="ev-chk" data-i="' + i + '" checked> <span>' + escapeHtml(tTitle) + ' <small>(' + tTime + tDate + r.src + ')</small></span></label>';
+        // 🔧 v289.128: نمایش زیرعنوان/وضعیت/نتیجهٔ بازی در فهرست نتایج
+        const tSub = r.sub ? evFaDigits(evTranslateText(String(r.sub))) : '';
+        return '<label class="ev-item"><input type="checkbox" class="ev-chk" data-i="' + i + '" checked> <span>' + escapeHtml(tTitle) + ' <small>(' + tTime + tDate + r.src + ')</small>'
+            + (tSub ? '<br><small style="color:#546e7a;font-size:11px;">' + escapeHtml(tSub) + '</small>' : '')
+            + '</span></label>';
     }).join('');
     if (addBtn) { addBtn.style.display = ''; addBtn.textContent = '➕ افزودن به گروه «رویدادها» (' + toPersianNumber(_evResults.length) + ')'; }
 }
@@ -28840,6 +28920,32 @@ function evFaDigits(s) {
     if (!s) return s;
     return String(s).replace(/[0-9]/g, function(d) { return '۰۱۲۳۴۵۶۷۸۹'[+d]; });
 }
+// 🔧 v289.128 (الزام کاربر: «نتیجهٔ بازی هم نمایش داده شود»): متن نتیجهٔ مسابقهٔ اسنوکر
+//   از امتیازهای WST (homePlayerScore/awayPlayerScore) + وضعیت + برنده.
+//   firstIsHome = آیا بازیکن اول عنوان همان homePlayer است (ترتیب ممکن است برای
+//   بازیکن موردعلاقه جابه‌جا شده باشد). Scheduled → خالی (هنوز نتیجه‌ای نیست).
+function evSnookerResultText(m, firstIsHome, faFirst, faSecond) {
+    if (!m) return '';
+    const st = String(m.status || '');
+    const num = function(v) { if (v === null || v === undefined || v === '') return null; const n = Number(v); return isNaN(n) ? null : n; };
+    const h = num(m.homePlayerScore), a = num(m.awayPlayerScore);
+    if (h === null || a === null) return '';
+    const s1 = firstIsHome ? h : a, s2 = firstIsHome ? a : h;
+    const sc = evFaDigits(String(s1)) + ' — ' + evFaDigits(String(s2));
+    if (st === 'Completed') {
+        const wpid = String(m.winningPlayerID || '');
+        const hpid = String(m.homePlayerID || (m.homePlayer && m.homePlayer.playerID) || '');
+        const apid = String(m.awayPlayerID || (m.awayPlayer && m.awayPlayer.playerID) || '');
+        let win = (s1 >= s2) ? faFirst : faSecond;
+        if (wpid && hpid && wpid === hpid) win = firstIsHome ? faFirst : faSecond;
+        else if (wpid && apid && wpid === apid) win = firstIsHome ? faSecond : faFirst;
+        return '🏁 نتیجه: ' + faFirst + ' ' + sc + ' ' + faSecond + ' (پایان‌یافته — برنده: ' + win + ')';
+    }
+    if (st === 'In Progress') {
+        return '🔴 نتیجهٔ فعلی: ' + faFirst + ' ' + sc + ' ' + faSecond + ' (در حال اجرا)';
+    }
+    return '';
+}
 // 🔧 v289.122 (الزام کاربر: «عکس حریفان اسنوکر و تنیس مثل فیلم و سریال در
 //   جزییات متن تسک نمایش داده شود»):
 //   ① عکس بازیکنان از TheSportsDB (کلید عمومی 123، searchplayers) گرفته و مثل
@@ -28867,12 +28973,194 @@ function evPlayerPhotoCacheLoad() {
 function evPlayerPhotoCacheSave() {
     try { localStorage.setItem(EV_PLAYER_PHOTO_KEY, JSON.stringify(_evPlayerPhotoMem || {})); } catch(e) {}
 }
+// 🔧 v289.128 (الزام کاربر: «رنکینگ کلی و سال اخیر هر اسنوکر باز در کنار عکس آن‌ها
+//   نمایش داده شود و نتیجهٔ بازی هم نمایش داده شود»):
+//   رنکینگ‌های زندهٔ WST از https://rankings.snooker.web.gc.wstservices.co.uk/v2/
+//   جدول زندهٔ rankingOrder=1 = رنکینگ جهانی (کلی) و rankingOrder=2 = لیست
+//   یک‌سالهٔ فصل جاری (سال اخیر). جدول‌های غیرزنده (published) تکراری‌اند و حذف
+//   می‌شوند؛ اگر جدول زنده نبود، همان نوع prizeMoney پشتیبان است.
+//   نتیجه در localStorage با TTL ۱۲ ساعته کش می‌شود؛ خطا/آفلاین بی‌صدا → کش قبلی.
+const EV_WST_RANK_URL = 'https://rankings.snooker.web.gc.wstservices.co.uk/v2/';
+const EV_WST_RANK_IMG = 'https://images.gc.wstservices.co.uk/fit-in/200x200/';
+const EV_WST_RANK_KEY = 'ev_wst_rank_cache_v1';
+const EV_WST_RANK_TTL = 12 * 3600 * 1000;
+let _evWstRankMem = null;
+let _evWstRankInflight = null;
+function evWstRankNorm(s) { return String(s || '').toLowerCase().replace(/\s+/g, ' ').trim(); }
+function evWstRankProfileUrl(profile) {
+    const p = String(profile || '').trim();
+    if (!p) return '';
+    if (p.indexOf('http') === 0) return p;
+    return EV_WST_RANK_IMG + encodeURIComponent(p);
+}
+function evWstRankCacheRead() {
+    if (_evWstRankMem) return _evWstRankMem;
+    try {
+        const raw = JSON.parse(localStorage.getItem(EV_WST_RANK_KEY) || 'null');
+        if (raw && raw.ts && raw.index && raw.index.byName) { _evWstRankMem = raw; return _evWstRankMem; }
+    } catch(e) {}
+    return null;
+}
+function evWstRankNormalize(raw) {
+    const tables = (raw && Array.isArray(raw.data)) ? raw.data : [];
+    const live = tables.filter(function(t) {
+        const a = (t && t.attributes) || {};
+        return a.live === true && a.rankingType === 'livePrizeMoney';
+    });
+    let tOverall = live.find(function(t) { return Number(t.attributes.rankingOrder) === 1; }) || null;
+    let tYear = live.find(function(t) { return Number(t.attributes.rankingOrder) === 2; }) ||
+        live.find(function(t) { return /1\s*Year/i.test(String(t.attributes.name || '')); }) || null;
+    if (!tOverall || !tYear) {
+        const any = tables.filter(function(t) { return t && t.attributes && t.attributes.rankingType === 'prizeMoney'; });
+        if (!tOverall) tOverall = any.find(function(t) { return Number(t.attributes.rankingOrder) === 1; }) || null;
+        if (!tYear) tYear = any.find(function(t) { return Number(t.attributes.rankingOrder) === 2; }) ||
+            any.find(function(t) { return /1\s*Year/i.test(String(t.attributes.name || '')); }) || null;
+    }
+    const recs = {};
+    const touch = function(p) {
+        const pl = (p && p.player) || {};
+        const nm = ((String(pl.firstName || '') + ' ' + String(pl.surname || '')).replace(/\s+/g, ' ')).trim();
+        const pid = String((p && p.playerID) || pl.playerID || '');
+        const profile = String((pl.media && pl.media.profile) || '');
+        if (!nm && !pid) return null;
+        const key = pid ? ('id:' + pid) : ('nm:' + evWstRankNorm(nm));
+        if (!recs[key]) recs[key] = { overall: null, year: null, profile: profile, name: nm, playerID: pid };
+        if (!recs[key].profile && profile) recs[key].profile = profile;
+        if (!recs[key].name && nm) recs[key].name = nm;
+        return { rec: recs[key], pos: Number(p && p.position) || 0 };
+    };
+    (tOverall ? (tOverall.attributes.positions || []) : []).forEach(function(p) { const x = touch(p); if (x && x.pos) x.rec.overall = x.pos; });
+    (tYear ? (tYear.attributes.positions || []) : []).forEach(function(p) { const x = touch(p); if (x && x.pos) x.rec.year = x.pos; });
+    const byName = {}, byId = {}, bySurname = {};
+    Object.keys(recs).forEach(function(k) {
+        const r = recs[k];
+        if (!r.overall && !r.year) return;
+        if (r.playerID) byId[r.playerID] = r;
+        const nm = evWstRankNorm(r.name);
+        if (!nm) return;
+        byName[nm] = r;
+        const toks = nm.split(' ').filter(Boolean);
+        const sur = toks[toks.length - 1] || '';
+        if (sur && sur.length > 2 && toks.length >= 2) {
+            if (!bySurname[sur]) bySurname[sur] = [];
+            bySurname[sur].push(r);
+        }
+    });
+    return { byName: byName, byId: byId, bySurname: bySurname, count: Object.keys(recs).length };
+}
+async function evWstRankEnsure(force) {
+    const c = evWstRankCacheRead();
+    if (c && !force && (Date.now() - (c.ts || 0)) < EV_WST_RANK_TTL) return c.index;
+    if (_evWstRankInflight) return _evWstRankInflight;
+    _evWstRankInflight = (async function() {
+        try {
+            let raw = null;
+            try {
+                if (typeof navigator !== 'undefined' && navigator.onLine === false) throw new Error('offline');
+                const r = await evFetchJson(EV_WST_RANK_URL, { timeout: 9000 });
+                if (r && r.ok && r.data && Array.isArray(r.data.data)) raw = r.data;
+            } catch(eD) {}
+            if (!raw) {
+                try {
+                    const relays = evRelayList(EV_WST_RANK_URL);
+                    const order = (evAntenRelayIdx >= 0)
+                        ? [evAntenRelayIdx, 0, 1, 2, 3, 4, 5].filter(function(v, i, arr) { return arr.indexOf(v) === i && v < relays.length; })
+                        : [0, 1, 2, 3, 4, 5];
+                    for (const idx of order) {
+                        const rl = relays[idx];
+                        const rr = await evFetchJson(rl.url, { timeout: 8000, retry: false });
+                        let d = rr.ok ? rr.data : (rr.text ? evParseRelayJson(rr.text) : null);
+                        if (rr.ok && rr.data && typeof rr.data.contents === 'string') { try { d = JSON.parse(rr.data.contents); } catch(e2) { d = null; } }
+                        if (d && Array.isArray(d.data)) {
+                            if (evAntenRelayIdx !== idx) evAntenRelayIdx = idx;
+                            raw = d; break;
+                        }
+                    }
+                } catch(eR) {}
+            }
+            if (!raw) return (_evWstRankMem && _evWstRankMem.index) || null;
+            const index = evWstRankNormalize(raw);
+            if (!index || !index.count) return (_evWstRankMem && _evWstRankMem.index) || null;
+            _evWstRankMem = { ts: Date.now(), index: index };
+            try { localStorage.setItem(EV_WST_RANK_KEY, JSON.stringify(_evWstRankMem)); } catch(eS) {}
+            return index;
+        } catch(e) {
+            return (_evWstRankMem && _evWstRankMem.index) || null;
+        } finally { _evWstRankInflight = null; }
+    })();
+    return _evWstRankInflight;
+}
+// رکورد رنکینگ یک بازیکن اسنوکر: اول با playerID، بعد نام کامل، بعد نام خانوادگی یکتا
+function evWstRankFor(name, playerID) {
+    const c = evWstRankCacheRead();
+    const idx = (c && c.index) ? c.index : null;
+    if (!idx) return null;
+    const pid = String(playerID || '');
+    if (pid && idx.byId && idx.byId[pid]) return idx.byId[pid];
+    const nm = evWstRankNorm(name);
+    if (nm) {
+        if (idx.byName && idx.byName[nm]) return idx.byName[nm];
+        const toks = nm.split(' ').filter(Boolean);
+        const sur = toks.length ? toks[toks.length - 1] : '';
+        const arr = (sur && idx.bySurname && idx.bySurname[sur]) || [];
+        if (arr.length === 1) return arr[0];
+    }
+    return null;
+}
+function evRankTextFa(rk) {
+    const p = [];
+    if (rk && rk.overall) p.push('رنکینگ کلی ' + evFaDigits(String(rk.overall)));
+    if (rk && rk.year) p.push('رنکینگ سال اخیر ' + evFaDigits(String(rk.year)));
+    return p.join(' · ');
+}
+// کپشن کنار عکس بازیکن: نام فارسی + رنکینگ کلی/سال اخیر (اسنوکر)
+function evPlayerRankCaption(latinName, sport) {
+    const nm = String(latinName || '').trim();
+    const sp = String(sport || '').toLowerCase();
+    if (sp === 'snooker') {
+        const fa = evSnookerNameFa(nm);
+        const rk = evWstRankFor(nm);
+        const rt = evRankTextFa(rk);
+        const parts = [fa, rt].filter(Boolean);
+        return parts.join(' — ');
+    }
+    if (sp === 'tennis') return nm ? evTennisNameFa(nm) : '';
+    return nm;
+}
+// خط عکس بازیکن در متن تسک: «🖼️ URL | نام | رنکینگ کلی ۲۸ | رنکینگ سال اخیر ۱۷»
+function evPlayerPhotoLine(url, nameFa, rank) {
+    let s = '🖼️ ' + String(url || '').trim();
+    const parts = [];
+    if (nameFa) parts.push(String(nameFa));
+    if (rank && rank.overall) parts.push('رنکینگ کلی ' + evFaDigits(String(rank.overall)));
+    if (rank && rank.year) parts.push('رنکینگ سال اخیر ' + evFaDigits(String(rank.year)));
+    if (parts.length) s += ' | ' + parts.join(' | ');
+    return s;
+}
+function evPlayerPhotoLineParse(line) {
+    const body = String(line || '').replace(/^🖼️\s*/, '');
+    const segs = body.split(' | ').map(function(s) { return s.trim(); }).filter(Boolean);
+    const url = segs.shift() || '';
+    return { url: url, caption: segs.join(' · ') };
+}
 async function evPlayerPhotoLookup(name, sportHint) {
     const nm = String(name || '').trim();
     if (!nm) return '';
     const key = nm.toLowerCase();
     const cache = evPlayerPhotoCacheLoad();
     const hit = cache[key];
+    // 🔧 v289.128: برای اسنوکر عکس رسمی WST (از نقشهٔ رنکینگ) اولویت دارد
+    if (String(sportHint || '').toLowerCase() === 'snooker') {
+        try {
+            const rkW = evWstRankFor(nm);
+            const wurl = rkW ? evWstRankProfileUrl(rkW.profile) : '';
+            if (wurl) {
+                cache[key] = { url: wurl, ts: Date.now() };
+                evPlayerPhotoCacheSave();
+                return wurl;
+            }
+        } catch(eW) {}
+    }
     if (hit && (Date.now() - (hit.ts || 0)) < EV_PLAYER_PHOTO_TTL) return String(hit.url || '');
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return (hit && hit.url) ? String(hit.url) : '';
     if (_evPlayerPhotoInflight[key]) return _evPlayerPhotoInflight[key];
@@ -28912,16 +29200,30 @@ async function evPlayerPhotoLookup(name, sportHint) {
     return p;
 }
 // افزودن عکس بازیکنان به ردیف‌های رویداد (نام لاتین در r._players و رشتهٔ ورزش در r._sport)
+// 🔧 v289.128: متادیتای هر عکس در r._imgMeta نگه داشته می‌شود (نام فارسی + رنکینگ کلی/سال اخیر اسنوکر)
 async function evAttachPlayerPhotos(rows) {
     const targets = (rows || []).filter(function(r) { return r && Array.isArray(r._players) && r._players.length; });
     if (!targets.length) return;
+    if (targets.some(function(r) { return r._sport === 'snooker'; })) {
+        try { await evWstRankEnsure(); } catch(eRk) {}
+    }
     const jobs = [];
     targets.forEach(function(r) {
         r.images = Array.isArray(r.images) ? r.images.slice() : [];
-        r._players.slice(0, 2).forEach(function(nm) {
+        if (!Array.isArray(r._imgMeta)) r._imgMeta = [];
+        r._players.slice(0, 2).forEach(function(nm, pi) {
             if (!nm) return;
+            const pid = (Array.isArray(r._playerIds) && r._playerIds[pi]) ? r._playerIds[pi] : '';
+            let rank = null;
+            if (r._sport === 'snooker') { try { rank = evWstRankFor(nm, pid); } catch(eRk2) {} }
             jobs.push(evPlayerPhotoLookup(nm, r._sport).then(function(url) {
-                if (url && r.images.indexOf(url) < 0) r.images.push(url);
+                if (!url || r.images.indexOf(url) >= 0) return;
+                r.images.push(url);
+                r._imgMeta.push({
+                    name: r._sport === 'snooker' ? evSnookerNameFa(nm) : (r._sport === 'tennis' ? evTennisNameFa(nm) : nm),
+                    overall: rank ? rank.overall : null,
+                    year: rank ? rank.year : null
+                });
             }));
         });
     });
@@ -28975,16 +29277,23 @@ function _evTaskPlayerNames(text) {
     });
     return { sport: sport, names: names.slice(0, 2) };
 }
-function evTaskPhotoTagsHtml(ids) {
-    if (!ids || !ids.length) return '';
-    return ids.filter(function(u) { return u && String(u).indexOf('http') === 0; }).map(function(u) {
+// 🔧 v289.128: ورودی هر عکس می‌تواند رشتهٔ URL یا {url, caption} باشد؛ کپشن (نام + رنکینگ) زیر عکس می‌آید
+function evTaskPhotoTagsHtml(entries) {
+    if (!entries || !entries.length) return '';
+    return entries.map(function(e) {
+        const u = (typeof e === 'string') ? e : ((e && e.url) || '');
+        if (!u || String(u).indexOf('http') !== 0) return '';
+        const cap = (e && typeof e === 'object' && e.caption) ? String(e.caption) : '';
         return '<div style="margin-top:8px;text-align:center;">'
             + '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener" style="display:inline-block;">'
             + mediaImgTagHtml(u, 'max-width:100%;max-height:200px;border-radius:8px;display:inline-block;', 'alt="تصویر بازیکن"')
-            + '</a></div>';
+            + '</a>'
+            + (cap ? '<div style="font-size:11.5px;color:#546e7a;margin-top:3px;line-height:1.6;">' + escapeHtml(cap) + '</div>' : '')
+            + '</div>';
     }).join('');
 }
 // پرکردن غیرهمگام عکس تسک (فقط وقتی جزییات باز شد) — با کش نام‌ها؛ آفلاین بی‌صدا رد می‌شود.
+// 🔧 v289.128: برای اسنوکر اول نقشهٔ رنکینگ WST گرفته و کپشن «نام — رنکینگ کلی/سال اخیر» کنار عکس می‌آید.
 function evEnsureTaskPhotos(item) {
     try {
         const id = String((item && item.id) || '');
@@ -28994,19 +29303,29 @@ function evEnsureTaskPhotos(item) {
         if (!parsed.names.length) { _evTaskPhotos[id] = []; return; }
         if (_evTaskPhotoJobs[id]) return;
         _evTaskPhotoJobs[id] = true;
-        Promise.all(parsed.names.map(function(nm) { return evPlayerPhotoLookup(nm, parsed.sport); })).then(function(urls) {
-            const clean = (urls || []).filter(function(u, i, a) { return u && a.indexOf(u) === i; });
-            _evTaskPhotos[id] = clean.length ? clean : ['-'];   // نشانهٔ پایان تلاش (بدون تکرار)
+        const pre = (parsed.sport === 'snooker') ? evWstRankEnsure().catch(function() {}) : Promise.resolve();
+        pre.then(function() {
+            return Promise.all(parsed.names.map(function(nm) { return evPlayerPhotoLookup(nm, parsed.sport); }));
+        }).then(function(urls) {
+            const entries = [];
+            const seenU = {};
+            (urls || []).forEach(function(u, idx) {
+                if (!u || seenU[u]) return;
+                seenU[u] = true;
+                const cap = evPlayerRankCaption(parsed.names[idx], parsed.sport);
+                entries.push({ url: u, caption: cap || '' });
+            });
+            _evTaskPhotos[id] = entries.length ? entries : ['-'];   // نشانهٔ پایان تلاش (بدون تکرار)
             delete _evTaskPhotoJobs[id];
-            if (!clean.length) return;
+            if (!entries.length) return;
             try {
                 const slots = document.querySelectorAll('[data-ev-photos-id]');
                 for (let i = 0; i < slots.length; i++) {
                     if (slots[i].getAttribute('data-ev-photos-id') === id) {
-                        slots[i].innerHTML = evTaskPhotoTagsHtml(clean);
+                        slots[i].innerHTML = evTaskPhotoTagsHtml(entries);
                     }
                 }
-                mediaWarmFromTaskText(clean.map(function(u) { return '🖼️ ' + u; }).join('\n'));
+                mediaWarmFromTaskText(entries.map(function(e) { return '🖼️ ' + e.url; }).join('\n'));
             } catch(e2) {}
         }).catch(function() { delete _evTaskPhotoJobs[id]; });
     } catch(e) {}
@@ -29029,13 +29348,20 @@ function evTaskText(r) {
     } catch(e) {}
     const tmFa = tm ? evFaDigits(tm) : '';
     const dJ = r && r.dateJ ? evFaDigits(r.dateJ) : '';
+    // 🔧 v289.128: خط نتیجهٔ بازی (پایان‌یافته/در حال اجرا) زیر خط اول
+    const resLine = (r && r._result) ? ('\n' + String(r._result)) : '';
     // 🔧 v289.122: خط‌های 🖼️ عکس بازیکنان (اسنوکر/تنیس) در انتهای متن تسک
+    // 🔧 v289.128: همراه نام و رنکینگ کلی/سال اخیر کنار هر عکس
     let imgSuffix = '';
     try {
         const imgs = (r && Array.isArray(r.images)) ? r.images.filter(function(u) { return u && String(u).indexOf('http') === 0; }) : [];
-        if (imgs.length) imgSuffix = '\n' + imgs.map(function(u) { return '🖼️ ' + u; }).join('\n');
+        const metas = (r && Array.isArray(r._imgMeta)) ? r._imgMeta : [];
+        if (imgs.length) imgSuffix = '\n' + imgs.map(function(u, idx) {
+            const m = metas[idx] || null;
+            return evPlayerPhotoLine(u, m && m.name, m ? { overall: m.overall, year: m.year } : null);
+        }).join('\n');
     } catch(eI) {}
-    return t + (tmFa ? ' — ' + tmFa : '') + (dJ ? ' — ' + dJ : '') + imgSuffix;
+    return t + (tmFa ? ' — ' + tmFa : '') + (dJ ? ' — ' + dJ : '') + resLine + imgSuffix;
 }
 function evDeadlineIso(r) {
     if (!r || !r.date) return null;
@@ -29073,7 +29399,9 @@ function evAddSelected() {
         // جستجو را دور زده باشد، تکراری اضافه نمی‌شود (تطبیق زیررشته‌ای دوسویه)
         if (evIsDupRecord(r, existingTexts)) return;
         const text = evTaskText(r);
-        db.push({ id: 'ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8), text: text, groupId: g.id, createdAt: new Date().toISOString(), deadline: evDeadlineIso(r), done: false, eventSource: r.src });
+        // 🔧 v289.128: نتیجهٔ پایان‌یافته به‌صورت تسک «انجام‌شده» افزوده می‌شود
+        const _isFinished = !!(r._result && String(r._result).indexOf('پایان‌یافته') >= 0);
+        db.push({ id: 'ev_' + Date.now() + '_' + Math.random().toString(36).slice(2, 8), text: text, groupId: g.id, createdAt: new Date().toISOString(), deadline: evDeadlineIso(r), done: _isFinished, eventSource: r.src });
         if (evEventTime(r)) withTime++;
         added++;
     });
@@ -29529,7 +29857,7 @@ async function evSearchWst() {
     const inp = document.getElementById('evWstName');
     const q = evNorm((inp && inp.value) || '').trim() || EV_WST_DEFAULT_NAME;
     try { localStorage.setItem(EV_WST_NAME_KEY, q); } catch(e) {}
-    evLog('🔎 نام جستجو: «' + q + '» — فقط بازی‌های هنوز انجام‌نشده (status = Scheduled)');
+    evLog('🔎 نام جستجو: «' + q + '» — بازی‌های Scheduled + در حال اجرا + نتایج تازه‌تمام‌شده (v289.128)');
     evLog('📡 واکشی تورنمنت جاری از API رسمی WST (CORS باز — مستقیم) …');
     const cur = await evWstApi('/current');
     if (!cur.ok) { evLog('🚫 تورنمنت جاری خوانده نشد: ' + cur.err, true); showToast('اسنوکر: تورنمنت جاری خوانده نشد'); return; }
@@ -29539,35 +29867,50 @@ async function evSearchWst() {
     const det = await evWstApi('/' + tid);
     if (!det.ok) { evLog('🚫 فهرست مسابقات خوانده نشد: ' + det.err, true); showToast('اسنوکر: فهرست مسابقات خوانده نشد'); return; }
     const ms = ((det.data.data && det.data.data.attributes) || {}).matches || [];
-    evLog('✅ ' + toPersianNumber(ms.length) + ' مسابقه در تورنمنت خوانده شد — فیلتر انجام‌نشده‌ها برای «' + q + '»');
+    evLog('✅ ' + toPersianNumber(ms.length) + ' مسابقه در تورنمنت خوانده شد — فیلتر بازی‌ها/نتایج برای «' + q + '»');
     const toks = evNorm(q).toLowerCase().split(/\s+/).filter(Boolean);
     const now = Date.now();
     const rows = [];
     (ms || []).forEach(function(m) {
-        if ((m.status || '') !== 'Scheduled') return;
+        // 🔧 v289.128: علاوه بر Scheduled، بازی در حال اجرا و نتایج تازه‌تمام‌شده (۷ روز اخیر) هم می‌آیند
+        const status = String(m.status || '');
+        if (status !== 'Scheduled' && status !== 'In Progress' && status !== 'Completed') return;
         if (!m.startDateTime) return;
         const st = Date.parse(String(m.startDateTime).replace(' ', 'T') + 'Z');   // startDateTime به UTC است (تحقیق v276)
-        if (isNaN(st) || st < now - 30 * 60 * 1000) return;
+        if (isNaN(st)) return;
+        if (status === 'Scheduled' && st < now - 30 * 60 * 1000) return;
+        if (status === 'In Progress' && st < now - 3 * 86400000) return;
+        if (status === 'Completed' && st < now - 7 * 86400000) return;
         const nm = evNorm(m.name || '').toLowerCase();
         const hit = toks.every(function(t) { return nm.indexOf(t) >= 0; });
         if (!hit) return;
         const hp = m.homePlayer || {}, ap = m.awayPlayer || {};
-        const fa1 = evSnookerNameFa((hp.firstName || '') + ' ' + (hp.surname || ''));
-        const fa2 = evSnookerNameFa((ap.firstName || '') + ' ' + (ap.surname || ''));
-        const sub = evSnookerTournFa(ta.name || '') + ' | ' + evSnookerRoundFa(m.round || '') + ' | بازی ' + toPersianNumber(m.fixtureNumber || '') + ' | ' + evSnookerCityFa(ta.city || '') + '، ' + evSnookerCountryFa(ta.country || '') + (m.numberOfFrames ? ' | ' + toPersianNumber(m.numberOfFrames) + ' فریم' : '');
+        const n1 = ((hp.firstName || '') + ' ' + (hp.surname || '')).trim();
+        const n2 = ((ap.firstName || '') + ' ' + (ap.surname || '')).trim();
+        const fa1 = evSnookerNameFa(n1);
+        const fa2 = evSnookerNameFa(n2);
+        const statusFa = (status === 'Completed') ? 'پایان‌یافته' : (status === 'In Progress') ? 'در حال اجرا' : 'برنامه‌ریزی‌شده';
+        const res = evSnookerResultText(m, true, fa1, fa2);
+        const sub = [evSnookerTournFa(ta.name || ''), evSnookerRoundFa(m.round || ''), 'بازی ' + toPersianNumber(m.fixtureNumber || ''),
+            evSnookerCityFa(ta.city || '') + '، ' + evSnookerCountryFa(ta.country || ''),
+            (m.numberOfFrames ? toPersianNumber(m.numberOfFrames) + ' فریم' : ''), statusFa, res].filter(Boolean).join(' | ');
         const _rowW = evRowFromUtc(new Date(st).toISOString(), '🎱 اسنوکر: ' + fa1 + ' — ' + fa2, sub, 'wst.tv');
         // 🔧 v289.122: نام لاتین دو بازیکن برای گرفتن عکس از TheSportsDB
-        _rowW._players = [((hp.firstName || '') + ' ' + (hp.surname || '')).trim(), ((ap.firstName || '') + ' ' + (ap.surname || '')).trim()].filter(Boolean);
+        // 🔧 v289.128: بدون filter تا ایندکس _playerIds با _players هم‌تراز بماند
+        _rowW._players = [n1, n2];
+        // 🔧 v289.128: شناسهٔ بازیکن برای رنکینگ WST + متن نتیجهٔ بازی برای متن تسک
+        _rowW._playerIds = [String(hp.playerID || m.homePlayerID || ''), String(ap.playerID || m.awayPlayerID || '')];
+        _rowW._result = res || '';
         _rowW._sport = 'snooker';
         rows.push(_rowW);
     });
     rows.sort(function(a, b) { return String(a.date + a.time).localeCompare(String(b.date + b.time)); });
     if (!rows.length) {
-        evLog('⚠️ بازیِ انجام‌نشده‌ای برای «' + q + '» در تورنمنت جاری پیدا نشد — بازیکن یا حذف شده یا تورنمنتش هنوز شروع نشده/تمام شده است (پیام صادقانه)', true);
-        showToast('اسنوکر: بازی انجام‌نشده‌ای برای این نام پیدا نشد');
+        evLog('⚠️ بازی/نتیجه‌ای برای «' + q + '» در تورنمنت جاری پیدا نشد — بازیکن یا حذف شده یا تورنمنتش هنوز شروع نشده/تمام شده است (پیام صادقانه)', true);
+        showToast('اسنوکر: بازی یا نتیجه‌ای برای این نام پیدا نشد');
         return;
     }
-    evLog('✅ ' + toPersianNumber(rows.length) + ' بازی انجام‌نشده برای «' + q + '» — تاریخ شمسی و ساعت ایران (تهران)', true);
+    evLog('✅ ' + toPersianNumber(rows.length) + ' بازی/نتیجه برای «' + q + '» — تاریخ شمسی و ساعت ایران (تهران)', true);
     const fresh = evFreshRows(rows, _evResults);
     if (!fresh.length) { evLog('⚠️ مورد جدیدی نبود — همهٔ بازی‌های یافت‌شده قبلاً در فهرست یا گروه «رویدادها» هستند (پیام صادقانه)', true); showToast('اسنوکر: مورد جدیدی نبود'); return; }
     // 🔧 v289.122: پیوست عکس بازیکنان اسنوکر به ردیف‌های تازه (کش‌شده؛ آفلاین/خطا → بدون عکس)
@@ -30895,6 +31238,16 @@ async function evSrvClientSnookerFallback() {
         const normQuery = _normName(snName);
         const collected = [];
         const seenMatch = {};
+        // 🔧 v289.128: نقشهٔ رنکینگ WST (کلی + سال اخیر) — بی‌صدا؛ در صورت خطا خالی می‌ماند
+        try { await evWstRankEnsure(); } catch(eRk0) {}
+        const _rkLineFor = function(nm) {
+            const rk = evWstRankFor(nm);
+            if (!rk) return '';
+            const pp = [];
+            if (rk.overall) pp.push('کلی ' + evFaDigits(String(rk.overall)));
+            if (rk.year) pp.push('سال اخیر ' + evFaDigits(String(rk.year)));
+            return pp.length ? (evSnookerNameFa(nm) + ' (' + pp.join('، ') + ')') : '';
+        };
         for (let ti = 0; ti < withMatches.length && collected.length < 30; ti++) {
             const t = withMatches[ti];
             try {
@@ -30927,9 +31280,15 @@ async function evSrvClientSnookerFallback() {
                     const n1Match = lastTok && String(hp.surname||'').toLowerCase().indexOf(lastTok) >= 0;
                     const n2Match = lastTok && String(ap.surname||'').toLowerCase().indexOf(lastTok) >= 0;
                     let sFirst = n1, sSecond = n2;
-                    if (n2Match && !n1Match) { sFirst = n2; sSecond = n1; }
+                    const _swapped = !!(n2Match && !n1Match);
+                    if (_swapped) { sFirst = n2; sSecond = n1; }
                     const statusFa = (status === 'Completed') ? 'پایان‌یافته' : (status === 'In Progress') ? 'در حال اجرا' : (status === 'Scheduled') ? 'برنامه‌ریزی‌شده' : '';
-                    const subParts = [String(tourName||''), m.round ? String(m.round) : '', statusFa].filter(Boolean);
+                    // 🔧 v289.128: نتیجهٔ بازی + رنکینگ کلی/سال اخیر دو بازیکن در زیرعنوان (متن تسک)
+                    const _faN1 = evSnookerNameFa(n1), _faN2 = evSnookerNameFa(n2);
+                    const _resFa = evSnookerResultText(m, !_swapped, _swapped ? _faN2 : _faN1, _swapped ? _faN1 : _faN2);
+                    const _rkParts = [_rkLineFor(n1), _rkLineFor(n2)].filter(Boolean);
+                    const _rkLine = _rkParts.length ? ('رنکینگ: ' + _rkParts.join(' · ')) : '';
+                    const subParts = [String(tourName||''), m.round ? String(m.round) : '', statusFa, _resFa, _rkLine].filter(Boolean);
                     const evKey = 'wst.tv|' + tp.date + '|' + tp.time + '|' + normQuery.slice(0, 60);
                     const dl = tp.date + 'T' + tp.time + ':00+03:30';
                     collected.push({ evKey: evKey, title: '🎱 اسنوکر: ' + sFirst + ' — ' + sSecond, sub: subParts.join(' | '), deadline: dl, isPast: (Date.now() >= st + 12 * 3600 * 1000) });
@@ -31986,9 +32345,17 @@ function netRenderTab() {
 }
 
 // ─── تب گروه‌ها + اعضا ───
+// 🔧 v289.128 (الزام کاربر: «چرا رویدادها و فیلم و سریال ها در گروه ای شبکه ای که خودم ساختم هم نشان داده می شود»):
+//   گروه‌های سیستمی (EVSRV-/MVSRV-) گروه چت شبکه نیستند و نباید در لیست «گروه‌های من»
+//   پنل شبکه دیده شوند — در localStorage می‌مانند تا سینک تسک‌هایشان ادامه داشته باشد.
+function netIsSystemGroupCode(code) {
+    if (typeof code !== 'string') return false;
+    return code.indexOf('EVSRV-') === 0 || code === 'EVSRV' || code.indexOf('MVSRV-') === 0 || code === 'MVSRV';
+}
 function netGroupsHtml() {
     const g = NET_STATE.group || netActiveGroup();
-    const mine = netMyGroups();
+    // 🔧 v289.128: فیلتر گروه‌های سیستمی از لیست «گروه‌های من» پنل شبکه
+    const mine = netMyGroups().filter(function(m) { return !netIsSystemGroupCode(m && m.code); });
     let h = '<div class="net-card"><h4>گروه‌های من (' + toPersianNumber(mine.length) + ') — لمس هر گروه آن را فعال می‌کند و به بالای لیست می‌برد</h4>';
     if (!mine.length) h += '<div class="net-empty">هنوز گروهی ندارید — گروه بسازید یا با کد دعوت عضو شوید</div>';
     mine.forEach(function(m) {
@@ -31998,7 +32365,7 @@ function netGroupsHtml() {
         //   اجباری مثل رویدادها است»): گروه‌های سیستمی شبکه‌ای (EVSRV-/MVSRV-)
         //   در پنل شبکه هم مثل رویدادها هیچ دکمه‌ای ندارند — نه ویرایش، نه حذف،
         //   نه خروج. فقط لمس برای فعال‌کردن.
-        const _isSysNet = (typeof m.code === 'string') && (m.code.indexOf('EVSRV-') === 0 || m.code === 'EVSRV' || m.code.indexOf('MVSRV-') === 0 || m.code === 'MVSRV');
+        const _isSysNet = netIsSystemGroupCode(m && m.code);
         // 🔧 v289.90 (الزام کاربر: «گروه رویدادها و فیلم و سریال در منو شبکه
         //   اصلا احتیاج به فعال شدن نباید داشته باشند همیشه باید فعال باشند
         //   ... کلیک شدن توسط کاربر یا توسط برنامه و گرفتن تگ فعال برای آن‌ها
@@ -32166,7 +32533,7 @@ async function netCreateGroup() {
         try {
             const db = await ghGet();
             if (db.groups[code]) { showToast('کد تکراری شد — دوباره دکمه را بزنید'); return; }
-            db.groups[code] = { name: name, createdBy: netMyUid(), createdAt: new Date().toISOString(),
+            db.groups[code] = { name: name, createdBy: netMyUid(), createdAt: new Date().toISOString(), subgroups: [],
                 members: [{ user_id: netMyUid(), display_name: NET_STATE.myName, joined_at: new Date().toISOString() }], tasks: [], messages: [] };
             await ghSave(db);
             NET_STATE.ghdb = db;
@@ -32237,6 +32604,8 @@ async function netJoinGroup() {
             NET_STATE.ghdb = db;
             netSetActiveGroup({ id: code, code: code, name: gr.name });
             netEnsureGroupInMain({ id: code, code: code, name: gr.name }, gr.createdBy === netMyUid());   // BA-238
+            // 🔧 v289.128: زیرگروه‌های سازنده در Gist برای عضو جدید هم همان لحظه اعمال شود
+            if (Array.isArray(gr.subgroups)) { try { netApplyServerSubgroups(code, gr.subgroups); } catch(eSg4) {} }
             netSyncGroupTasks({ code: code, name: gr.name }, gr.tasks || []);
             NET_STATE.members = gr.members || [];
             NET_STATE.tasks = gr.tasks || [];
@@ -32262,6 +32631,12 @@ async function netJoinGroup() {
         netBroadcastMembersRefresh(g.code);
         await netLoadMembers();
         netEnsureGroupInMain(g, !!jd.creator);   // BA-238: بلافاصله در گروه‌های صفحهٔ اصلی
+        // 🔧 v289.128: زیرگروه‌های ساختهٔ سازنده بلافاصله برای عضو جدید اعمال شود
+        try {
+            const _sgR = await NET_STATE.sb.from('net_groups').select('*').eq('code', g.code).limit(1);
+            const _sgG = (_sgR && _sgR.data && _sgR.data[0]) || null;
+            if (_sgG && Array.isArray(_sgG.subgroups)) { try { netApplyServerSubgroups(g.code, _sgG.subgroups); } catch(eSg6) {} }
+        } catch(eSgR) {}
         await netLoadTasksAll();
         netRenderTab();
         showToast('✅ به گروه «' + g.name + '» وصل شدید');
@@ -32347,6 +32722,8 @@ async function netSilentJoinByCode(code) {
             }
             NET_STATE.ghdb = db;
             netEnsureGroupInMain({ id: code, code: code, name: gr.name }, gr.createdBy === netMyUid());
+            // 🔧 v289.128: زیرگروه‌های سازنده در Gist برای عضو جدید هم اعمال شود
+            if (Array.isArray(gr.subgroups)) { try { netApplyServerSubgroups(code, gr.subgroups); } catch(eSg5) {} }
             return true;
         } catch(e) { return false; }
     }
@@ -32357,6 +32734,12 @@ async function netSilentJoinByCode(code) {
         if (jr.error || !((jr.data || {}).ok)) return false;
         const g = { id: jr.data.id, code: code, name: jr.data.name };
         netEnsureGroupInMain(g, !!jr.data.creator);   // سازندگی از حقیقت سرور
+        // 🔧 v289.128: زیرگروه‌های ساختهٔ سازنده بلافاصله برای عضو جدید اعمال شود
+        try {
+            const _sgR2 = await NET_STATE.sb.from('net_groups').select('*').eq('code', code).limit(1);
+            const _sgG2 = (_sgR2 && _sgR2.data && _sgR2.data[0]) || null;
+            if (_sgG2 && Array.isArray(_sgG2.subgroups)) { try { netApplyServerSubgroups(code, _sgG2.subgroups); } catch(eSg7) {} }
+        } catch(eSgR2) {}
         // 🔧 v289.127: اگر همین کد گروه فعال است، اعضای دیگر را مطلع کن (وگرنه
         //   کانال آن گروه فعال نیست و نظرسنجی/سوییچ بعدی اعضا را تازه می‌کند).
         try {
@@ -32758,6 +33141,159 @@ function netMyGroups() {
 function netGroupsSave(list) {
     try { localStorage.setItem('net_groups_v1', JSON.stringify(list)); } catch(e) {}
 }
+// 🔧 v289.128 (الزام کاربر: «زیرگروه‌های یک گروه شبکه‌ای برای عضو جدید یا سایر اعضا
+//   بغیر سازنده دیده و ساخته نمی‌شود و تسک‌های آن در روت گروه دیگران می‌آیند؛ هر
+//   زیرگروهی که سازندهٔ گروه ساخت اتوماتیک برای همه اعمال شود»):
+//   زیرگروه‌ها حالا در ستون net_groups.subgroups (jsonb) روی سرور ذخیره می‌شوند؛
+//   فقط سازنده می‌تواند بسازد/تغییر نام دهد/حذف کند و تغییراتش خودکار برای همهٔ
+//   اعضا (و دستگاه‌های دیگر) اعمال می‌شود. گروه محلی خالص (بدون netCode) مثل قبل است.
+function netGroupIsOwner(gid) {
+    try {
+        const g = (typeof getGroupById === 'function') ? getGroupById(gid) : null;
+        if (!g) return false;
+        if (!g.netCode) return true;   // گروه محلی خالص — محدودیتی نیست
+        if (netIsSystemGroupCode(g.netCode)) return false;   // گروه سیستمی — زیرگروه دستی ندارد
+        if (ghEnabled()) {
+            const gr = ghGroup(g.netCode);
+            if (gr) return gr.createdBy === netMyUid();
+        }
+        const mine = netMyGroups().find(function(x) { return x && x.code === g.netCode; });
+        return !!(mine && mine.isOwner);
+    } catch(e) { return false; }
+}
+// نرمال‌سازی لیست زیرگروه‌ها — دقیقاً همان قواعد پاک‌سازی سرور (net_set_subgroups)
+function netNormSubgroups(list) {
+    const out = [];
+    const seen = {};
+    if (!Array.isArray(list)) return out;
+    for (let i = 0; i < list.length && out.length < 500; i++) {
+        const s = list[i];
+        if (!s || typeof s !== 'object' || Array.isArray(s)) continue;
+        let id = String(s.id == null ? '' : s.id).trim();
+        let name = String(s.name == null ? '' : s.name).trim();
+        if (!id || id.length > 80 || !name) continue;
+        if (name.length > 200) name = name.slice(0, 200);
+        if (seen[id]) continue;
+        seen[id] = true;
+        const o = { id: id, name: name };
+        if (typeof s.createdAt === 'number' && isFinite(s.createdAt)) o.createdAt = s.createdAt;
+        out.push(o);
+    }
+    return out;
+}
+const _netSubPushTried = {};   // 🔧 v289.128: throttle ارسال خودکار زیرگروه‌ها (کد → زمان آخرین تلاش)
+// ارسال لیست زیرگروه‌های یک گروه به سرور — فقط سازنده (در GH هم createdBy چک می‌شود)
+async function netPushSubgroups(code, list, opts) {
+    if (!code || typeof code !== 'string' || netIsSystemGroupCode(code)) return false;
+    if (!Array.isArray(list)) return false;
+    const clean = netNormSubgroups(list);
+    const force = !!(opts && opts.force);
+    if (ghEnabled()) {
+        try {
+            const db = await ghGet();
+            const gr = db.groups[code];
+            if (!gr) return false;
+            if (gr.createdBy !== netMyUid()) return false;
+            gr.subgroups = clean;
+            await ghSave(db);
+            NET_STATE.ghdb = db;
+            return true;
+        } catch(e) { return false; }
+    }
+    if (!NET_STATE.sb) return false;
+    try {
+        const r = await NET_STATE.sb.rpc('net_set_subgroups', { p_code: code, p_subgroups: clean });
+        if (!r.error) {
+            const d = r.data || {};
+            if (d.ok === true) return true;
+            // پاسخ صریح سرور (NOT_CREATOR / NOT_FOUND / BAD_INPUT) — fallback لازم نیست
+            if (d.ok === false) return false;
+        }
+        // RPC هنوز روی سرور ساخته نشده (migration اجرا نشده) → UPDATE مستقیم به‌عنوان fallback؛
+        // سیاست جدید فقط سازنده را مجاز می‌کند. throttle تا نظرسنجی ۱۲ثانیه‌ای اسپم نکند.
+        const now = Date.now();
+        if (!force && (now - (_netSubPushTried[code] || 0)) < 30000) return false;
+        _netSubPushTried[code] = now;
+        const u = await NET_STATE.sb.from('net_groups').update({ subgroups: clean }).eq('code', code);
+        if (u && u.error) return false;
+        return true;
+    } catch(e) { return false; }
+}
+// اعمال لیست زیرگروه‌های دریافتی از سرور روی گروه اصلی محلی
+//   • سازنده: اجتماع سرور + محلی (بر اساس id) و ارسال تفاوت به سرور (throttle ۳۰ثانیه)
+//   • غیرسازنده: لیست سرور مرجع است (اگر سرور خالی بود، محلی دست‌نخورده می‌ماند)
+//   • هیچ تسکی subgroupId خود را از دست نمی‌دهد (حتی اگر زیرگروه هنوز نرسیده باشد)
+function netApplyServerSubgroups(code, serverList) {
+    try {
+        if (!code || typeof code !== 'string' || netIsSystemGroupCode(code)) return false;
+        let groups = getGroups();
+        let g = groups.find(function(x) { return x && x.netCode === code; });
+        if (!g) {
+            // گروه اصلی هنوز ساخته نشده (مثلاً عضو جدید تازه join کرده) — همان مسیر استاندارد بسازش
+            const mg0 = netMyGroups().find(function(x) { return x && x.code === code; });
+            if (!mg0) return false;
+            netEnsureGroupInMain({ id: mg0.id || ('net_' + code), code: code, name: mg0.name || code }, mg0.isOwner);
+            groups = getGroups();
+            g = groups.find(function(x) { return x && x.netCode === code; });
+            if (!g) return false;
+        }
+        const server = netNormSubgroups(serverList);
+        const oldNorm = netNormSubgroups(g.subgroups);
+        const owner = netGroupIsOwner(g.id);
+        let next = oldNorm;
+        if (owner) {
+            // سازنده: تغییر جدید محلی (نام/زیرگروه تازه) بر سرور مقدم است تا رقابت نظرسنجی با push نیمه‌کاره نام را برنگرداند
+            const byId = {};
+            const merged = server.map(function(s) {
+                const c = { id: s.id, name: s.name };
+                if (s.createdAt) c.createdAt = s.createdAt;
+                byId[s.id] = c;
+                return c;
+            });
+            oldNorm.forEach(function(s) {
+                const t = byId[s.id];
+                if (!t) {
+                    const c = { id: s.id, name: s.name };
+                    if (s.createdAt) c.createdAt = s.createdAt;
+                    byId[s.id] = c;
+                    merged.push(c);
+                } else {
+                    if (s.name !== t.name) t.name = s.name;
+                    if (s.createdAt && !t.createdAt) t.createdAt = s.createdAt;
+                }
+            });
+            next = merged.slice(0, 500);
+            const sameAsServer = server.length === next.length && next.every(function(s, i) {
+                return server[i] && server[i].id === s.id && server[i].name === s.name;
+            });
+            if (!sameAsServer) {
+                const now = Date.now();
+                if ((now - (_netSubPushTried[code] || 0)) > 30000) {
+                    _netSubPushTried[code] = now;
+                    try { netPushSubgroups(code, next, { force: false }); } catch(eP) {}
+                }
+            }
+        } else {
+            if (server.length > 0) next = server;
+        }
+        if (JSON.stringify(oldNorm) === JSON.stringify(next)) return false;
+        g.subgroups = next;
+        setGroups(groups);
+        try { netSaveSubgroupsBackup(code, next); } catch(eB) {}
+        // رندر مجدد فقط اگر نمای فعلی گروه/تسک‌ها یا پنل زیرگروه‌ها باز است
+        try {
+            if (typeof currentView !== 'undefined') {
+                if (currentView === 'groups' && typeof renderGroupsView === 'function') renderGroupsView();
+                else if (currentView === 'tasks' && typeof renderTasksView === 'function') renderTasksView(currentGroupId);
+            }
+        } catch(eR) {}
+        try {
+            const ov = document.getElementById('tvfOverlay');
+            if (ov && ov.classList.contains('active') && ov.dataset.mode === 'sub') renderSubgroupsPanelBody();
+        } catch(eP2) {}
+        return true;
+    } catch(e) { return false; }
+}
 // 🔧 v289.71 (الزام کاربر: «گروه ساخته شده دیروزم هنوز برنگشته»):
 //   بعد از اتصال، همهٔ گروه‌هایی که کاربر عضو آن‌هاست را از سرور بازگردان.
 //   RLS روی net_groups اجازه می‌دهد کاربر فقط گروه‌هایی که عضوشان است را ببیند.
@@ -32765,15 +33301,24 @@ function netGroupsSave(list) {
 async function netReloadMyGroups() {
     if (!NET_STATE.sb) return;
     try {
-        const r = await NET_STATE.sb.from('net_groups').select('id,code,name,created_by,created_at');
+        // 🔧 v289.128: ستون subgroups هم خوانده می‌شود؛ اگر migration اجرا نشده و
+        //   خطا داد (ستون وجود ندارد)، بدون آن دوباره بخوان (سازگاری کامل).
+        let r = await NET_STATE.sb.from('net_groups').select('id,code,name,created_by,created_at,subgroups');
+        if (r.error || !r.data) {
+            r = await NET_STATE.sb.from('net_groups').select('id,code,name,created_by,created_at');
+        }
         if (r.error || !r.data) return;
         const uid = netMyUid();
         const myGroups = netMyGroups();
         const existing = {}; myGroups.forEach(function(g) { existing[g.code] = g; });
         // گروه‌های تازه از سرور — اگر در localStorage نیست، اضافه کن
         let changed = false;
+        const serverSubs = [];
         for (const g of (r.data || [])) {
             if (!g.code) continue;
+            if (Object.prototype.hasOwnProperty.call(g, 'subgroups')) {
+                serverSubs.push({ code: g.code, list: Array.isArray(g.subgroups) ? g.subgroups : [] });
+            }
             if (!existing[g.code]) {
                 myGroups.push({
                     id: g.id, code: g.code, name: g.name,
@@ -32792,6 +33337,10 @@ async function netReloadMyGroups() {
             netGroupsSave(myGroups);
             // صفحهٔ اصلی هم به‌روز شود
             try { if (typeof currentView !== 'undefined' && currentView === 'groups') render(); } catch(e) {}
+        }
+        // 🔧 v289.128: اعمال زیرگروه‌های سرور روی گروه‌های اصلی محلی
+        for (let i = 0; i < serverSubs.length; i++) {
+            try { netApplyServerSubgroups(serverSubs[i].code, serverSubs[i].list); } catch(eS) {}
         }
     } catch(e) {}
 }
@@ -33566,6 +34115,8 @@ async function netLoadTasksAll() {
                 }
                 const fresh = netMyGroups().find(function(x) { return x.code === gm.code; });
                 if (fresh) { fresh.name = gr.name || gm.name; fresh.isOwner = gr.createdBy === netMyUid(); netGroupsSave(netMyGroups()); }
+                // 🔧 v289.128: زیرگروه‌های ساختهٔ سازنده از Gist روی همهٔ اعضا اعمال شود
+                if (gr && Array.isArray(gr.subgroups)) { try { netApplyServerSubgroups(gm.code, gr.subgroups); } catch(eSg) {} }
                 netSyncGroupTasks({ code: gm.code, name: (gr && gr.name) || gm.name }, (gr && gr.tasks) || []);
             });
         } catch(e) {}
@@ -33626,6 +34177,10 @@ async function netLoadTasksAll() {
             }
             const fresh = netMyGroups().find(function(x) { return x.code === gm.code; });
             if (fresh) { fresh.name = g.name || gm.name; fresh.isOwner = g.created_by === netMyUid(); netGroupsSave(netMyGroups()); }
+            // 🔧 v289.128: زیرگروه‌های ذخیره‌شده روی سرور (ستون subgroups) برای همهٔ اعضا اعمال شود
+            if (g && Object.prototype.hasOwnProperty.call(g, 'subgroups')) {
+                try { netApplyServerSubgroups(gm.code, Array.isArray(g.subgroups) ? g.subgroups : []); } catch(eSg2) {}
+            }
             const r = await NET_STATE.sb.from('net_tasks').select('*').eq('group_id', g.id).order('created_at', { ascending: true });
             // 🔧 v289.69 (الزام کاربر: «وقتی سرور قطع می‌شود کل تسک‌ها پاک می‌شود»):
             //   اگر کوئری خطا داد یا خالی برمی‌گرداند (قطعی/RLS/session)،
@@ -33939,6 +34494,7 @@ function netRemoveGroupEverywhere(code, name, msg) {
 }
 // BA-237: تغییر گروه فعال پنل (چت/صوت) بین گروه‌های عضوشده
 function netSwitchGroup(code) {
+    if (netIsSystemGroupCode(code)) return;   // 🔧 v289.128: گروه سیستمی در پنل شبکه فعال نمی‌شود
     const mine = netMyGroups().find(function(x) { return x.code === code; });
     if (!mine) return;
     netVoiceLeave(true);
@@ -33957,6 +34513,7 @@ function netSwitchGroup(code) {
 // K1 (BA-249): لمس هر گروه = فعال شدن + بالا آمدن به اول لیست —
 // جایگزین کلید حذف‌شدهٔ «✅ فعال».
 function netTouchGroup(code) {
+    if (netIsSystemGroupCode(code)) return;   // 🔧 v289.128: گروه سیستمی در پنل شبکه فعال/جابه‌جا نمی‌شود
     const list = netMyGroups();
     const idx = list.findIndex(function(x) { return x.code === code; });
     if (idx < 0) return;
@@ -44249,18 +44806,34 @@ function renderTaskTextHtml(item) {
     const lines = txt.split('\n');
     const outParts = [];
     let hasImgLine = false;
+    // 🔧 v289.128: برای تسک اسنوکر/تنیس، نام و رنکینگ (کلی/سال اخیر) کنار هر عکس
+    const _evParsed = isEventTask ? _evTaskPlayerNames(txt) : null;
+    let _evImgIdx = 0;
     for (const ln of lines) {
         const t = ln.trim();
         if (!t) continue;
         // خط عکس (🖼️ URL) → <img> از کش حافظهٔ گوشی (mediaImgTagHtml)
+        // 🔧 v289.128: خط بازیکن می‌تواند متادیتا داشته باشد: «🖼️ URL | نام | رنکینگ کلی ۲۸ | رنکینگ سال اخیر ۱۷»
         if (t.indexOf('🖼️ ') === 0) {
-            const url = t.slice(3).trim();
+            let url = '', cap = '';
+            if (isEventTask) {
+                const pp = evPlayerPhotoLineParse(t);
+                url = pp.url; cap = pp.caption;
+                if (!cap && _evParsed && _evParsed.names[_evImgIdx]) {
+                    cap = evPlayerRankCaption(_evParsed.names[_evImgIdx], _evParsed.sport);
+                }
+                _evImgIdx++;
+            } else {
+                url = t.slice(3).trim();
+            }
             if (url) {
                 hasImgLine = true;
                 outParts.push('<div style="margin-top:8px;text-align:center;">'
                     + '<a href="' + escapeHtml(url) + '" target="_blank" rel="noopener" style="display:inline-block;">'
                     + mediaImgTagHtml(url, 'max-width:100%;max-height:240px;border-radius:8px;display:inline-block;', 'alt="' + (isEventTask ? 'تصویر بازیکن' : 'پوستر') + '"')
-                    + '</a></div>');
+                    + '</a>'
+                    + (cap ? '<div style="font-size:11.5px;color:#546e7a;margin-top:3px;line-height:1.6;">' + escapeHtml(cap) + '</div>' : '')
+                    + '</div>');
             }
             continue;
         }
@@ -44640,7 +45213,8 @@ function mediaWarmFromTaskText(txt) {
         String(txt || '').split('\n').forEach(function(ln) {
             const t = ln.trim();
             if (t.indexOf('🖼️ ') === 0) {
-                const u = t.slice(3).trim();
+                // 🔧 v289.128: خط عکس بازیکن ممکن است متادیتا بعد از « | » داشته باشد
+                const u = t.slice(3).split(' | ')[0].trim();
                 if (u.indexOf('http') === 0) mediaImgWarm(u);
             }
         });
