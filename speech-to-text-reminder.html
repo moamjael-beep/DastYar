@@ -14229,7 +14229,27 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //     ⚠️ نیاز به redeploy دستی Edge Function «proxy» (v289.133-proxy):
 //        supabase functions deploy proxy --no-verify-jwt   (SQL جدید لازم نیست)
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.133-2026-12-25-news-scope-world-2src-unfilter-proxy';
+// ✨ v289.134-2026-12-25 — رفع باگ «مرور بدون فیلتر» (گزارش کاربر: «از صفحهٔ اول
+//   یک سایت مثل اینستا بزور یک عکس می‌آورد و بقیه را هیچ چیز»):
+//   • ریشهٔ ۱ (سرور): در Supabase Edge Runtime مسیر داخلی req.url فقط «/proxy» است
+//     (بدون /functions/v1)؛ makeProxyBase همان را برمی‌داشت و همهٔ URLهای بازنویسی
+//     شده (اسکریپت/عکس/CSS/لینک/fetch) به «https://<project>.supabase.co/proxy?...»
+//     (۴۰۴) می‌رفتند. حالا مسیر همیشه /functions/v1/<fn> و میزبان از SUPABASE_URL
+//     (یا x-forwarded-host/host) گرفته می‌شود.
+//   • ریشهٔ ۲ (کلاینت/runtime): SPAهایی مثل اینستاگرام اسکریپت‌ها و دارایی‌ها را با
+//     JS می‌سازند؛ runtime اکنون src/href/srcset/poster/data/action/style عناصر پویا
+//     (createElement/setAttribute/innerHTML/insertAdjacentHTML/document.write/
+//     MutationObserver) را از پروکسی رد می‌کند، fetch/XHR را با credentials:'omit'
+//     و mode:'cors' (سازگار با sandbox و ACAO:*) و کوکی فقط برای همان میزبان +
+//     X-Proxy-Ref می‌فرستد، و سرور هدرهای X-* سایت (X-IG-App-ID/X-CSRFToken/...)
+//     را به مقصد پاس می‌دهد و Referer/Origin را از X-Proxy-Ref می‌سازد.
+//   • ماژول‌های ES: درخواست با &_m=1 → import/export نسبی داخل JS به URL پروکسی
+//     بازنویسی می‌شود (زنجیرهٔ chunkها هم از سرور رد می‌شود).
+//   • نسخهٔ سرور: PROXY_VERSION = 'v289.134-proxy'؛ «news» بدون تغییر (v289.133-news).
+//   ⚠️ نیاز به redeploy دستی Edge Function «proxy» (v289.134-proxy):
+//      supabase functions deploy proxy --no-verify-jwt   (SQL جدید لازم نیست)
+// ════════════════════════════════════════════════════════════════════
+const APP_VERSION = 'v289.134-2026-12-25-unfilter-proxy-base-dynamic-assets';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {

@@ -83,7 +83,8 @@
 // 🔧 v289.131: bump — گروه‌های سیستمی EVSRV/MVSRV: کلید «حذف همهٔ تسک‌ها» به «🔄 آپدیت مجدد از سرور (افزودن موارد جدید — حفظ سابقه و انجام‌شده‌ها)» تبدیل شد (غیرمخرب: فقط fetch/sync ادغامی؛ هیچ ردیفی از DB/cache/سرور حذف نمی‌شود) + کلید جدید خطرناک «🗑 حذف همهٔ موارد کشف‌شده (شروع از نو)» با مودال ۴مرحله‌ای که حذف واقعی همه (شامل انجام‌شده‌ها/سابقه) را انجام می‌دهد. حفظ آرشیو در cache/DB با netCacheRowsKeepArchive + moviesMergeWithCache + محافظت done در orphan purge/سینک؛ Edge Function ev-sync v289.131 (محافظت done=true در mirrorTasks/cleanupPastTasks). نیاز به redeploy دستی ev-sync + Secret SUPABASE_SERVICE_ROLE_KEY؛ SQL جدید لازم نیست.
 // 🔧 v289.132: bump — بازطراحی مجله خبری: اخبار جهان فقط خبرگزاری‌های خارجی فارسی‌زبان (بدون ترجمه)، اخبار ایران فقط خوشه‌های ≥۳ منبع با کامل‌ترین خبر، موضوع‌بندی سخت‌گیرانه (انتخاب سینما فقط سینما) و کش v2. نیاز به redeploy دستی Edge Function «news» v289.132-news؛ SQL جدید لازم نیست.
 // 🔧 v289.133: bump — مجله خبری: نوار حوزهٔ ایران/جهان در بالای پنل + خوشه‌بندی جهان با ≥۲ منبع (ایران ≥۳) + بازطراحی کامل «مرور بدون فیلتر» (پنل جدید، قاب ایزولهٔ sandbox + postMessage، کوکی‌جار/ستوریج، نشانگر اتصال به سرور، خطاهای دقیق). نیاز به redeploy دستی «news» (v289.133-news) و «proxy» (v289.133-proxy)؛ SQL جدید لازم نیست.
-const CACHE_NAME = 'yadavar-cache-v289133';
+// 🔧 v289.134: bump — رفع باگ «مرور بدون فیلتر»: آدرس پایهٔ بازنویسی در Supabase (مسیر /proxy بدون /functions/v1 → ۴۰۴ همهٔ دارایی‌ها) اصلاح شد + runtime دارایی‌های پویا (script/link/img/iframe/style ساخته‌شده با JS، innerHTML، fetch/XHR با credentials/mode درست، X-Proxy-Ref، هدرهای X-* سایت) و بازنویسی import/export ماژول‌های ES را پشتیبانی می‌کند. نیاز به redeploy دستی «proxy» (v289.134-proxy)؛ «news» همان v289.133-news؛ SQL جدید لازم نیست.
+const CACHE_NAME = 'yadavar-cache-v289134';
 const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
 const SW_NET_TIMEOUT_MS = 5000;
 const SW_VERSION_TIMEOUT_MS = 3000;
