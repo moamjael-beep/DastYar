@@ -13894,8 +13894,23 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //      پاک‌سازی می‌شوند و تاریخچهٔ انجام‌شده در گروه سیستمی خودش می‌ماند.
 //   ⚠️ نیاز به redeploy دستی Edge Function «ev-sync» (برای action=movies) + Secret
 //      SUPABASE_SERVICE_ROLE_KEY. SQL جدید لازم نیست.
+// ✨ v289.130-2026-12-25 — ۱ اصلاح کاربر («رویدادهایی که تاریخشان گذشته و توسط سرور
+//   انجام‌شده تنظیم شده در گروه رویدادها، وقتی «پاک کردن کل تسک» را می‌زنم دیگر
+//   نمایش داده نمی‌شوند»):
+//   ریشه — executeClearAllTasks در مسیر گروه‌های سیستمی همهٔ آیتم‌های EVSRV را از
+//   DB_KEY پاک می‌کرد، کل cache (net_tasks_cache_) را حذف می‌کرد و همهٔ ردیف‌های
+//   owner_id='ev-sync' را از net_tasks سرور hard-delete می‌کرد؛ چون edge رویدادهای
+//   گذشته را از net_events پاک می‌کند، تاریخچهٔ گذشتهٔ انجام‌شده هرگز برنمی‌گشت.
+//   حالا evIsPastDoneHistoryTask (رویداد ev-sync با done=true و سررسید گذشته)
+//   در «حذف همه»ی EVSRV هم محلی/cache حفظ می‌شود، هم سمت سرور از حذف کنار گذاشته
+//   می‌شود (فقط ردیف‌های دیگر در دسته‌های ۵۰تایی DELETE؛ fallback: حذف done!=true)
+//   و orphan purge کلاینت هم آن را حذف نمی‌کند. متن/شمارش مودال ۴مرحله‌ای و توست
+//   تعداد حفظ‌شده‌ها را نشان می‌دهند. MVSRV و گروه‌های معمولی دست‌نخورده‌اند؛
+//   دریافت خودکار رویدادهای تازه بعد از حذف مثل قبل کار می‌کند.
+//   ⚠️ Edge Function تغییر نکرد (FN_VERSION همان v289.129)؛ redeploy قبلی ev-sync
+//      و Secret «SUPABASE_SERVICE_ROLE_KEY» همچنان لازم است. SQL جدید لازم نیست.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.129-2026-12-25-movies-action-proxy-photos-group-isolation';
+const APP_VERSION = 'v289.130-2026-12-25-preserve-past-done-events-clear-all';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -18239,7 +18254,24 @@ function startClearAllTasksFlow(groupId) {
 function showClearAllTasksStep() {
     const group = getGroupById(_clearAllTasksTargetId);
     if (!group) { cancelClearAllTasks(); return; }
-    const taskCount = getDB().filter(i => i.groupId === _clearAllTasksTargetId).length;
+    // 🔧 v289.130: در گروه رویدادها (EVSRV) تاریخچهٔ رویدادهای گذشتهٔ انجام‌شده با
+    //   «حذف همه» حفظ می‌شود؛ شمارش مودال فقط تسک‌های قابل‌پاک‌شدن را نشان می‌دهد و
+    //   تعداد حفظ‌شده‌ها جداگانه توضیح داده می‌شود.
+    let taskCount = getDB().filter(i => i.groupId === _clearAllTasksTargetId).length;
+    let _evHistKeepCount = 0;
+    try {
+        const _ncM = group.netCode;
+        if (_ncM && typeof _ncM === 'string' && _ncM.indexOf('EVSRV') === 0) {
+            const _gItemsM = getDB().filter(function(i) {
+                return i.groupId === _clearAllTasksTargetId || i.netCode === _ncM;
+            });
+            _evHistKeepCount = _gItemsM.filter(function(i) { return evIsPastDoneHistoryTask(i); }).length;
+            taskCount = Math.max(0, _gItemsM.length - _evHistKeepCount);
+        }
+    } catch(_eHc) {}
+    const _keepNote = _evHistKeepCount > 0
+        ? `<div class="gdb-step">♻️ ${toPersianNumber(_evHistKeepCount)} رویداد گذشتهٔ انجام‌شده حفظ می‌شود و پاک نمی‌شود.</div>`
+        : '';
     const titleEl = document.getElementById('clearAllTasksTitle');
     const bodyEl = document.getElementById('clearAllTasksBody');
     const btnsEl = document.getElementById('clearAllTasksButtons');
@@ -18249,7 +18281,8 @@ function showClearAllTasksStep() {
         bodyEl.innerHTML = `
             <div class="gdb-step">مرحله ۱ از ۴</div>
             <div>همهٔ تسک‌های گروه «<b>${escapeHtml(group.name)}</b>» حذف شوند؟</div>
-            ${taskCount > 0 ? `<div class="gdb-warning">${toPersianNumber(taskCount)} تسک پاک می‌شود. خود گروه می‌ماند.</div>` : '<div class="gdb-warning">این گروه تسکی ندارد.</div>'}
+            ${taskCount > 0 ? `<div class="gdb-warning">${toPersianNumber(taskCount)} تسک پاک می‌شود. خود گروه می‌ماند.</div>` : (_evHistKeepCount > 0 ? '<div class="gdb-step">تسک قابل حذفی ندارد.</div>' : '<div class="gdb-warning">این گروه تسکی ندارد.</div>')}
+            ${_keepNote}
         `;
         btnsEl.className = 'modal-buttons';
         btnsEl.innerHTML = `
@@ -18262,6 +18295,7 @@ function showClearAllTasksStep() {
             <div class="gdb-step">مرحله ۲ از ۴</div>
             <div>آیا مطمئن هستید؟</div>
             <div class="gdb-warning">این عمل قابل بازگشت نیست — تسک‌ها برای همیشه حذف می‌شوند.</div>
+            ${_keepNote}
         `;
         btnsEl.className = 'modal-buttons';
         btnsEl.innerHTML = `
@@ -18274,6 +18308,7 @@ function showClearAllTasksStep() {
             <div class="gdb-step">مرحله ۳ از ۴</div>
             <div>آیا <b>واقعاً</b> مطمئن هستید؟</div>
             <div class="gdb-warning">${toPersianNumber(taskCount)} تسک برای همیشه پاک می‌شود.</div>
+            ${_keepNote}
         `;
         btnsEl.className = 'modal-buttons';
         btnsEl.innerHTML = `
@@ -18285,7 +18320,8 @@ function showClearAllTasksStep() {
         bodyEl.innerHTML = `
             <div class="gdb-step">مرحله ۴ از ۴ — آخرین فرصت</div>
             <div>برای حذف قطعی، دکمهٔ زیر را بزنید.</div>
-            <div class="gdb-warning">گروه «<b>${escapeHtml(group.name)}</b>» می‌ماند ولی همهٔ ${toPersianNumber(taskCount)} تسک آن پاک می‌شود.</div>
+            <div class="gdb-warning">گروه «<b>${escapeHtml(group.name)}</b>» می‌ماند ${taskCount > 0 ? ('ولی همهٔ ' + toPersianNumber(taskCount) + ' تسک آن پاک می‌شود.') : 'و تسک قابل حذفی ندارد.'}</div>
+            ${_keepNote}
         `;
         btnsEl.className = 'modal-buttons';
         btnsEl.innerHTML = `
@@ -18339,9 +18375,19 @@ async function executeClearAllTasks() {
     //   برای گروه‌های معمولی: رفتار قبلی (await tombstone + pendDel) حفظ می‌شود.
     if (isNetGroup) {
         // ① پاکسازی محلی همگام
+        // 🔧 v289.130 (الزام کاربر: «رویدادهایی که تاریخشان گذشته و توسط سرور انجام
+        //   شده تنظیم شده در گروه رویدادها وقتی پاک کردن کل تسک را می‌زنم دیگر
+        //   نمایش داده نمی‌شوند»): ریشه — قبلاً همهٔ آیتم‌های گروه EVSRV (از جمله
+        //   تاریخچهٔ گذشتهٔ انجام‌شده) + کل cache + همهٔ ردیف‌های سرور حذف می‌شدند و
+        //   چون edge رویدادهای گذشته را از net_events پاک می‌کند دیگر هرگز برنمی‌گشتند.
+        //   حالا در گروه رویدادها فقط «رویدادهای گذشتهٔ انجام‌شده» محلی/cache/سرور
+        //   حفظ می‌شوند و بقیه مثل قبل پاک و با رویدادهای تازه جایگزین می‌شوند.
+        const _isEvSrvClear = (typeof nc === 'string' && nc.indexOf('EVSRV') === 0);
+        const _keptHist = _isEvSrvClear ? tasks.filter(function(i) { return evIsPastDoneHistoryTask(i); }) : [];
+        const _keptHistIds = {};
+        _keptHist.forEach(function(i) { if (i && i.id) _keptHistIds[i.id] = true; });
         const newDb = db.filter(function(i) {
-            if (i.groupId === groupId) return false;
-            if (i.netCode === nc) return false;
+            if (i.groupId === groupId || i.netCode === nc) return !!_keptHistIds[i.id];
             return true;
         });
         // 🔧 v289.96: پرچم را روشن کن تا سپرهای setDB (بازگردانی) و getDB (تزریق
@@ -18350,10 +18396,72 @@ async function executeClearAllTasks() {
         //   بدون مشکل populate کند.
         _sysNetClearAllInProgress = true;
         try {
+            // 🔧 v289.130: cache محلی — برای گروه رویدادها ردیف‌های «تاریخچهٔ گذشتهٔ
+            //   انجام‌شده» حفظ و بقیه پاک می‌شوند تا محتوای تازه جایگزین شود (نه cache
+            //   قدیمی). ردیف‌های تاریخچهٔ cache که در DB_KEY نبودند هم فوراً به newDb
+            //   افزوده می‌شوند. برای فیلم/سریال مثل قبل کل cache پاک می‌شود.
+            try {
+                const _ck130 = 'net_tasks_cache_' + nc;
+                if (_isEvSrvClear) {
+                    let _oldCache130 = [];
+                    try { _oldCache130 = JSON.parse(localStorage.getItem(_ck130) || '[]'); } catch(_eOc130) { _oldCache130 = []; }
+                    if (!Array.isArray(_oldCache130)) _oldCache130 = [];
+                    const _keepRows130 = [];
+                    const _seenRows130 = {};
+                    _oldCache130.forEach(function(t) {
+                        if (!t || !t.id || t.deleted === true) return;
+                        if (!evIsPastDoneHistoryTask(t)) return;
+                        _keepRows130.push(t);
+                        _seenRows130[String(t.id)] = true;
+                    });
+                    // آیتم‌های تاریخچهٔ محلی که در cache نبودند هم به شکل ردیف cache افزوده شوند
+                    _keptHist.forEach(function(x) {
+                        if (!x) return;
+                        const _nid = String(x.netId || (String(x.id || '').indexOf('nt_') === 0 ? String(x.id).slice(3) : ''));
+                        if (!_nid || _seenRows130[_nid]) return;
+                        _keepRows130.push({
+                            id: _nid, title: x.text || '', deadline: x.deadline || null,
+                            done: true, completed_at: x.completedAt || x.created_at || null,
+                            cancelled: !!x.cancelled, suspended: !!x.suspended, urgent: !!x.urgent, pinned: !!x.pinned,
+                            deleted: false, subgroup_id: x.subgroupId || null,
+                            owner_name: x.netOwner || 'رویدادهای سروری', owner_id: x.netOwnerId || 'ev-sync',
+                            assignee_name: x.netAssignee || '', assignee_id: x.netAssigneeId || '',
+                            persist: (x.persist === true), kind: x.kind || 'event',
+                            created_at: x.createdAt || new Date().toISOString()
+                        });
+                        _seenRows130[_nid] = true;
+                    });
+                    if (_keepRows130.length) localStorage.setItem(_ck130, JSON.stringify(_keepRows130));
+                    else localStorage.removeItem(_ck130);
+                    // ردیف‌های تاریخچهٔ cache که در DB_KEY نبودند هم فوراً به newDb افزوده شوند
+                    const _haveHist130 = {};
+                    _keptHist.forEach(function(x) {
+                        if (!x) return;
+                        const _hid = String(x.netId || (String(x.id || '').indexOf('nt_') === 0 ? String(x.id).slice(3) : ''));
+                        if (_hid) _haveHist130[_hid] = true;
+                    });
+                    _keepRows130.forEach(function(t) {
+                        const _rid = String(t.id || '');
+                        if (!_rid || _haveHist130[_rid]) return;
+                        newDb.push({
+                            id: 'nt_' + _rid, netId: _rid, netCode: nc, groupId: groupId,
+                            text: t.title || '', deadline: t.deadline || null,
+                            done: true, completedAt: t.completed_at || t.created_at || new Date().toISOString(),
+                            cancelled: !!t.cancelled, suspended: !!t.suspended, urgent: !!t.urgent, pinned: !!t.pinned,
+                            repeat: (typeof netParseRepeat === 'function') ? netParseRepeat(t.repeat) : null,
+                            subgroupId: t.subgroup_id || null,
+                            netOwner: t.owner_name || 'رویدادهای سروری', netOwnerId: t.owner_id || 'ev-sync',
+                            netAssignee: t.assignee_name || '', netAssigneeId: t.assignee_id || '',
+                            persist: !!t.persist, createdAt: t.created_at || new Date().toISOString()
+                        });
+                        _haveHist130[_rid] = true;
+                    });
+                } else {
+                    localStorage.removeItem(_ck130);
+                }
+            } catch(_eCc) {}
             // 🔧 v289.123: پاک‌سازی عمدی گروه → مجاز به نوشتن آرایهٔ خالی
             setDB(newDb, { allowEmpty: true });
-            // cache محلی را هم پاک کن تا محتوای تازه جایگزین شود (نه cache قدیمی)
-            try { localStorage.removeItem('net_tasks_cache_' + nc); } catch(_eCc) {}
             // 🔧 v289.99 (الزام کاربر: «فیلم و سریال از حافظهٔ موقت برنگردد، از
             //   سرور تازه بیاورد»): کشِ in-memory فیلم (_moviesClientCache، TTL
             //   ۱۰دقیقه) + movies_cache_v1 را هم پاک کن تا بازگشتن پنل/رفرش، دادهٔ
@@ -18391,16 +18499,49 @@ async function executeClearAllTasks() {
         //   می‌کنند. (ردیف‌های deleted=true قدیمی هم پاک می‌شوند — فیلتر .eq حذف شد.)
         if (NET_STATE && NET_STATE.sb && !ghEnabled()) {
             try {
-                const ownerIds = (nc.indexOf('EVSRV') === 0) ? ['ev-sync'] : ['movies-sync'];
+                const ownerIds = _isEvSrvClear ? ['ev-sync'] : ['movies-sync'];
                 const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
                 const ng = myGroups.find(function(g) { return g.code === nc; });
                 if (ng && ng.id) {
-                    NET_STATE.sb.from('net_tasks')
-                        .delete()
-                        .eq('group_id', ng.id)
-                        .in('owner_id', ownerIds)
-                        .then(function() {})
-                        .catch(function() {});
+                    const _sb130 = NET_STATE.sb;
+                    if (_isEvSrvClear) {
+                        // 🔧 v289.130: به‌جای حذف کورکورانهٔ همهٔ ردیف‌های ev-sync، ابتدا
+                        //   ردیف‌ها خوانده و «تاریخچهٔ گذشتهٔ انجام‌شده» کنار گذاشته می‌شود؛
+                        //   فقط بقیه (آینده/در انتظار/انجام‌نشده) در دسته‌های ۵۰تایی حذف
+                        //   می‌شوند. اگر خواندن ممکن نشد، فقط ردیف‌های done!=true حذف
+                        //   می‌شوند تا تاریخچه هرگز از دست نرود.
+                        (async function() {
+                            const _fallbackDel130 = function() {
+                                try {
+                                    Promise.resolve(_sb130.from('net_tasks').delete()
+                                        .eq('group_id', ng.id).in('owner_id', ownerIds).neq('done', true))
+                                        .catch(function() {});
+                                } catch(_eFb130) {}
+                            };
+                            try {
+                                const sel = await _sb130.from('net_tasks').select('*')
+                                    .eq('group_id', ng.id).in('owner_id', ownerIds);
+                                if (!sel || sel.error || !Array.isArray(sel.data)) { _fallbackDel130(); return; }
+                                const _delIds130 = sel.data.filter(function(t) {
+                                    return t && t.id && !evIsPastDoneHistoryTask(t);
+                                }).map(function(t) { return String(t.id); });
+                                for (let _i130 = 0; _i130 < _delIds130.length; _i130 += 50) {
+                                    const _chunk130 = _delIds130.slice(_i130, _i130 + 50);
+                                    try {
+                                        await _sb130.from('net_tasks').delete()
+                                            .eq('group_id', ng.id).in('owner_id', ownerIds).in('id', _chunk130);
+                                    } catch(_eCh130) {}
+                                }
+                            } catch(_eSel130) { _fallbackDel130(); }
+                        })();
+                    } else {
+                        _sb130.from('net_tasks')
+                            .delete()
+                            .eq('group_id', ng.id)
+                            .in('owner_id', ownerIds)
+                            .then(function() {})
+                            .catch(function() {});
+                    }
                 }
             } catch(_eTs) {}
         }
@@ -18469,7 +18610,12 @@ async function executeClearAllTasks() {
             };
             setTimeout(_tryEventsRefresh, 200);
         }
-        showToast('✅ ' + toPersianNumber(tasks.length) + ' تسک پاک شد' + _freshMsg);
+        const _clearedCount = Math.max(0, tasks.length - _keptHist.length);
+        if (_isEvSrvClear && _keptHist.length) {
+            showToast('✅ ' + toPersianNumber(_clearedCount) + ' تسک پاک شد — ♻️ ' + toPersianNumber(_keptHist.length) + ' رویداد گذشتهٔ انجام‌شده حفظ شد' + _freshMsg);
+        } else {
+            showToast('✅ ' + toPersianNumber(_clearedCount) + ' تسک پاک شد' + _freshMsg);
+        }
         try { validateCurrentViewAfterDataChange(); } catch(e) {}
         return;
     }
@@ -21048,6 +21194,27 @@ function evMirrorDeadlineTs(dl) {
     if (s.length === 10) iso = s + 'T00:00:00+03:30';
     else if (!/[zZ]$|[+-]\d{2}:?\d{2}$/.test(s)) iso = s + ':00+03:30';
     return Date.parse(iso);
+}
+// 🔧 v289.130 (الزام کاربر: «رویدادهایی که تاریخشان گذشته و توسط سرور انجام شده
+//   تنظیم شده در گروه رویدادها وقتی پاک کردن کل تسک را می‌زنم دیگر نمایش داده
+//   نمی‌شوند»): تشخیص «تاریخچهٔ رویداد گذشتهٔ انجام‌شده» — هم روی آیتم محلی
+//   (netOwnerId/netOwner/netCode/deadline/done) و هم روی ردیف خام سرور/cache
+//   (owner_id/done/deadline) کار می‌کند. این ردیف‌ها در «حذف همهٔ تسک‌ها»ی گروه
+//   رویدادها محلی، cache و سمت سرور حفظ می‌شوند؛ بقیهٔ تسک‌ها پاک و تازه می‌شوند.
+function evIsPastDoneHistoryTask(it) {
+    if (!it || typeof it !== 'object') return false;
+    if (it.deleted === true) return false;
+    const _oid = String(it.netOwnerId || it.owner_id || '');
+    const _owner = String(it.netOwner || '');
+    const _code = String(it.netCode || '');
+    const _isEv = (_oid === 'ev-sync') || (_owner === 'ev-sync') || (_owner === 'رویدادهای سروری')
+        || (_code.indexOf('EVSRV') === 0);
+    if (!_isEv) return false;
+    if (it.done !== true) return false;
+    const _dl = it.deadline || '';
+    if (!_dl) return false;
+    const _ts = (typeof evMirrorDeadlineTs === 'function') ? evMirrorDeadlineTs(_dl) : Date.parse(String(_dl));
+    return !isNaN(_ts) && _ts < Date.now();
 }
 // نمایش محلیِ «۱۲ ساعت بعد از شروع = انجام‌شده» — سرور هم واقعاً done=true
 // می‌نویسد (PATCH در mirrorTasks)؛ این گارد فقط برای تازگیِ نمایش است.
@@ -31964,7 +32131,9 @@ async function evSrvClientMirror() {
         // 🔧 v289.48 (الزام کاربر: «هیچ وقت توسط سرور پاک نشوند»): تسک‌های با
         //   persist=true هرگز پاک نمی‌شوند (حتی یتیم). کاربر Done/Restore می‌زند.
         const orphanIds = [];
-        (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (k && !seenKeys[k] && t.persist !== true && !disabledTaskKeys[k]) orphanIds.push(String(t.id)); });
+        // 🔧 v289.130: تاریخچهٔ رویدادهای گذشتهٔ انجام‌شده (حتی اگر persist نداشته باشد)
+        //   هرگز به‌عنوان یتیم حذف نشود — «حذف همهٔ تسک‌ها» و سینک بعدی باید آن را نگه دارد.
+        (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (k && !seenKeys[k] && t.persist !== true && !evIsPastDoneHistoryTask(t) && !disabledTaskKeys[k]) orphanIds.push(String(t.id)); });
         for (const oid of orphanIds.slice(0, 60)) {
             try { await sb.from('net_tasks').delete().eq('id', oid); } catch(e) {}
         }
