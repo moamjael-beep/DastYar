@@ -13909,8 +13909,30 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   دریافت خودکار رویدادهای تازه بعد از حذف مثل قبل کار می‌کند.
 //   ⚠️ Edge Function تغییر نکرد (FN_VERSION همان v289.129)؛ redeploy قبلی ev-sync
 //      و Secret «SUPABASE_SERVICE_ROLE_KEY» همچنان لازم است. SQL جدید لازم نیست.
+// ✨ v289.131-2026-12-25 — ۱ اصلاح کاربر («کلید حذف همهٔ تسک‌های گروه‌های رویدادها و
+//   فیلم و سریال در واقع باید آپدیت مجدد از سرور باشد؛ همهٔ موارد قبلی حتی
+//   انجام‌شده‌ها بمانند و فقط موارد تازه بدون تکرار اضافه شوند؛ یک کلید جدید هم
+//   برای حذف واقعی همهٔ موارد کشف‌شده بگذار»):
+//   • منوی همبرگری گروه‌های سیستمی EVSRV/MVSRV: کلید «🔄 آپدیت مجدد از سرور (افزودن
+//     موارد جدید — حفظ سابقه و انجام‌شده‌ها)» → refreshSysNetGroupFromServer(groupId)
+//     که هیچ چیزی را حذف نمی‌کند؛ فقط TTL سرور را صفر و fetch/sync ادغامی را اجرا
+//     می‌کند. کلید خطرناک جدید «🗑 حذف همهٔ موارد کشف‌شده (شروع از نو)» →
+//     startClearAllTasksFlow(groupId, { reset: true }) حذف واقعی همه (شامل
+//     انجام‌شده‌ها/سابقه) را با همان مودال ۴مرحله‌ای انجام می‌دهد.
+//   • حفظ آرشیو در cache/DB: netCacheRowsKeepArchive (ادغام ردیف‌های زندهٔ سرور با
+//     cache قبلی برای گروه‌های سیستمی؛ tombstone صریح سرور اولویت دارد)،
+//     moviesMergeWithCache (ادغام/یکتاسازی فیلم/سریال با movies_cache_v1 در مسیرهای
+//     ensure/sync/refresh/render)، محافظت از done=true در orphan purge کلاینت
+//     evSrvClientMirror، و حفظ done محلی برای آرشیو گذشته در netSyncGroupTasks.
+//   • یکتایی: اتصال مجدد آیتم محلی به ردیف سرور با همان subgroup_id/id تازه (به‌جای
+//     ساخت تسک دوم) در netSyncGroupTasks.
+//   • Edge Function ev-sync v289.131: محافظت done=true در orphan purge و حذف
+//     «دوبله‌های اضافی» mirrorTasks، و فیلتر done=eq.false در cleanupPastTasks
+//     (اصلی + fallback) تا آرشیو انجام‌شده‌ها با persist=false هم پاک نشود.
+//   ⚠️ نیاز به redeploy دستی Edge Function «ev-sync» (نسخهٔ v289.131) + Secret
+//      SUPABASE_SERVICE_ROLE_KEY. SQL جدید لازم نیست.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.130-2026-12-25-preserve-past-done-events-clear-all';
+const APP_VERSION = 'v289.131-2026-12-25-refresh-server-keep-archives-reset-key';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -18239,16 +18261,100 @@ function finishGroupDelete() {
 // ════════════════════════════════════════════════════════════════════
 let _clearAllTasksTargetId = null;
 let _clearAllTasksStep = 0;
+let _clearAllTasksMode = 'default';   // 🔧 v289.131: 'default' | 'reset' (حذف واقعی همهٔ موارد کشف‌شده شامل سابقه/انجام‌شده)
+let _sysNetRefreshInProgress = false;
 
-function startClearAllTasksFlow(groupId) {
+function startClearAllTasksFlow(groupId, opts) {
     const group = getGroupById(groupId);
     if (!group || group.id === 'all') return;
     _clearAllTasksTargetId = groupId;
     _clearAllTasksStep = 1;
+    // 🔧 v289.131: کلید جدید «حذف همهٔ موارد کشف‌شده (شروع از نو)» در منوی گروه‌های
+    //   سیستمی با { reset: true } فراخوانی می‌شود تا حذف واقعی (شامل سابقه/انجام‌شده)
+    //   انجام شود. فراخوانی بدون opts همان رفتار قبلی (حفظ تاریخچه در EVSRV) را دارد.
+    _clearAllTasksMode = (opts && (opts === 'reset' || opts.reset === true || opts.mode === 'reset')) ? 'reset' : 'default';
     showClearAllTasksStep();
     document.getElementById('clearAllTasksOverlay').classList.add('active');
     navPush({ view: 'modal', type: 'clearAllTasks' });
     trackModalOpen('clearAllTasks');
+}
+
+// 🔧 v289.131 (الزام کاربر: «کلید حذف همهٔ تسک‌های گروه‌های رویدادها و فیلم و سریال
+//   در واقع باید آپدیت مجدد از سرور باشد؛ همهٔ موارد قبلی حتی انجام‌شده‌ها بمانند و
+//   فقط موارد تازه بدون تکرار اضافه شوند؛ یک کلید جدید هم برای حذف واقعی همهٔ
+//   موارد کشف‌شده بگذار»):
+//   آپدیت مجدد غیرمخرب از سرور برای گروه‌های سیستمی EVSRV/MVSRV.
+//   ⚠️ این تابع هیچ ردیفی را از DB محلی، cache یا سرور حذف نمی‌کند؛ فقط fetch از
+//   سرور را اجباری می‌کند و مسیرهای sync موجود (که برای گروه‌های سیستمی فقط با
+//   tombstone صریح حذف می‌کنند و dedupe دارند) موارد تازه را اضافه می‌کنند.
+async function refreshSysNetGroupFromServer(groupId) {
+    const group = (typeof getGroupById === 'function') ? getGroupById(groupId) : null;
+    if (!group) return false;
+    const nc = (group && typeof group.netCode === 'string') ? group.netCode : '';
+    const _isEv = nc.indexOf('EVSRV') === 0;
+    const _isMv = nc.indexOf('MVSRV') === 0;
+    if (!_isEv && !_isMv) return false;
+    if (_sysNetRefreshInProgress) {
+        showToast('⏳ آپدیت از سرور در حال انجام است...');
+        return false;
+    }
+    _sysNetRefreshInProgress = true;
+    try {
+        showToast('🔄 در حال دریافت موارد جدید از سرور — سابقه و انجام‌شده‌های قبلی حفظ می‌شوند...');
+        if (_isEv) {
+            // TTL سرور را صفر کن تا invoke تازه انجام شود (هیچ چیز حذف نمی‌شود).
+            try { localStorage.removeItem(EVSRV_LAST_KEY); } catch(_eL) {}
+            try { localStorage.removeItem('_evSnookerClientTs'); } catch(_eS) {}
+            let _ok = false;
+            try {
+                if (typeof evSrvBackgroundSync === 'function') { await evSrvBackgroundSync(); _ok = true; }
+                else if (typeof evSrvAutoJoin === 'function') { await evSrvAutoJoin(); _ok = true; }
+            } catch(_eB) {}
+            // اگر invoke خطا داد یک بار دیگر بدون حذف هیچ چیزی تلاش کن.
+            try {
+                const _err1 = (typeof EVSRV_LAST_ERR !== 'undefined') ? String(EVSRV_LAST_ERR || '') : '';
+                if (_ok && _err1 && (_err1.indexOf('invoke:') === 0 || _err1.indexOf('bg:') === 0)) {
+                    try { localStorage.removeItem(EVSRV_LAST_KEY); } catch(_eL2) {}
+                    if (typeof evSrvBackgroundSync === 'function') { await evSrvBackgroundSync(); }
+                }
+            } catch(_eR) {}
+            // موارد تازه را از سرور در گروه/DB محلی sync کن (غایب‌ها حذف نمی‌شوند).
+            // کد گروه صریح پاس داده می‌شود تا مستقل از گروه فعال، همان EVSRV خوانده شود.
+            try { if (typeof netLoadTasks === 'function') await netLoadTasks(nc); } catch(_eLd) {}
+            try {
+                if (typeof netLoadTasksAll === 'function') {
+                    const _pAll = netLoadTasksAll();
+                    if (_pAll && typeof _pAll.catch === 'function') _pAll.catch(function() {});
+                }
+            } catch(_eAll) {}
+            try { if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) render(); } catch(_eRd) {}
+            const _err2 = (typeof EVSRV_LAST_ERR !== 'undefined') ? String(EVSRV_LAST_ERR || '') : '';
+            if (_err2 && (_err2.indexOf('invoke:') === 0 || _err2.indexOf('bg:') === 0)) {
+                showToast('⚠️ دریافت از سرور ناموفق بود — موارد قبلی حفظ شدند؛ دوباره تلاش کنید');
+                return false;
+            }
+            showToast('✅ آپدیت از سرور انجام شد — موارد جدید اضافه شد و سابقهٔ قبلی حفظ شد');
+            return true;
+        }
+        // MVSRV: مسیر سروری action=movies + fallback TMDB کلاینت؛ هر دو ادغامی/dedupe هستند.
+        let _okMv = false;
+        try {
+            if (typeof moviesRefreshGroupFromClient === 'function') _okMv = await moviesRefreshGroupFromClient();
+        } catch(_eMv) {}
+        if (!_okMv) {
+            try {
+                if (typeof moviesSyncNow === 'function') { await moviesSyncNow(true); _okMv = true; }
+            } catch(_eMs) {}
+        }
+        try { if (typeof netLoadTasks === 'function') await netLoadTasks(nc); } catch(_eLm) {}
+        try { if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) render(); } catch(_eRm) {}
+        showToast(_okMv
+            ? '✅ آپدیت فیلم و سریال از سرور انجام شد — موارد جدید اضافه شد و سابقهٔ قبلی حفظ شد'
+            : '⚠️ دریافت فیلم و سریال ناموفق بود — موارد قبلی حفظ شدند');
+        return _okMv;
+    } finally {
+        _sysNetRefreshInProgress = false;
+    }
 }
 
 function showClearAllTasksStep() {
@@ -18257,32 +18363,43 @@ function showClearAllTasksStep() {
     // 🔧 v289.130: در گروه رویدادها (EVSRV) تاریخچهٔ رویدادهای گذشتهٔ انجام‌شده با
     //   «حذف همه» حفظ می‌شود؛ شمارش مودال فقط تسک‌های قابل‌پاک‌شدن را نشان می‌دهد و
     //   تعداد حفظ‌شده‌ها جداگانه توضیح داده می‌شود.
+    // 🔧 v289.131: در حالت reset (کلید جدید گروه‌های سیستمی) همهٔ موارد کشف‌شده
+    //   شامل انجام‌شده‌ها/سابقه پاک می‌شوند و متن مودال صریحاً همین را می‌گوید.
+    const _isResetFlow = (_clearAllTasksMode === 'reset');
+    const _ncNow = (group && typeof group.netCode === 'string') ? group.netCode : '';
+    const _isSysEvNow = _ncNow.indexOf('EVSRV') === 0;
+    const _isSysMvNow = _ncNow.indexOf('MVSRV') === 0;
     let taskCount = getDB().filter(i => i.groupId === _clearAllTasksTargetId).length;
     let _evHistKeepCount = 0;
     try {
-        const _ncM = group.netCode;
-        if (_ncM && typeof _ncM === 'string' && _ncM.indexOf('EVSRV') === 0) {
+        if (_isSysEvNow || _isSysMvNow) {
             const _gItemsM = getDB().filter(function(i) {
-                return i.groupId === _clearAllTasksTargetId || i.netCode === _ncM;
+                return i.groupId === _clearAllTasksTargetId || i.netCode === _ncNow;
             });
-            _evHistKeepCount = _gItemsM.filter(function(i) { return evIsPastDoneHistoryTask(i); }).length;
-            taskCount = Math.max(0, _gItemsM.length - _evHistKeepCount);
+            taskCount = _gItemsM.length;
+            if (_isSysEvNow && !_isResetFlow) {
+                _evHistKeepCount = _gItemsM.filter(function(i) { return evIsPastDoneHistoryTask(i); }).length;
+                taskCount = Math.max(0, _gItemsM.length - _evHistKeepCount);
+            }
         }
     } catch(_eHc) {}
     const _keepNote = _evHistKeepCount > 0
         ? `<div class="gdb-step">♻️ ${toPersianNumber(_evHistKeepCount)} رویداد گذشتهٔ انجام‌شده حفظ می‌شود و پاک نمی‌شود.</div>`
+        : '';
+    const _resetNote = _isResetFlow
+        ? '<div class="gdb-warning">⚠️ حذف واقعی همهٔ موارد کشف‌شده از سرور — شامل انجام‌شده‌ها و سابقه — و شروع از نو.</div>'
         : '';
     const titleEl = document.getElementById('clearAllTasksTitle');
     const bodyEl = document.getElementById('clearAllTasksBody');
     const btnsEl = document.getElementById('clearAllTasksButtons');
 
     if (_clearAllTasksStep === 1) {
-        titleEl.textContent = 'حذف همه تسک‌ها';
+        titleEl.textContent = _isResetFlow ? 'حذف همهٔ موارد کشف‌شده' : 'حذف همه تسک‌ها';
         bodyEl.innerHTML = `
             <div class="gdb-step">مرحله ۱ از ۴</div>
-            <div>همهٔ تسک‌های گروه «<b>${escapeHtml(group.name)}</b>» حذف شوند؟</div>
-            ${taskCount > 0 ? `<div class="gdb-warning">${toPersianNumber(taskCount)} تسک پاک می‌شود. خود گروه می‌ماند.</div>` : (_evHistKeepCount > 0 ? '<div class="gdb-step">تسک قابل حذفی ندارد.</div>' : '<div class="gdb-warning">این گروه تسکی ندارد.</div>')}
-            ${_keepNote}
+            <div>${_isResetFlow ? 'همهٔ موارد کشف‌شده از سرور در گروه' : 'همهٔ تسک‌های گروه'} «<b>${escapeHtml(group.name)}</b>» حذف شوند؟</div>
+            ${taskCount > 0 ? `<div class="gdb-warning">${toPersianNumber(taskCount)} ${_isResetFlow ? 'مورد' : 'تسک'} پاک می‌شود. خود گروه می‌ماند.</div>` : (_evHistKeepCount > 0 ? '<div class="gdb-step">تسک قابل حذفی ندارد.</div>' : '<div class="gdb-warning">این گروه تسکی ندارد.</div>')}
+            ${_keepNote}${_resetNote}
         `;
         btnsEl.className = 'modal-buttons';
         btnsEl.innerHTML = `
@@ -18290,12 +18407,12 @@ function showClearAllTasksStep() {
             <button class="btn btn-danger" onclick="advanceClearAllTasksStep()">تأیید</button>
         `;
     } else if (_clearAllTasksStep === 2) {
-        titleEl.textContent = 'تأیید دوم';
+        titleEl.textContent = _isResetFlow ? 'تأیید دوم (حذف کامل)' : 'تأیید دوم';
         bodyEl.innerHTML = `
             <div class="gdb-step">مرحله ۲ از ۴</div>
             <div>آیا مطمئن هستید؟</div>
-            <div class="gdb-warning">این عمل قابل بازگشت نیست — تسک‌ها برای همیشه حذف می‌شوند.</div>
-            ${_keepNote}
+            <div class="gdb-warning">این عمل قابل بازگشت نیست — ${_isResetFlow ? 'همهٔ موارد کشف‌شده (شامل سابقه و انجام‌شده‌ها) برای همیشه حذف می‌شوند.' : 'تسک‌ها برای همیشه حذف می‌شوند.'}</div>
+            ${_keepNote}${_resetNote}
         `;
         btnsEl.className = 'modal-buttons';
         btnsEl.innerHTML = `
@@ -18307,8 +18424,8 @@ function showClearAllTasksStep() {
         bodyEl.innerHTML = `
             <div class="gdb-step">مرحله ۳ از ۴</div>
             <div>آیا <b>واقعاً</b> مطمئن هستید؟</div>
-            <div class="gdb-warning">${toPersianNumber(taskCount)} تسک برای همیشه پاک می‌شود.</div>
-            ${_keepNote}
+            <div class="gdb-warning">${toPersianNumber(taskCount)} ${_isResetFlow ? 'مورد' : 'تسک'} برای همیشه پاک می‌شود.</div>
+            ${_keepNote}${_resetNote}
         `;
         btnsEl.className = 'modal-buttons';
         btnsEl.innerHTML = `
@@ -18319,14 +18436,14 @@ function showClearAllTasksStep() {
         titleEl.textContent = 'تأیید نهایی';
         bodyEl.innerHTML = `
             <div class="gdb-step">مرحله ۴ از ۴ — آخرین فرصت</div>
-            <div>برای حذف قطعی، دکمهٔ زیر را بزنید.</div>
-            <div class="gdb-warning">گروه «<b>${escapeHtml(group.name)}</b>» می‌ماند ${taskCount > 0 ? ('ولی همهٔ ' + toPersianNumber(taskCount) + ' تسک آن پاک می‌شود.') : 'و تسک قابل حذفی ندارد.'}</div>
-            ${_keepNote}
+            <div>${_isResetFlow ? 'برای حذف قطعی همهٔ موارد کشف‌شده، دکمهٔ زیر را بزنید.' : 'برای حذف قطعی، دکمهٔ زیر را بزنید.'}</div>
+            <div class="gdb-warning">گروه «<b>${escapeHtml(group.name)}</b>» می‌ماند ${taskCount > 0 ? ('ولی همهٔ ' + toPersianNumber(taskCount) + (_isResetFlow ? ' مورد کشف‌شده آن پاک می‌شود.' : ' تسک آن پاک می‌شود.')) : 'و تسک قابل حذفی ندارد.'}</div>
+            ${_keepNote}${_resetNote}
         `;
         btnsEl.className = 'modal-buttons';
         btnsEl.innerHTML = `
             <button class="btn btn-secondary" onclick="cancelClearAllTasks()">انصراف</button>
-            <button class="btn btn-danger" onclick="executeClearAllTasks()">🗑 حذف قطعی همه تسک‌ها</button>
+            <button class="btn btn-danger" onclick="executeClearAllTasks()">${_isResetFlow ? '🗑 حذف قطعی همهٔ موارد کشف‌شده' : '🗑 حذف قطعی همه تسک‌ها'}</button>
         `;
     }
 }
@@ -18342,6 +18459,7 @@ function cancelClearAllTasks() {
     navBack();
     _clearAllTasksTargetId = null;
     _clearAllTasksStep = 0;
+    _clearAllTasksMode = 'default';
     try { validateCurrentViewAfterDataChange(); } catch(e) {}
 }
 
@@ -18351,6 +18469,10 @@ async function executeClearAllTasks() {
     if (!group) { cancelClearAllTasks(); return; }
     const db = getDB();
     const nc = group.netCode;
+    // 🔧 v289.131: حالت reset — فقط وقتی از کلید جدید «حذف همهٔ موارد کشف‌شده
+    //   (شروع از نو)» آمده باشیم true است؛ در آن حالت تاریخچه/انجام‌شده‌ها هم واقعاً
+    //   پاک می‌شوند. فراخوانی معمولی (بدون reset) رفتار v289.130 را حفظ می‌کند.
+    const _clearResetMode = (_clearAllTasksMode === 'reset');
     const isNetGroup = nc && typeof nc === 'string' && (nc.indexOf('EVSRV-') === 0 || nc.indexOf('MVSRV-') === 0 || nc === 'EVSRV' || nc === 'MVSRV');
     const tasks = db.filter(function(i) {
         if (i.groupId === groupId) return true;
@@ -18383,7 +18505,10 @@ async function executeClearAllTasks() {
         //   حالا در گروه رویدادها فقط «رویدادهای گذشتهٔ انجام‌شده» محلی/cache/سرور
         //   حفظ می‌شوند و بقیه مثل قبل پاک و با رویدادهای تازه جایگزین می‌شوند.
         const _isEvSrvClear = (typeof nc === 'string' && nc.indexOf('EVSRV') === 0);
-        const _keptHist = _isEvSrvClear ? tasks.filter(function(i) { return evIsPastDoneHistoryTask(i); }) : [];
+        // 🔧 v289.131: در حالت reset (کلید جدید حذف همهٔ موارد کشف‌شده) حتی تاریخچهٔ
+        //   گذشتهٔ انجام‌شده هم حفظ نمی‌شود — حذف واقعی همهٔ موارد کشف‌شده.
+        const _isEvSrvPreserve = _isEvSrvClear && !_clearResetMode;
+        const _keptHist = _isEvSrvPreserve ? tasks.filter(function(i) { return evIsPastDoneHistoryTask(i); }) : [];
         const _keptHistIds = {};
         _keptHist.forEach(function(i) { if (i && i.id) _keptHistIds[i.id] = true; });
         const newDb = db.filter(function(i) {
@@ -18402,7 +18527,7 @@ async function executeClearAllTasks() {
             //   افزوده می‌شوند. برای فیلم/سریال مثل قبل کل cache پاک می‌شود.
             try {
                 const _ck130 = 'net_tasks_cache_' + nc;
-                if (_isEvSrvClear) {
+                if (_isEvSrvPreserve) {
                     let _oldCache130 = [];
                     try { _oldCache130 = JSON.parse(localStorage.getItem(_ck130) || '[]'); } catch(_eOc130) { _oldCache130 = []; }
                     if (!Array.isArray(_oldCache130)) _oldCache130 = [];
@@ -18483,6 +18608,7 @@ async function executeClearAllTasks() {
             navBack();
             _clearAllTasksTargetId = null;
             _clearAllTasksStep = 0;
+            _clearAllTasksMode = 'default';
             try { render(); } catch(e) {}
         } finally {
             _sysNetClearAllInProgress = false;
@@ -18504,7 +18630,7 @@ async function executeClearAllTasks() {
                 const ng = myGroups.find(function(g) { return g.code === nc; });
                 if (ng && ng.id) {
                     const _sb130 = NET_STATE.sb;
-                    if (_isEvSrvClear) {
+                    if (_isEvSrvPreserve) {
                         // 🔧 v289.130: به‌جای حذف کورکورانهٔ همهٔ ردیف‌های ev-sync، ابتدا
                         //   ردیف‌ها خوانده و «تاریخچهٔ گذشتهٔ انجام‌شده» کنار گذاشته می‌شود؛
                         //   فقط بقیه (آینده/در انتظار/انجام‌نشده) در دسته‌های ۵۰تایی حذف
@@ -18535,6 +18661,8 @@ async function executeClearAllTasks() {
                             } catch(_eSel130) { _fallbackDel130(); }
                         })();
                     } else {
+                        // 🔧 v289.131: حالت عادی (MVSRV) یا حالت reset گروه رویدادها —
+                        //   حذف واقعی همهٔ ردیف‌های کشف‌شده (شامل انجام‌شده‌ها/سابقه) از سرور.
                         _sb130.from('net_tasks')
                             .delete()
                             .eq('group_id', ng.id)
@@ -18611,7 +18739,7 @@ async function executeClearAllTasks() {
             setTimeout(_tryEventsRefresh, 200);
         }
         const _clearedCount = Math.max(0, tasks.length - _keptHist.length);
-        if (_isEvSrvClear && _keptHist.length) {
+        if (_isEvSrvPreserve && _keptHist.length) {
             showToast('✅ ' + toPersianNumber(_clearedCount) + ' تسک پاک شد — ♻️ ' + toPersianNumber(_keptHist.length) + ' رویداد گذشتهٔ انجام‌شده حفظ شد' + _freshMsg);
         } else {
             showToast('✅ ' + toPersianNumber(_clearedCount) + ' تسک پاک شد' + _freshMsg);
@@ -18686,6 +18814,7 @@ async function executeClearAllTasks() {
     navBack();
     _clearAllTasksTargetId = null;
     _clearAllTasksStep = 0;
+    _clearAllTasksMode = 'default';
     let msg = '✅ ' + toPersianNumber(tasks.length) + ' تسک از گروه «' + (group.name || '') + '» حذف شد';
     if (isNetGroup) {
         if (netDeleted > 0) msg += ' (از سرور هم — روی همه دستگاه‌ها)';
@@ -21557,8 +21686,12 @@ function _renderTasksViewBody(groupId) {
         // 🔧 v289.95 (الزام کاربر: «امکان حذف گروه‌های شبکه‌ای رویدادها و فیلم و
         //   سریال از منوی همبرگری آن‌ها حذف شود. ولی امکان حذف همه تسک‌ها باشد»):
         //   گروه‌های سیستمی (EVSRV/MVSRV) دیگر قابل حذف نیستند — این گروه‌ها
-        //   خودکار و دائمی‌اند. منو فقط: تنظیمات، بازگردانی ترتیب، حذف همه تسک‌ها.
-        //   «حذف همه تسک‌ها» سریع کار می‌کند و بلافاصله سرچ‌های تازه را می‌آورد.
+        //   خودکار و دائمی‌اند.
+        // 🔧 v289.131 (الزام کاربر): «حذف همهٔ تسک‌های این گروه» در واقع همان
+        //   «آپدیت مجدد از سرور» است — همهٔ موارد قبلی (حتی انجام‌شده‌ها/سابقه) می‌مانند
+        //   و فقط موارد تازه بدون تکرار اضافه می‌شوند. کلید جدید و خطرناک جداگانه
+        //   «حذف همهٔ موارد کشف‌شده (شروع از نو)» حذف واقعی همه (شامل سابقه/انجام‌شده) را
+        //   با همان مودال ۴مرحله‌ای انجام می‌دهد.
         menuHtml = `<button class="group-menu-btn" title="منوی گروه" onclick="event.stopPropagation(); toggleGroupMenu('${escA(group.id)}', this)">☰</button>`;
         dropdownHtml = `
             <div class="group-menu-dropdown" id="group-menu-${group.id}">
@@ -21569,8 +21702,12 @@ function _renderTasksViewBody(groupId) {
                     <span class="menu-icon">↩</span> بازگردانی ترتیب اصلی تسک‌ها
                 </button>
                 <div class="group-menu-divider"></div>
-                <button class="group-menu-item danger" onclick="closeGroupMenu(); startClearAllTasksFlow('${escA(group.id)}')">
-                    <span class="menu-icon">🧹</span> حذف همه تسک‌های این گروه
+                <button class="group-menu-item" onclick="closeGroupMenu(); refreshSysNetGroupFromServer('${escA(group.id)}')">
+                    <span class="menu-icon">🔄</span> آپدیت مجدد از سرور (افزودن موارد جدید — حفظ سابقه و انجام‌شده‌ها)
+                </button>
+                <div class="group-menu-divider"></div>
+                <button class="group-menu-item danger" onclick="closeGroupMenu(); startClearAllTasksFlow('${escA(group.id)}', { reset: true })">
+                    <span class="menu-icon">🗑</span> حذف همهٔ موارد کشف‌شده (شروع از نو)
                 </button>
             </div>
         `;
@@ -32111,6 +32248,14 @@ async function evSrvClientMirror() {
                     await sb.from('net_tasks').update(patch).eq('id', t0.id);
                     upd++;
                 }
+                // 🔧 v289.131: دوبله‌های زندهٔ اضافی (اجرای هم‌زمان) حذف شوند تا آپدیت مجدد
+                //   از سرور آیتم تکراری نسازد — اما آرشیو انجام‌شده (done=true) و persist=true
+                //   هرگز حذف نمی‌شوند (منابع غیرفعال از مسیر disabledTaskIds پاک می‌شوند).
+                for (let _di2 = 1; _di2 < alive.length; _di2++) {
+                    const _dup = alive[_di2];
+                    if (_dup.persist === true || _dup.done === true) continue;
+                    try { await sb.from('net_tasks').delete().eq('id', _dup.id); } catch(eDup) {}
+                }
             } else {
                 newTasks.push({
                     group_id: evg.id, title: want, deadline: dl || null,
@@ -32133,7 +32278,10 @@ async function evSrvClientMirror() {
         const orphanIds = [];
         // 🔧 v289.130: تاریخچهٔ رویدادهای گذشتهٔ انجام‌شده (حتی اگر persist نداشته باشد)
         //   هرگز به‌عنوان یتیم حذف نشود — «حذف همهٔ تسک‌ها» و سینک بعدی باید آن را نگه دارد.
-        (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (k && !seenKeys[k] && t.persist !== true && !evIsPastDoneHistoryTask(t) && !disabledTaskKeys[k]) orphanIds.push(String(t.id)); });
+        // 🔧 v289.131: هر ردیف انجام‌شده (done=true) هم از orphan purge مستثنی است تا
+        //   آپدیت مجدد از سرور آرشیوهای انجام‌شده را هرگز حذف نکند (منابع غیرفعال همچنان
+        //   از مسیر جداگانهٔ disabledTaskIds پاک می‌شوند — استثنای v289.127).
+        (tkRows || []).forEach(function(t) { const k = String(t.subgroup_id || ''); if (k && !seenKeys[k] && t.persist !== true && t.done !== true && !evIsPastDoneHistoryTask(t) && !disabledTaskKeys[k]) orphanIds.push(String(t.id)); });
         for (const oid of orphanIds.slice(0, 60)) {
             try { await sb.from('net_tasks').delete().eq('id', oid); } catch(e) {}
         }
@@ -33154,8 +33302,13 @@ async function netLoadTasks(overrideCode) {
             //   ردیف‌های تازهٔ تزریق‌شده (moviesInjectClientFallbackToGroup) پاک
             //   می‌شدند. cache موجود (که محتوای تازه دارد) حفظ می‌شود و از آن sync
             //   می‌زنیم. فقط اگر cache خالی است، با [] می‌نویسیم (پاکسازی واقعی).
+            // 🔧 v289.131: برای گروه‌های سیستمی، cache قبلی (سابقه/انجام‌شده‌ها) حفظ و با
+            //   ردیف‌های زندهٔ سرور ادغام می‌شود — آپدیت از سرور چیزی را از cache نمی‌اندازد.
+            const _cacheOut131 = (typeof netCacheRowsKeepArchive === 'function')
+                ? netCacheRowsKeepArchive(g.code, _liveOnly, r.data)
+                : _liveOnly;
             if (!(_isSysNet && _liveOnly.length === 0)) {
-                try { localStorage.setItem(cacheKey, JSON.stringify(_liveOnly)); } catch(e2) {}
+                try { localStorage.setItem(cacheKey, JSON.stringify(_cacheOut131)); } catch(e2) {}
             }
             // 🔧 v289.94-۲ + v289.95: اگر همهٔ ردیف‌های سرور deleted=true هستند
             //   (سیستمی)، cache محلی را نگه دار و از آن sync کن — نه با NET_STATE.tasks
@@ -33932,6 +34085,50 @@ function netMirror12hPast(t) {
 //   راه‌حل: یک تابع کمکی مشترک (netRebuildLocalFromCache) که از cache محلی،
 //   آیتم‌های محلی می‌سازد و در DB_KEY می‌نویسد. هم netLoadTasks و هم
 //   netSyncGroupTasks از آن استفاده می‌کنند — آفلاین فیلم دقیقاً مثل رویدادها.
+// 🔧 v289.131 (الزام کاربر: «آپدیت مجدد از سرور همهٔ موارد قبلی حتی انجام‌شده‌ها را
+//   نگه دارد و فقط موارد تازه را بدون تکرار اضافه کند»):
+//   ادغام ردیف‌های زندهٔ سرور با cache قبلی برای گروه‌های سیستمی EVSRV/MVSRV.
+//   قبلاً cache فقط با ردیف‌های سرور بازنویسی می‌شد؛ اگر ردیف آرشیوی (انجام‌شدهٔ
+//   گذشته/حذف‌شده از سرور) در پاسخ سرور نبود، از cache می‌افتاد. حالا ردیف‌های
+//   زندهٔ سرور اولویت دارند، tombstone صریح سرور ردیف قدیمی را کنار می‌گذارد، و
+//   بقیهٔ ردیف‌های قبلی cache حفظ می‌شوند. برای گروه‌های غیرسیستمی رفتار قبلی.
+function netCacheRowsKeepArchive(code, liveRows, serverRowsAll) {
+    let out = Array.isArray(liveRows) ? liveRows.slice() : [];
+    try {
+        if (typeof code !== 'string' || !(code.indexOf('EVSRV') === 0 || code.indexOf('MVSRV') === 0 || code === 'EVSRV' || code === 'MVSRV')) return out;
+        if (typeof _sysNetClearAllInProgress !== 'undefined' && _sysNetClearAllInProgress) return out;
+        const tombstones = {};
+        const seenIds = {};
+        const seenSubs = {};
+        (serverRowsAll || []).forEach(function(t) {
+            if (!t) return;
+            if (t.id && t.deleted === true) tombstones['id:' + String(t.id)] = true;
+            if (t.subgroup_id && t.deleted === true) tombstones['sg:' + String(t.subgroup_id)] = true;
+        });
+        out.forEach(function(t) {
+            if (!t) return;
+            if (t.id) seenIds[String(t.id)] = true;
+            if (t.subgroup_id) seenSubs[String(t.subgroup_id)] = true;
+        });
+        let old = [];
+        try { old = JSON.parse(localStorage.getItem('net_tasks_cache_' + code) || '[]'); } catch(_eO) { old = []; }
+        if (!Array.isArray(old)) old = [];
+        old.forEach(function(t) {
+            if (!t || !t.id || t.deleted === true) return;
+            const _id = String(t.id);
+            const _sg = t.subgroup_id ? String(t.subgroup_id) : '';
+            if (seenIds[_id] || (_sg && seenSubs[_sg])) return;
+            if (tombstones['id:' + _id] || (_sg && tombstones['sg:' + _sg])) return;
+            seenIds[_id] = true;
+            if (_sg) seenSubs[_sg] = true;
+            out.push(t);
+        });
+        if (code.indexOf('MVSRV') === 0 || code === 'MVSRV') {
+            try { out = moviesNormalizeRows(out); } catch(_eMv) {}
+        }
+    } catch(_e) {}
+    return out;
+}
 function netRebuildLocalFromCache(g, items, cacheKey) {
     try {
         if (!g || !g.code) return items;
@@ -33955,13 +34152,37 @@ function netRebuildLocalFromCache(g, items, cacheKey) {
         const _delIdsReb = {};
         if (Array.isArray(_pdReb)) _pdReb.forEach(function(p) { if (p && p.kind === 'del' && p.netId) _delIdsReb[p.netId] = true; });
         const gid = 'net_' + g.code;
+        const _codeStrReb = String(g.code || '');
+        const _isMvReb = _codeStrReb.indexOf('MVSRV') === 0 || _codeStrReb === 'MVSRV';
         const existing = new Set(items.filter(function(x) { return x && x.netCode === g.code && x.netId; }).map(function(x) { return x.netId; }));
+        // 🔧 v289.131: کلیدهای پایدار موجود محلی (subgroup_id و برای فیلم tmdbId+kind) —
+        //   اگر ردیف سرور با id تازه ولی همان کلید در cache باشد، آیتم تکراری ساخته نمی‌شود؛
+        //   netSyncGroupTasks همان آیتم قدیمی را به id تازه وصل می‌کند (آرشیو حفظ می‌شود).
+        const _existingSgReb = new Set();
+        const _existingMvKeysReb = new Set();
+        items.forEach(function(x) {
+            if (!x || x.netCode !== g.code) return;
+            if (x.subgroupId) _existingSgReb.add(String(x.subgroupId));
+            if (_isMvReb) {
+                try {
+                    const _k = _moviesRowKey({ id: x.netId || x.id, title: x.text, kind: x.kind, created_at: x.createdAt, createdAt: x.createdAt, subgroup_id: x.subgroupId });
+                    if (_k) _existingMvKeysReb.add(_k);
+                } catch(_eK) {}
+            }
+        });
         let added = 0;
         cached.forEach(function(t) {
             if (!t || !t.id) return;
             if (t.deleted) return;
             if (_delIdsReb[t.id]) return;
             if (existing.has(t.id)) return;   // قبلاً هست — دست نزن
+            const _sgT = t.subgroup_id ? String(t.subgroup_id) : '';
+            if (_sgT && _existingSgReb.has(_sgT)) return;   // 🔧 v289.131: همان کلید پایدار قبلاً محلی هست
+            let _mvKeyT = '';
+            if (_isMvReb) {
+                try { _mvKeyT = _moviesRowKey(t) || ''; } catch(_eKm) { _mvKeyT = ''; }
+                if (_mvKeyT && _existingMvKeysReb.has(_mvKeyT)) return;   // 🔧 v289.131: همان فیلم/سریال قبلاً محلی هست
+            }
             const _ad = netMirror12hPast(t);
             items.push({
                 id: 'nt_' + t.id, netId: t.id, netCode: g.code, groupId: gid,
@@ -34351,8 +34572,12 @@ function netSyncGroupTasks(g, tasks) {
                     _clearedRecently = _ca && ((Date.now() - _ca) < 90000);
                 } catch(_eCa) {}
             }
+            // 🔧 v289.131: حفظ سابقهٔ cache در گروه‌های سیستمی هنگام ادغام موارد تازه از سرور
+            const _cacheOut131s = (typeof netCacheRowsKeepArchive === 'function')
+                ? netCacheRowsKeepArchive(g.code, _liveOnly, serverTasks)
+                : _liveOnly;
             if (!(_isSysNetGroup && _allTombstoned) && !(_isSysNetGroup && _clearedRecently)) {
-                try { localStorage.setItem(cacheKey, JSON.stringify(_liveOnly)); } catch(e2) {}
+                try { localStorage.setItem(cacheKey, JSON.stringify(_cacheOut131s)); } catch(e2) {}
             }
         }
         let changed = false;
@@ -34377,6 +34602,43 @@ function netSyncGroupTasks(g, tasks) {
                 const cand = items.find(function(x) { return x.netClientId === t.id && !x.netId; });
                 if (cand) { cand.netId = t.id; it = cand; changed = true; }
             }
+            // 🔧 v289.131: در گروه‌های سیستمی، اگر ردیف سرور با همان subgroup_id (کلید
+            //   پایدار رویداد/فیلم) ولی id تازه برگشته باشد، آیتم محلیِ همان کلید را
+            //   به id جدید وصل کن (به‌جای ساختن تسک دوم/تکراری). آرشیو محلی حفظ می‌شود.
+            if (!it && t.subgroup_id && (typeof g.code === 'string')
+                && (g.code.indexOf('EVSRV') === 0 || g.code.indexOf('MVSRV') === 0)
+                && (t.owner_id === 'ev-sync' || t.owner_id === 'movies-sync')) {
+                // 🔧 v289.131: نامزدهای اتصال نباید به ردیف سروریِ زندهٔ دیگری وصل باشند
+                //   (جلوگیری از دزدی/جابه‌جایی netId وقتی سرور ردیف تکراری دارد).
+                const _liveSrvIds131 = {};
+                (tasks || []).forEach(function(_ts) { if (_ts && _ts.id && !_ts.deleted) _liveSrvIds131[String(_ts.id)] = true; });
+                const _candSg = items.find(function(x) {
+                    if (!x || x.netCode !== g.code || x.subgroupId !== t.subgroup_id) return false;
+                    if (x.netOwnerId !== 'ev-sync' && x.netOwnerId !== 'movies-sync') return false;
+                    return !(x.netId && _liveSrvIds131[String(x.netId)]);
+                });
+                if (_candSg) { _candSg.netId = t.id; it = _candSg; changed = true; }
+                // 🔧 v289.131: فیلم/سریال — اگر آیتم محلی از مسیر کلاینت (mv-client-…) یا با
+                //   id قدیمی ساخته شده و سرور با subgroup_id دیگری (mv-srv-…) همان tmdbId را
+                //   برگردانده، با کلید پایدار فیلم (tmdbId+kind) به ردیف سرور وصل شود تا
+                //   نه تسک تکراری ساخته شود و نه آرشیو محلی از سرور جدا بماند.
+                if (!it && _isMvSync) {
+                    let _tk131 = '';
+                    try { _tk131 = _moviesRowKey(t) || ''; } catch(_eTk131) { _tk131 = ''; }
+                    if (_tk131) {
+                        const _candMv = items.find(function(x) {
+                            if (!x || x.netCode !== g.code || x.netOwnerId !== 'movies-sync') return false;
+                            if (x.netId && _liveSrvIds131[String(x.netId)]) return false;
+                            let _xk131 = '';
+                            try {
+                                _xk131 = _moviesRowKey({ id: x.netId || x.id, title: x.text, kind: x.kind, created_at: x.createdAt, createdAt: x.createdAt, subgroup_id: x.subgroupId }) || '';
+                            } catch(_eXk131) { _xk131 = ''; }
+                            return !!_xk131 && _xk131 === _tk131;
+                        });
+                        if (_candMv) { _candMv.netId = t.id; it = _candMv; changed = true; }
+                    }
+                }
+            }
             if (!it) {
                 const _ad = netMirror12hPast(t);   // 🔧 v283.0: انجام‌شدهٔ خودکار ۱۲ساعته
                 it = { id: 'nt_' + t.id, netId: t.id, netCode: g.code, groupId: gid,
@@ -34396,8 +34658,13 @@ function netSyncGroupTasks(g, tasks) {
                 if (!!it.persist !== !!t.persist) { it.persist = !!t.persist; changed = true; }   // 🔧 v289.89
                 if (String(it.deadline || '').slice(0, 10) !== String(t.deadline || '')) { it.deadline = t.deadline || null; changed = true; }
                 const _adu = netMirror12hPast(t);   // 🔧 v283.0
-                if (!!it.done !== (!!t.done || _adu)) { it.done = (!!t.done || _adu); changed = true; }
-                const _ca = (t.done || _adu) ? (t.completed_at || null) : null;
+                // 🔧 v289.131: اگر آیتم محلی «رویداد گذشتهٔ انجام‌شده» (آرشیو) است و ردیف
+                //   سرور done=false برگشته، وضعیت انجام‌شدهٔ محلی را باطل نکن — آرشیو حفظ شود.
+                const _keepHistDone131 = (typeof evIsPastDoneHistoryTask === 'function')
+                    && evIsPastDoneHistoryTask(it) && t.done !== true && !_adu;
+                if (!_keepHistDone131 && !!it.done !== (!!t.done || _adu)) { it.done = (!!t.done || _adu); changed = true; }
+                const _ca = _keepHistDone131 ? (it.completedAt || t.completed_at || null)
+                    : ((t.done || _adu) ? (t.completed_at || null) : null);
                 if ((it.completedAt || null) !== _ca) { it.completedAt = _ca; changed = true; }
                 if ((it.netAssignee || '') !== (t.assignee_name || '') || (it.netAssigneeId || '') !== (t.assignee_id || '')) { it.netAssignee = t.assignee_name || ''; it.netAssigneeId = t.assignee_id || ''; changed = true; }
                 // 🔧 BA-242: فلگ‌های وضعیت هم دوطرفه
@@ -34447,15 +34714,35 @@ function netSyncGroupTasks(g, tasks) {
         //   سیستمی، فقط با tombstone صریح (t.deleted === true در پاسخ سرور) پاک
         //   کن — غیبت در پاسخ سرور هرگز پاک نمی‌کند، حتی اگر سرور ۱ ردیف برگرداند.
         const _tombstonedIds = {};
+        // 🔧 v289.131: tombstone صریح سرور علاوه بر id، با subgroup_id پایدار و (برای فیلم)
+        //   با کلید tmdbId+kind هم شناسایی می‌شود تا آیتم محلیِ ساخته‌شده از مسیر کلاینت با
+        //   id متفاوت هم هنگام حذف صریح در دستگاه دیگر از گروه پاک شود (نه اینکه بماند).
+        const _tombstonedSgs131 = {};
+        const _tombstonedMvKeys131 = {};
         if (_isSysNetGroup2) {
-            (serverTasks || []).forEach(function(t) { if (t && t.id && t.deleted === true) _tombstonedIds[t.id] = true; });
+            (serverTasks || []).forEach(function(t) {
+                if (!t || !t.id || t.deleted !== true) return;
+                _tombstonedIds[t.id] = true;
+                if (t.subgroup_id) _tombstonedSgs131[String(t.subgroup_id)] = true;
+                if (_isMvSync) {
+                    try { const _tk = _moviesRowKey(t); if (_tk) _tombstonedMvKeys131[_tk] = true; } catch(_eTk131) {}
+                }
+            });
         }
         for (let i = items.length - 1; i >= 0; i--) {
             const x = items[i];
             if (x.netCode === g.code && x.netId && !alive[x.netId]) {
                 // برای گروه‌های سیستمی، فقط tombstone صریح پاک می‌کند — نه غیبت.
                 if (_isSysNetGroup2) {
-                    if (_tombstonedIds[x.netId]) { items.splice(i, 1); changed = true; }
+                    let _isTomb131 = !!_tombstonedIds[x.netId];
+                    if (!_isTomb131 && x.subgroupId && _tombstonedSgs131[String(x.subgroupId)]) _isTomb131 = true;
+                    if (!_isTomb131 && _isMvSync) {
+                        try {
+                            const _xk131 = _moviesRowKey({ id: x.netId || x.id, title: x.text, kind: x.kind, created_at: x.createdAt, createdAt: x.createdAt, subgroup_id: x.subgroupId });
+                            if (_xk131 && _tombstonedMvKeys131[_xk131]) _isTomb131 = true;
+                        } catch(_eXk131) {}
+                    }
+                    if (_isTomb131) { items.splice(i, 1); changed = true; }
                     continue;   // هرگز با غیبت پاک نکن
                 }
                 items.splice(i, 1); changed = true;
@@ -44286,8 +44573,15 @@ async function moviesEnsureGroupAndSync() {
                 const res = await sb.from('net_tasks').select('*').eq('group_id', mvg.id)
                     .order('created_at', { ascending: true });
                 if (res && !res.error && res.data) {
+                    // 🔧 v289.131: ادغام با cache قبلی — آپدیت از سرور آرشیو/انجام‌شده‌های قبلی را
+                    //   از cache نمی‌اندازد و موارد تازه را بدون تکرار اضافه می‌کند.
+                    let _rowsEnsure131 = res.data;
+                    if (res.data && res.data.length) {
+                        try { _rowsEnsure131 = (typeof moviesMergeWithCache === 'function') ? moviesMergeWithCache(res.data) : res.data; } catch(_eMgE) { _rowsEnsure131 = res.data; }
+                        try { moviesSaveCache(_rowsEnsure131); } catch(eMc) {}
+                    }
                     if (typeof netSyncGroupTasks === 'function') {
-                        netSyncGroupTasks({ code: code, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, res.data);
+                        netSyncGroupTasks({ code: code, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, _rowsEnsure131);
                     }
                     // 🔧 v289.91 (الزام کاربر: «مثل رویدادهای ورزشی باید این لود
                     //   شدن فیلم‌ها در منو و تسک‌های گروه اتوماتیک انجام شود»):
@@ -44296,7 +44590,6 @@ async function moviesEnsureGroupAndSync() {
                     //   نمایش داده شوند. اگر پنل فیلم باز است، re-render کن تا
                     //   فیلم‌های تازه بلافاصله دیده شوند.
                     if (res.data && res.data.length) {
-                        try { moviesSaveCache(res.data); } catch(eMc) {}
                         const _moviesOverlay = document.getElementById('moviesOverlay');
                         if (_moviesOverlay && _moviesOverlay.classList.contains('active') && typeof moviesRenderFromServer === 'function') {
                             try { moviesRenderFromServer(); } catch(eR) {}
@@ -45122,7 +45415,10 @@ async function moviesSyncNow(silent) {
                 if (res0 && !res0.error && res0.data && res0.data.length) {
                     // 🔧 v289.122: نرمال‌سازی/یکتاسازی + سررسید=تاریخ ساخت
                     res0.data = moviesNormalizeRows(res0.data);
-                    try { moviesSaveCache(res0.data); } catch(eMc0) {}
+                    // 🔧 v289.131: ادغام با cache قبلی (حفظ آرشیو/انجام‌شده‌های قبلی)
+                    let _rows0Mv131 = res0.data;
+                    try { _rows0Mv131 = (typeof moviesMergeWithCache === 'function') ? moviesMergeWithCache(res0.data) : res0.data; } catch(_eMg0) { _rows0Mv131 = res0.data; }
+                    try { moviesSaveCache(_rows0Mv131); } catch(eMc0) {}
                 }
             }
         } catch(e0) {}
@@ -45143,8 +45439,13 @@ async function moviesSyncNow(silent) {
                 if (res2 && !res2.error && res2.data && typeof netSyncGroupTasks === 'function') {
                     // 🔧 v289.122: یکتاسازی + سررسید=تاریخ ساخت + cache هم‌زمان
                     res2.data = moviesNormalizeRows(res2.data);
-                    try { if (res2.data.length) moviesSaveCache(res2.data); } catch(eMc2) {}
-                    netSyncGroupTasks({ code: myCode, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, res2.data);
+                    // 🔧 v289.131: ادغام با cache قبلی تا آپدیت از سرور موارد قبلی را حذف نکند
+                    let _rowsMv131 = res2.data;
+                    if (res2.data.length) {
+                        try { _rowsMv131 = (typeof moviesMergeWithCache === 'function') ? moviesMergeWithCache(res2.data) : res2.data; } catch(_eMg2) { _rowsMv131 = res2.data; }
+                        try { moviesSaveCache(_rowsMv131); } catch(eMc2) {}
+                    }
+                    netSyncGroupTasks({ code: myCode, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, _rowsMv131);
                 }
             }
             // اگر کاربر همین الان در گروه MVSRV است، نمای اصلی را هم به‌روز کن
@@ -45469,8 +45770,14 @@ async function moviesRenderFromServer() {
         // 🔧 v289.122: یکتاسازی + سررسید=تاریخ ساخت (created_at) قبل از cache/sync/رندر
         res.data = moviesNormalizeRows(res.data || []);
         let rows = res.data.filter(function(t) { return !t.deleted; });
-        // 🔧 v289.71: cache محلی را با دادهٔ موفق به‌روز کن
-        if (rows.length) moviesSaveCache(res.data);
+        // 🔧 v289.131: ادغام با cache قبلی — ردیف‌های سرور اولویت دارند ولی آرشیو/انجام‌شده‌های
+        //   قبلی که در پاسخ سرور نیستند از cache/گروه محلی حذف نمی‌شوند.
+        let _rowsRenderMv131 = res.data;
+        if (rows.length) {
+            try { _rowsRenderMv131 = (typeof moviesMergeWithCache === 'function') ? moviesMergeWithCache(res.data) : res.data; } catch(_eMgR) { _rowsRenderMv131 = res.data; }
+            // 🔧 v289.71: cache محلی را با دادهٔ موفق (ادغام‌شده) به‌روز کن
+            moviesSaveCache(_rowsRenderMv131);
+        }
         // 🔧 v289.92 (الزام کاربر: «هنوز منو و گروه فیلم و سریال ... صفر می‌شود
         //   و در حافظه محلی نیست یا اگر هست نمایش داده نمی‌شود»):
         //   ریشهٔ دوم — moviesRenderFromServer فقط cache (movies_cache_v1 +
@@ -45481,7 +45788,7 @@ async function moviesRenderFromServer() {
         //   و هم netSyncGroupTasks صدا زده می‌شود تا آیتم‌ها در DB_KEY قرار
         //   بگیرند و در «همه کارها» و گروه MVSRV دیده شوند.
         if (rows.length && typeof netSyncGroupTasks === 'function') {
-            try { netSyncGroupTasks({ code: myCode, name: (mvg.name || 'فیلم و سریال (شبکه‌ای)') }, res.data); } catch(eSt) {}
+            try { netSyncGroupTasks({ code: myCode, name: (mvg.name || 'فیلم و سریال (شبکه‌ای)') }, _rowsRenderMv131); } catch(eSt) {}
         }
         // فیلتر
         if (_moviesFilter !== 'all') {
@@ -45830,6 +46137,38 @@ function moviesLoadCache() {
         if (!(c && c.rows)) return null;
         return moviesNormalizeRows(c.rows);
     } catch(e) { return null; }
+}
+// 🔧 v289.131 (الزام کاربر: «آپدیت مجدد از سرور همهٔ موارد قبلی حتی انجام‌شده‌ها را
+//   نگه دارد و فقط موارد تازه بدون تکرار اضافه کند»):
+//   ادغام ردیف‌های تازهٔ سرور با cache قبلی فیلم/سریال (movies_cache_v1).
+//   ردیف‌های سرور اولویت دارند (به‌روزرسانی وضعیت انجام/حذف برای همان tmdbId)،
+//   ردیف‌های قبلی که در پاسخ فعلی نیستند حفظ می‌شوند، و نتیجه با _moviesRowKey
+//   یکتا می‌شود تا هیچ فیلم/سریال تکراری ساخته نشود.
+function moviesMergeWithCache(rows) {
+    const incoming = moviesNormalizeRows((rows || []).map(function(r) { return Object.assign({}, r); }));
+    let prev = [];
+    try { prev = moviesLoadCache() || []; } catch(_eP) { prev = []; }
+    const out = [];
+    const seen = {};
+    const _keyOf = function(t) {
+        let k = '';
+        try { k = _moviesRowKey(t) || ''; } catch(_eK) { k = ''; }
+        if (!k && t && t.id) k = 'id-' + String(t.id);
+        return k;
+    };
+    incoming.forEach(function(t) {
+        if (!t) return;
+        const k = _keyOf(t);
+        if (k) { if (seen[k]) return; seen[k] = true; }
+        out.push(t);
+    });
+    prev.forEach(function(t) {
+        if (!t || t.deleted === true) return;
+        const k = _keyOf(t);
+        if (k) { if (seen[k]) return; seen[k] = true; }
+        out.push(t);
+    });
+    return moviesNormalizeRows(out);
 }
 // ترمیم محلیِ آیتم‌های فیلم/سریال در DB_KEY: حذف تکراری‌ها + سررسید = createdAt.
 // کاملاً محلی (بدون شبکه) — در بوت/بازیابی cache صدا زده می‌شود.
@@ -46392,9 +46731,15 @@ async function moviesServerRefreshOnce() {
                     .order('created_at', { ascending: true });
                 if (res2 && !res2.error && res2.data) {
                     const rows2 = moviesNormalizeRows(res2.data);
-                    if (rows2.length) { try { moviesSaveCache(rows2); } catch(_eMc) {} }
+                    // 🔧 v289.131: ادغام با cache قبلی — موارد تازهٔ سرور اضافه می‌شوند،
+                    //   سابقه/انجام‌شده‌های قبلی حفظ می‌شوند و تکراری ساخته نمی‌شود.
+                    let _rows2Merged = rows2;
+                    if (rows2.length) {
+                        try { _rows2Merged = (typeof moviesMergeWithCache === 'function') ? moviesMergeWithCache(rows2) : rows2; } catch(_eMg2S) { _rows2Merged = rows2; }
+                        try { moviesSaveCache(_rows2Merged); } catch(_eMc) {}
+                    }
                     if (typeof netSyncGroupTasks === 'function') {
-                        netSyncGroupTasks({ code: mc, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, rows2);
+                        netSyncGroupTasks({ code: mc, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, _rows2Merged);
                     }
                 }
             }
