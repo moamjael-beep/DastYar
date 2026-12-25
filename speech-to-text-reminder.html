@@ -13872,8 +13872,30 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //      اجرا و نتایج ۷ روز اخیر را هم می‌آورد (نتیجه‌های پایان‌یافته به‌صورت
 //      تسک انجام‌شده)؛ میزبان images.gc.wstservices.co.uk به کش تصویر SW اضافه شد.
 //   ⚠️ نیاز به redeploy دستی Edge Function «ev-sync» + اجرای migration SQL.
+// ✨ v289.129-2026-12-25 — ۳ اصلاح درخواستی کاربر (عکس حریفان + آپدیت فیلم بدون فیلترشکن + جداسازی گروه سیستمی):
+//   ۱) «عکس‌های حریفان در رویدادها کلاً پاک شده و نیست»: ریشه — v289.128 عکس WST
+//      را اولویت مطلق کرد؛ میزبان images.gc.wstservices.co.uk از ایران بلاک و بدون
+//      CORS است. حالا TheSportsDB منبع اصلی است؛ آدرس‌های تصویری WST/TheSportsDB/TMDB
+//      از پروکسی wsrv.nl (باز از ایران + CORS) رد می‌شوند؛ WST فقط fallback است؛
+//      کش قدیمی/لینک‌های مستقیم هنگام خواندن پروکسی می‌شوند؛ انتظار برای نقشهٔ
+//      رنکینگ WST غیرمسدودکننده شد (عکس فوراً می‌آید، کپشن رنکینگ بعد تکمیل می‌شود).
+//   ۲) «فیلم و سریال بدون فیلترشکن آپدیت نمی‌شود»: مسیر سروری action=movies در
+//      همان Edge Function «ev-sync» (deployشده) اضافه شد — سرور Supabase خودش به
+//      TMDB دسترسی دارد و تسک‌ها را در گروه MVSRV-<uid> می‌سازد/به‌روز می‌کند.
+//      کلاینت moviesSyncNow/moviesRefreshGroupFromClient اول ev-sync?action=movies
+//      را صدا می‌زند و فقط در نبود/قدیمی‌بودن آن (بدون marker action:'movies')
+//      به fallback مستقیم TMDB/کش برمی‌گردد. تابع «proxy» برای فیلم استفاده نمی‌شود.
+//   ۳) «رویدادها و فیلم و سریال در گروه شخصی من کامل نشان داده می‌شود و در گروه
+//      خودش انجام‌شده‌ها نمایش داده نمی‌شود»: ریشه — netSyncToMain گروه سیستمیِ
+//      overrideCode را نادیده می‌گرفت و تسک‌های EVSRV/MVSRV را با groupId گروه
+//      شخصی فعال در DB_KEY می‌نوشت. حالا netSyncToMain(overrideGroup) گروه درست را
+//      sync می‌کند؛ رکورد گروه سیستمی (id='net_<code>'، showInAll، headerIcon،
+//      subgroups) ترمیم می‌شود؛ تسک‌های سروری نشت‌کرده به گروه شخصی هنگام boot
+//      پاک‌سازی می‌شوند و تاریخچهٔ انجام‌شده در گروه سیستمی خودش می‌ماند.
+//   ⚠️ نیاز به redeploy دستی Edge Function «ev-sync» (برای action=movies) + Secret
+//      SUPABASE_SERVICE_ROLE_KEY. SQL جدید لازم نیست.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.128-2026-12-23-net-subgroups-wst-rankings-results';
+const APP_VERSION = 'v289.129-2026-12-25-movies-action-proxy-photos-group-isolation';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -29143,26 +29165,27 @@ function evPlayerPhotoLineParse(line) {
     const url = segs.shift() || '';
     return { url: url, caption: segs.join(' · ') };
 }
+// 🔧 v289.129 (الزام کاربر: «عکس‌های حریفان در رویدادها کلاً پاک شده و نیست»):
+//   ریشه — v289.128 برای اسنوکر عکس رسمی WST را «اولویت مطلق» کرد و بدون بررسی
+//   قابل‌بارگذاری‌بودن برمی‌گرداند؛ میزبان images.gc.wstservices.co.uk از ایران
+//   بلاک است و CORS هم ندارد → هیچ عکسی لود نمی‌شد و fallback هم به TheSportsDB
+//   نبود. حالا: ① عکس TheSportsDB (که قبلاً کار می‌کرد) منبع اصلی است؛ ② لینک‌های
+//   مستقیم WST/TMDB هنگام نمایش از پروکسی تصویر wsrv.nl رد می‌شوند (هم در ایران
+//   باز است هم CORS دارد)؛ ③ فقط اگر TheSportsDB عکسی نداد، عکس WST (پروکسی‌شده)
+//   پشتیبان است؛ ④ کش قدیمیِ لینک مستقیم WST هنگام خواندن به پروکسی تبدیل می‌شود.
+function evPlayerPhotoUrl(u) {
+    try { return (typeof _mediaImgProxyUrl === 'function') ? _mediaImgProxyUrl(u) : String(u || ''); }
+    catch(e) { return String(u || ''); }
+}
 async function evPlayerPhotoLookup(name, sportHint) {
     const nm = String(name || '').trim();
     if (!nm) return '';
     const key = nm.toLowerCase();
     const cache = evPlayerPhotoCacheLoad();
     const hit = cache[key];
-    // 🔧 v289.128: برای اسنوکر عکس رسمی WST (از نقشهٔ رنکینگ) اولویت دارد
-    if (String(sportHint || '').toLowerCase() === 'snooker') {
-        try {
-            const rkW = evWstRankFor(nm);
-            const wurl = rkW ? evWstRankProfileUrl(rkW.profile) : '';
-            if (wurl) {
-                cache[key] = { url: wurl, ts: Date.now() };
-                evPlayerPhotoCacheSave();
-                return wurl;
-            }
-        } catch(eW) {}
-    }
-    if (hit && (Date.now() - (hit.ts || 0)) < EV_PLAYER_PHOTO_TTL) return String(hit.url || '');
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) return (hit && hit.url) ? String(hit.url) : '';
+    const hitUrl = (hit && hit.url) ? evPlayerPhotoUrl(String(hit.url)) : '';
+    if (hitUrl && (Date.now() - (hit.ts || 0)) < EV_PLAYER_PHOTO_TTL) return hitUrl;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return hitUrl;
     if (_evPlayerPhotoInflight[key]) return _evPlayerPhotoInflight[key];
     const p = (async function() {
         let to = null;
@@ -29184,14 +29207,38 @@ async function evPlayerPhotoLookup(name, sportHint) {
             if (!pick) pick = list.find(function(p) { return okSport(p); });
             let url = pick ? String(pick.strThumb || pick.strCutout || pick.strRender || '').trim() : '';
             if (url.indexOf('http') !== 0) url = '';
-            cache[key] = { url: url, ts: Date.now() };
-            evPlayerPhotoCacheSave();
+            // 🔧 v289.129: آدرس TheSportsDB هم از پروکسی تصویر رد می‌شود تا هم در ایران
+            //   باز باشد و هم CORS داشته باشد (کش پوستر/عکس و دانلود dataURL کار کند).
+            if (url) url = evPlayerPhotoUrl(url);
+            // پشتیبان: اگر TheSportsDB عکسی نداشت و اسنوکر است، عکس رسمی WST از پروکسی
+            if (!url && wantSport === 'snooker') {
+                try {
+                    const rkW = evWstRankFor(nm);
+                    const wurl = rkW ? evWstRankProfileUrl(rkW.profile) : '';
+                    if (wurl) url = evPlayerPhotoUrl(wurl);
+                } catch(eW) {}
+            }
+            // 🔧 v289.129: فقط نتیجهٔ موفق (آدرس غیرخالی) کش می‌شود تا «بی‌عکس» ۱۴ روز قفل نشود
+            if (url) {
+                cache[key] = { url: url, ts: Date.now() };
+                evPlayerPhotoCacheSave();
+            } else if (hitUrl) {
+                url = hitUrl;
+            }
             delete _evPlayerPhotoInflight[key];
             return url;
         } catch(e) {
             delete _evPlayerPhotoInflight[key];
             // خطای موقت (قطعی/تایم‌اوت) را کش نمی‌کنیم تا بعداً دوباره تلاش شود؛ کش قبلی برگردانده می‌شود.
-            return (hit && hit.url) ? String(hit.url) : '';
+            if (hitUrl) return hitUrl;
+            if (String(sportHint || '').toLowerCase() === 'snooker') {
+                try {
+                    const rkW2 = evWstRankFor(nm);
+                    const wurl2 = rkW2 ? evWstRankProfileUrl(rkW2.profile) : '';
+                    if (wurl2) return evPlayerPhotoUrl(wurl2);
+                } catch(eW2) {}
+            }
+            return '';
         } finally {
             if (to) clearTimeout(to);
         }
@@ -29204,8 +29251,12 @@ async function evPlayerPhotoLookup(name, sportHint) {
 async function evAttachPlayerPhotos(rows) {
     const targets = (rows || []).filter(function(r) { return r && Array.isArray(r._players) && r._players.length; });
     if (!targets.length) return;
+    let rankP = null;
     if (targets.some(function(r) { return r._sport === 'snooker'; })) {
-        try { await evWstRankEnsure(); } catch(eRk) {}
+        // 🔧 v289.129: انتظار برای نقشهٔ رنکینگ WST حذف شد — قبلاً بار اول تا ۹s + رله‌ها
+        //   معطل می‌ماند و عکس‌ها دیر می‌رسیدند/اصلاً نمی‌رسیدند. حالا در پس‌زمینه
+        //   گرفته می‌شود و بعد از رسیدن، رنکینگ متادیتا/کپشن کامل می‌شود.
+        try { rankP = evWstRankEnsure().catch(function() {}); } catch(eRk) {}
     }
     const jobs = [];
     targets.forEach(function(r) {
@@ -29221,6 +29272,7 @@ async function evAttachPlayerPhotos(rows) {
                 r.images.push(url);
                 r._imgMeta.push({
                     name: r._sport === 'snooker' ? evSnookerNameFa(nm) : (r._sport === 'tennis' ? evTennisNameFa(nm) : nm),
+                    latin: nm,
                     overall: rank ? rank.overall : null,
                     year: rank ? rank.year : null
                 });
@@ -29228,6 +29280,60 @@ async function evAttachPlayerPhotos(rows) {
         });
     });
     try { await Promise.all(jobs); } catch(e) {}
+    // 🔧 v289.129: تکمیل غیرمسدودکنندهٔ رنکینگ پس از رسیدن نقشهٔ WST
+    if (rankP) {
+        rankP.then(function() {
+            try {
+                let changed = false;
+                const retryJobs = [];
+                const fillMeta = function(r, nm, pi, url) {
+                    if (!url || r.images.indexOf(url) >= 0) return;
+                    let rk = null;
+                    if (r._sport === 'snooker') {
+                        try { rk = evWstRankFor(nm, (Array.isArray(r._playerIds) && r._playerIds[pi]) ? r._playerIds[pi] : ''); } catch(eRk4) {}
+                    }
+                    r.images.push(url);
+                    r._imgMeta.push({
+                        name: r._sport === 'snooker' ? evSnookerNameFa(nm) : (r._sport === 'tennis' ? evTennisNameFa(nm) : nm),
+                        latin: nm,
+                        overall: rk ? rk.overall : null,
+                        year: rk ? rk.year : null
+                    });
+                    changed = true;
+                };
+                targets.forEach(function(r) {
+                    if (r._sport !== 'snooker') return;
+                    if (Array.isArray(r._imgMeta)) {
+                        r._imgMeta.forEach(function(m) {
+                            if (!m || (m.overall && m.year)) return;
+                            try {
+                                const rk = evWstRankFor(m.latin || '');
+                                if (rk && (rk.overall || rk.year)) { m.overall = rk.overall; m.year = rk.year; changed = true; }
+                            } catch(e3) {}
+                        });
+                    }
+                    // 🔧 v289.129: اگر عکس بازیکنی در لحظهٔ اول (قبل از آماده‌شدن نقشهٔ WST)
+                    //   پیدا نشد، حالا با نقشهٔ آماده دوباره تلاش کن (پشتیبان WST) تا عکس گم نشود.
+                    if (Array.isArray(r._players)) {
+                        r._players.slice(0, 2).forEach(function(nm, pi) {
+                            if (!nm) return;
+                            const hasMeta = (r._imgMeta || []).some(function(m) { return m && m.latin === nm; });
+                            if (hasMeta) return;
+                            retryJobs.push(evPlayerPhotoLookup(nm, r._sport).then(function(url) {
+                                try { fillMeta(r, nm, pi, url); } catch(e4) {}
+                            }).catch(function() {}));
+                        });
+                    }
+                });
+                const finishAttach = function() {
+                    if (changed) {
+                        try { if (typeof render === 'function' && typeof currentView !== 'undefined' && (currentView === 'events' || currentView === 'groups')) render(); } catch(e4) {}
+                    }
+                };
+                if (retryJobs.length) Promise.all(retryJobs).then(finishAttach); else finishAttach();
+            } catch(e5) {}
+        });
+    }
 }
 // نگاشت معکوس فارسی ← لاتین از فرهنگ‌های موجود کلاینت (برای تسک‌های سروری/قدیمی)
 function _evFaToEnMap() {
@@ -29281,8 +29387,9 @@ function _evTaskPlayerNames(text) {
 function evTaskPhotoTagsHtml(entries) {
     if (!entries || !entries.length) return '';
     return entries.map(function(e) {
-        const u = (typeof e === 'string') ? e : ((e && e.url) || '');
-        if (!u || String(u).indexOf('http') !== 0) return '';
+        const u0 = (typeof e === 'string') ? e : ((e && e.url) || '');
+        if (!u0 || String(u0).indexOf('http') !== 0) return '';
+        const u = evPlayerPhotoUrl(u0);
         const cap = (e && typeof e === 'object' && e.caption) ? String(e.caption) : '';
         return '<div style="margin-top:8px;text-align:center;">'
             + '<a href="' + escapeHtml(u) + '" target="_blank" rel="noopener" style="display:inline-block;">'
@@ -29303,10 +29410,11 @@ function evEnsureTaskPhotos(item) {
         if (!parsed.names.length) { _evTaskPhotos[id] = []; return; }
         if (_evTaskPhotoJobs[id]) return;
         _evTaskPhotoJobs[id] = true;
-        const pre = (parsed.sport === 'snooker') ? evWstRankEnsure().catch(function() {}) : Promise.resolve();
-        pre.then(function() {
-            return Promise.all(parsed.names.map(function(nm) { return evPlayerPhotoLookup(nm, parsed.sport); }));
-        }).then(function(urls) {
+        // 🔧 v289.129: دیگر تا اتمام نقشهٔ رنکینگ WST (۹s + رله‌ها) معطل نمی‌مانیم؛
+        //   عکس‌ها فوراً از TheSportsDB می‌آیند و رنکینگ در پس‌زمینه کپشن را کامل می‌کند.
+        let rankP = null;
+        if (parsed.sport === 'snooker') { try { rankP = evWstRankEnsure().catch(function() {}); } catch(eRk3) {} }
+        const buildEntries = function(urls) {
             const entries = [];
             const seenU = {};
             (urls || []).forEach(function(u, idx) {
@@ -29315,9 +29423,9 @@ function evEnsureTaskPhotos(item) {
                 const cap = evPlayerRankCaption(parsed.names[idx], parsed.sport);
                 entries.push({ url: u, caption: cap || '' });
             });
-            _evTaskPhotos[id] = entries.length ? entries : ['-'];   // نشانهٔ پایان تلاش (بدون تکرار)
-            delete _evTaskPhotoJobs[id];
-            if (!entries.length) return;
+            return entries;
+        };
+        const paintSlots = function(entries) {
             try {
                 const slots = document.querySelectorAll('[data-ev-photos-id]');
                 for (let i = 0; i < slots.length; i++) {
@@ -29327,6 +29435,41 @@ function evEnsureTaskPhotos(item) {
                 }
                 mediaWarmFromTaskText(entries.map(function(e) { return '🖼️ ' + e.url; }).join('\n'));
             } catch(e2) {}
+        };
+        Promise.all(parsed.names.map(function(nm) { return evPlayerPhotoLookup(nm, parsed.sport); })).then(function(urls) {
+            const entries = buildEntries(urls);
+            _evTaskPhotos[id] = entries.length ? entries : ['-'];   // نشانهٔ پایان تلاش (بدون تکرار)
+            delete _evTaskPhotoJobs[id];
+            if (!entries.length) return;
+            paintSlots(entries);
+            if (rankP) {
+                rankP.then(function() {
+                    try {
+                        // 🔧 v289.129: اگر برای بازیکنی هنوز عکسی پیدا نشده (نقشهٔ WST هنگام
+                        //   lookup اول آماده نبود)، حالا دوباره lookup کن تا fallback WST بیاید.
+                        const needRetry = parsed.names.some(function(nm, idx) { return !urls[idx]; });
+                        if (!needRetry) {
+                            const entries2 = buildEntries(urls);
+                            if (entries2.length) {
+                                _evTaskPhotos[id] = entries2;
+                                paintSlots(entries2);
+                            }
+                            return;
+                        }
+                        Promise.all(parsed.names.map(function(nm, idx) {
+                            return urls[idx] ? Promise.resolve(urls[idx]) : evPlayerPhotoLookup(nm, parsed.sport).catch(function() { return ''; });
+                        })).then(function(urls2) {
+                            try {
+                                const entries2 = buildEntries(urls2);
+                                if (entries2.length) {
+                                    _evTaskPhotos[id] = entries2;
+                                    paintSlots(entries2);
+                                }
+                            } catch(e4) {}
+                        });
+                    } catch(e3) {}
+                });
+            }
         }).catch(function() { delete _evTaskPhotoJobs[id]; });
     } catch(e) {}
 }
@@ -32770,7 +32913,7 @@ async function netLoadTasks(overrideCode) {
         g = found ? { id: found.id, code: found.code, name: found.name } : { id: overrideCode, code: overrideCode, name: overrideCode };
     }
     if (!g) return;
-    if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.tasks = (gr && gr.tasks) || []; netSyncToMain(); return; }
+    if (ghEnabled()) { const gr = ghGroup(g.code); NET_STATE.tasks = (gr && gr.tasks) || []; netSyncToMain(g, NET_STATE.tasks); return; }
     // 🔧 v289.122 + v289.127: خواندن عمومیِ netLoadTasks برای MVSRV محلی می‌ماند تا
     //   مسیر تخصصی فیلم (moviesEnsureGroupAndSync / moviesSyncNow با تایمرهای
     //   خودکار v289.127) دور زده نشود — نرمال‌سازی/یکتاسازی/کش پوستر/به‌روزرسانی
@@ -32803,7 +32946,7 @@ async function netLoadTasks(overrideCode) {
                 if (rebuilt.length !== items.length) {
                     localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
                 }
-                netSyncToMain();
+                netSyncToMain(g, NET_STATE.tasks);
             } else if (_isSysNet) {
                 // cache نیست ولی گروه سیستمی است — آیتم‌های محلی در DB_KEY را
                 // حفظ کن. اگر آیتم محلی هست، cache را از آن‌ها self-heal کن.
@@ -32815,7 +32958,7 @@ async function netLoadTasks(overrideCode) {
                     });
                     // self-heal cache از آیتم‌های محلی
                     try { localStorage.setItem(cacheKey, JSON.stringify(NET_STATE.tasks)); } catch(eSh) {}
-                    netSyncToMain();
+                    netSyncToMain(g, NET_STATE.tasks);
                 }
                 // اگر نه cache بود و نه آیتم محلی — واقعاً خالی است؛ کاری نکن
             }
@@ -32856,7 +32999,10 @@ async function netLoadTasks(overrideCode) {
                     }
                 } catch(_eCl) {}
             }
-            netSyncToMain();
+            // 🔧 v289.129: گروه درست (g) پاس داده می‌شود تا تسک‌های سیستمی در گروه
+            //   شخصیِ فعال نریزند (باگ «کل تاریخچه رویدادها در گروه شخصی و گروه
+            //   سیستمی خالی»).
+            netSyncToMain(g, NET_STATE.tasks);
         } else if (r.error) {
             // 🔧 v289.69: خطای شبکه — cache محلی را نمایش بده، پاک نکن
             // 🔧 v289.80: اگر cache نیست ولی آیتم محلی هست، آن‌ها را حفظ کن + رندر.
@@ -32877,7 +33023,7 @@ async function netLoadTasks(overrideCode) {
                     if (rebuilt.length !== items.length) {
                         localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
                     }
-                    netSyncToMain();
+                    netSyncToMain(g, NET_STATE.tasks);
                 } catch(e3) { /* cache خراب — دست نزن */ }
             } else if (_isSysNetErr) {
                 // cache نیست ولی گروه سیستمی است — آیتم‌های محلی در DB_KEY را حفظ کن
@@ -32913,7 +33059,7 @@ async function netLoadTasks(overrideCode) {
                 if (rebuilt.length !== items.length) {
                     localStorage.setItem(DB_KEY, JSON.stringify(rebuilt));
                 }
-                netSyncToMain();
+                netSyncToMain(g, NET_STATE.tasks);
             } catch(e3) {}
         } else if (_isSysNetCatch) {
             const localForGroup = items.filter(function(x) { return x.netCode === g.code && x.netId; });
@@ -33381,6 +33527,14 @@ function netEnsureGroupInMain(g, isOwner) {
             groups.push(_newGroup);
         } else {
             mg.name = g.name;
+            // 🔧 v289.129: شناسهٔ گروه در GROUPS_KEY باید همیشه 'net_<code>' باشد؛
+            //   رکوردهای قدیمی/بازسازی‌شده با id=<code> باعث می‌شدند تسک‌های
+            //   groupId='net_<code>' در نمای گروه دیده نشوند. این‌جا هم ترمیم می‌کنیم.
+            if (mg.id !== ('net_' + g.code)) mg.id = 'net_' + g.code;
+            if (g.code.indexOf('EVSRV-') === 0 || g.code.indexOf('MVSRV-') === 0) {
+                if (!mg.showInAll) mg.showInAll = true;
+                if (!mg.headerIcon) mg.headerIcon = '🛰️';
+            }
             // 🔧 v289.73: مطمئن شو subgroups وجود دارد (migration قدیمی)
             if (!Array.isArray(mg.subgroups)) mg.subgroups = [];
             // اگر زیرگروه‌های backup هست و گروه خالی است، بازیابی کن
@@ -33663,8 +33817,91 @@ function netRebuildLocalFromCache(g, items, cacheKey) {
 //   این تابع کاملاً محلی است (localStorage فقط) و در DOMContentLoaded صدا
 //   زده می‌شود تا بعد از رفرش آفلاین، تسک‌های رویدادها و فیلم/سریال از cache
 //   در DB_KEY بازسازی شوند و در صفحه اصلی دیده شوند — مثل وقتی که آنلاین بودیم.
+// 🔧 v289.129 (الزام کاربر: «رویدادها و فیلم و سریال هنوز در گروهی که من شخصاً
+//   ساختم کامل نشان داده می‌شود ... در گروه خودش همه انجام‌شده‌ها نمایش داده شود»):
+//   ① ترمیم رکورد گروه‌های سیستمی در GROUPS_KEY — رکوردهای قدیمی/خراب که
+//      id آن‌ها 'net_<code>' نبود (یا تکراری بودند) با شکل استاندارد
+//      netEnsureGroupInMain هم‌تراز می‌شوند تا تسک‌های groupId='net_<code>' دیده شوند.
+function netRepairSysGroupEntries() {
+    try {
+        const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
+        if (!Array.isArray(groups) || !groups.length) return false;
+        let changed = false;
+        const seen = {};
+        const out = [];
+        groups.forEach(function(g) {
+            if (!g || !g.netCode || typeof netIsSystemGroupCode !== 'function' || !netIsSystemGroupCode(g.netCode)) {
+                out.push(g);
+                return;
+            }
+            const code = g.netCode;
+            const wantId = 'net_' + code;
+            const wantName = (code.indexOf('MVSRV') === 0 || code === 'MVSRV') ? 'فیلم و سریال (شبکه‌ای)' : 'رویدادها (شبکه‌ای)';
+            if (seen[code]) { changed = true; return; }   // رکورد تکراری همان کد سیستمی — حذف
+            seen[code] = true;
+            if (g.id !== wantId) { g.id = wantId; changed = true; }
+            if (g.name !== wantName) { g.name = wantName; changed = true; }
+            if (g.showInAll !== true) { g.showInAll = true; changed = true; }
+            if (!g.headerIcon) { g.headerIcon = '🛰️'; changed = true; }
+            if (!Array.isArray(g.subgroups)) {
+                g.subgroups = (typeof netLoadSubgroupsBackup === 'function' ? (netLoadSubgroupsBackup(code) || []) : []);
+                changed = true;
+            }
+            out.push(g);
+        });
+        if (changed) {
+            localStorage.setItem(GROUPS_KEY, JSON.stringify(out));
+            if (typeof currentView !== 'undefined' && (currentView === 'groups' || currentView === 'tasks')) {
+                try { render(); } catch(e) {}
+            }
+        }
+        return changed;
+    } catch(e) { return false; }
+}
+//   ② پاک‌سازی نشت: تسک‌های سروری (owner_id=ev-sync/movies-sync) که به‌دلیل باگ
+//      netSyncToMain قبلی با netCode/groupId یک گروه شخصی در DB_KEY ذخیره شده‌اند.
+//      این‌ها از گروه شخصی حذف می‌شوند؛ نسخهٔ درست‌شان در گروه سیستمی خودشان از
+//      سرور/cache ساخته می‌شود. تسک‌های عادی همان گروه شخصی دست نمی‌خورند.
+function netPurgeLeakedSysTasks() {
+    try {
+        const raw = localStorage.getItem(DB_KEY);
+        if (!raw) return false;
+        const items = JSON.parse(raw);
+        if (!Array.isArray(items) || !items.length) return false;
+        let removed = 0;
+        const out = [];
+        for (let i = 0; i < items.length; i++) {
+            const x = items[i];
+            if (!x || typeof x !== 'object') { out.push(x); continue; }
+            const oid = String(x.netOwnerId || '');
+            const owner = String(x.netOwner || '');
+            const isSysOwner = (oid === 'ev-sync' || oid === 'movies-sync'
+                || owner === 'رویدادهای سروری' || owner === 'فیلم و سریال (سروری)');
+            if (!isSysOwner) { out.push(x); continue; }
+            const gid = String(x.groupId || '');
+            const code = String(x.netCode || '');
+            const inSysGroup = (typeof netIsSystemGroupCode === 'function' && netIsSystemGroupCode(code))
+                || gid.indexOf('net_EVSRV') === 0 || gid.indexOf('net_MVSRV') === 0;
+            if (inSysGroup) { out.push(x); continue; }
+            // تسک سروری که به گروه غیرسیستمی (شخصی) چسبیده → نشت؛ حذف از گروه شخصی
+            if (code || gid.indexOf('net_') === 0) { removed++; continue; }
+            out.push(x);
+        }
+        if (removed) {
+            localStorage.setItem(DB_KEY, JSON.stringify(out));
+            if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) {
+                try { render(); } catch(e) {}
+            }
+        }
+        return removed > 0;
+    } catch(e) { return false; }
+}
 function netRebuildAllSysGroupsFromCache() {
     try {
+        // 🔧 v289.129: اول ترمیم رکورد گروه‌های سیستمی و پاک‌سازی تسک‌های نشت‌کرده
+        //   (حتی اگر sysGroups خالی باشد این دو باید اجرا شوند).
+        try { netRepairSysGroupEntries(); } catch(_eRep) {}
+        try { netPurgeLeakedSysTasks(); } catch(_ePur) {}
         const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
         // 🔧 v289.123: همهٔ گروه‌های شبکه‌ای (گروه‌های دستیِ کاربر هم شامل می‌شوند)
         const sysGroups = groups.filter(function(g) {
@@ -33745,15 +33982,30 @@ function rebuildSysNetGroupAfterDelete(code, liveRows) {
             } catch(_eSrv) {}
         }
         // ① گروه را در GROUPS_KEY برگردان (اگر پاک شده)
+        // 🔧 v289.129: رکورد بازسازی‌شده قبلاً id=_c (بدون پیشوند net_) و بدون
+        //   headerIcon/showInAll/subgroups بود؛ در نتیجه تسک‌های DB_KEY که
+        //   groupId='net_'+code دارند در نمای همین گروه دیده نمی‌شدند. حالا شکل
+        //   رکورد دقیقاً با netEnsureGroupInMain هم‌تراز است.
         const groups = JSON.parse(localStorage.getItem(GROUPS_KEY) || '[]');
-        const exists = groups.some(function(g) { return g && g.netCode === _c; });
-        if (!exists) {
+        const _gidFix = 'net_' + _c;
+        const _exG = groups.find(function(g) { return g && g.netCode === _c; });
+        if (!_exG) {
             groups.push({
-                id: _c, netCode: _c, name: groupName,
-                color: (_c.indexOf('MVSRV') === 0 ? '#7B1FA2' : '#E64A19'),
-                icon: (_c.indexOf('MVSRV') === 0 ? '🎬' : '🏟️'),
-                isSystem: true
+                id: _gidFix, name: groupName,
+                color: '#00897B', headerIcon: '🛰️', netCode: _c,
+                showInAll: true,
+                subgroups: (typeof netLoadSubgroupsBackup === 'function' ? (netLoadSubgroupsBackup(_c) || []) : [])
             });
+            localStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
+            rescued = true;
+        } else if (_exG.id !== _gidFix || !_exG.showInAll || !_exG.headerIcon || _exG.name !== groupName) {
+            _exG.id = _gidFix;
+            _exG.name = groupName;
+            _exG.showInAll = true;
+            if (!_exG.headerIcon) _exG.headerIcon = '🛰️';
+            if (!Array.isArray(_exG.subgroups)) {
+                _exG.subgroups = (typeof netLoadSubgroupsBackup === 'function' ? (netLoadSubgroupsBackup(_c) || []) : []);
+            }
             localStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
             rescued = true;
         }
@@ -35680,8 +35932,19 @@ async function netSaveImg(src) {
 // BA-236: همگام‌سازی گروه و تسک‌های شبکه با گروه‌ها/تسک‌های اصلی برنامه —
 // گروه شبکه یک گروه واقعی برنامه می‌شود (🛰️) و تسک‌هایش دقیقاً مثل
 // بقیهٔ تسک‌ها در نمای گروه نمایش داده می‌شوند.
-function netSyncToMain() {
-    netSyncGroupTasks(NET_STATE.group || netActiveGroup(), NET_STATE.tasks);   // BA-237
+function netSyncToMain(overrideGroup) {
+    // 🔧 v289.129 (الزام کاربر: «رویدادها و فیلم و سریال هنوز در گروهی که خودم
+    //   ساختم کامل نشان داده می‌شود ... در گروه خودش انجام‌شده‌ها نمایش داده نمی‌شود»):
+    //   ریشه — netLoadTasks برای گروه سیستمی (overrideCode) گروه موقت g را می‌ساخت
+    //   ولی netSyncToMain بدون آرگومان، NET_STATE.group/netActiveGroup() یعنی گروه
+    //   شخصیِ فعال را sync می‌کرد → کل تسک‌های سروری (با تاریخچهٔ انجام‌شده) با
+    //   groupId گروه شخصی در DB_KEY می‌نشستند و گروه سیستمی خالی می‌ماند.
+    //   حالا گروه صریح overrideGroup (اگر داده شود) sync می‌شود؛ بدون آرگومان
+    //   رفتار قبلی (گروه فعال) برای مسیرهای چت/گیت‌هاب حفظ می‌شود.
+    const g = overrideGroup || NET_STATE.group || netActiveGroup();
+    if (!g) return;
+    const tasks = arguments.length > 1 ? arguments[1] : NET_STATE.tasks;
+    netSyncGroupTasks(g, tasks);   // BA-237
 }
 // BA-236: تغییر «انجام شد» از نمای اصلی برنامه به شبکه هم برسد
 async function netSyncTaskFromMain(item) {
@@ -43919,6 +44182,18 @@ function moviesFnUrl() {
     if (!url) return '';
     return url.replace(/\/$/, '') + '/functions/v1/' + resolveFnNameSync(MOVIES_FN);
 }
+// 🔧 v289.129 (الزام کاربر: «فیلم و سریال بدون فیلترشکن آپدیت نمیشه»):
+//   URL مسیر فیلم/سریال داخل تابع ev-sync (action=movies). ریشه — تابع movies-sync
+//   هرگز deploy نشد (404) و TMDB مستقیم از ایران بسته است. سرور Supabase به TMDB
+//   دسترسی دارد و ev-sync از قبل deploy است؛ فقط باید redeploy شود تا این مسیر را داشته باشد.
+//   ⚠️ طبق محدودیت v289.116، تابع «proxy» برای فیلم استفاده نمی‌شود.
+function moviesEvSyncUrl() {
+    const st = (typeof netSettings === 'function' && netSettings()) || null;
+    const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
+    if (!url) return '';
+    const fn = (typeof EVSRV_FN !== 'undefined' && EVSRV_FN) ? EVSRV_FN : 'ev-sync';
+    return url.replace(/\/$/, '') + '/functions/v1/' + resolveFnNameSync(fn);
+}
 
 // باز کردن پنل
 function openMoviesPanel() {
@@ -44604,7 +44879,11 @@ async function moviesSyncNow(silent) {
         moviesRenderFromClientFallback();
         return;
     }
-    const fnUrl = moviesFnUrl();
+    // 🔧 v289.129: به‌جای movies-sync (که deploy نشده و 404 است)، مسیر سروری
+    //   «ev-sync?action=movies» صدا زده می‌شود. سرور Supabase خودش به TMDB دسترسی
+    //   دارد → بدون فیلترشکن آپدیت می‌شود. اگر این endpoint نبود/قدیمی بود،
+    //   بلوک catch همان fallback قبلی (TMDB مستقیم/کش) را اجرا می‌کند.
+    const fnUrl = moviesEvSyncUrl();
     if (!fnUrl) {
         if (!silent) showToast('📡 تنظیمات شبکه نیست — حالت کلاینت از TMDB');
         moviesRenderFromClientFallback();
@@ -44619,15 +44898,18 @@ async function moviesSyncNow(silent) {
             if (!silent) showToast('⚠️ احراز هویت شبکه ناموفق — ' + ((e && e.message) || e));
         }
     }
+    // 🔧 v289.129: قبل از فراخوانی سرور، گروه MVSRV-<uid> و عضویت کاربر را تضمین
+    //   کن تا RLS خواندن/نوشتن تسک‌های گروه برای همین کاربر مجاز باشد.
+    try { if (typeof moviesEnsureGroupInClient === 'function') await moviesEnsureGroupInClient(); } catch(e0Ens) {}
     if (!silent) moviesStatus('🔄 در حال آپدیت...', false);
     else moviesStatus('🔄 آپدیت پس‌زمینه...', false);
     try {
-        // فراخوانی Edge Function با ?uid=
+        // فراخوانی Edge Function ev-sync با action=movies&uid=
         const ctl = (window.AbortController ? new AbortController() : null);
         // 🔧 v289.117: ۳۰۰s → ۲۵s — وقتی edge مستقر نیست، کاربر نباید ۵ دقیقه
         //   پشت «در حال آپدیت» قفل شود؛ ۲۵ ثانیه بعد fallback کلاینت می‌آید.
         const to = ctl ? setTimeout(function() { ctl.abort(); }, 25000) : null;
-        const res = await fetch(fnUrl + '?uid=' + encodeURIComponent(uid) + '&name=' + encodeURIComponent((NET_STATE.myName || 'کاربر')), {
+        const res = await fetch(fnUrl + '?action=movies&uid=' + encodeURIComponent(uid) + '&name=' + encodeURIComponent((NET_STATE.myName || 'کاربر')), {
             // 🔧 v289.122: signal به fetch وصل شد تا در قطعی شبکه درگیر نماند
             headers: { 'apikey': (typeof evSrvKey === 'function' ? evSrvKey() : '') },
             signal: ctl ? ctl.signal : undefined
@@ -44640,10 +44922,16 @@ async function moviesSyncNow(silent) {
             throw new Error('HTTP ' + res.status + detail);
         }
         const data = await res.json();
-        if (!data.ok) throw new Error(data.error || 'نامشخص');
+        // 🔧 v289.129: فقط پاسخ مسیر فیلم (action:'movies') معتبر است. اگر نسخهٔ قدیمیِ
+        //   ev-sync روی سرور باشد، پاسخ شکل رویدادها دارد (بدون این marker) → اینجا
+        //   خطا می‌دهیم تا بلوک catch fallback کلاینت (TMDB/کش) را اجرا کند و هیچ دادهٔ
+        //   رویدادی اشتباهاً به‌عنوان فیلم مصرف نشود.
+        if (!data || data.action !== 'movies') throw new Error('پاسخ سرور مسیر فیلم نیست (ev-sync قدیمی است — redeploy لازم است)');
+        if (!data.ok) throw new Error(data.error || data.err || 'نامشخص');
         localStorage.setItem(MOVIES_LAST_KEY, String(Date.now()));
         if (!silent) showToast('✅ فیلم و سریال آپدیت شد');
-        moviesStatus('✅ ' + (data.log ? data.log[data.log.length-1] : 'آپدیت شد'), false);
+        const _mvLogArr = (data.logs && data.logs.length) ? data.logs : (data.log || []);
+        moviesStatus('✅ ' + (_mvLogArr.length ? _mvLogArr[_mvLogArr.length-1] : 'آپدیت شد'), false);
         // 🔧 v289.48: گروه MVSRV-<uid> را در کلاینت ثبت کن تا در لیست گروه‌ها دیده شود.
         //   تابع سروری گروه را ساخته/یافته است؛ اینجا فقط id آن را می‌خوانیم و ثبت می‌کنیم.
         try { await moviesEnsureGroupInClient(); } catch(e) {}
@@ -45065,12 +45353,42 @@ const MOVIES_POSTER_CACHE_KEY = 'movies_poster_cache_v1';
 const MOVIES_POSTER_MAX_COUNT = 80;
 const MOVIES_POSTER_MAX_CHARS = 1800000;
 let _mediaImgMem = null;
+// 🔧 v289.129 (الزام کاربر: «عکس‌های حریفان در رویدادها کلاً پاک شده و نیست» +
+//   «فیلم و سریال بدون فیلترشکن آپدیت نمی‌شه»): پروکسی تصویر wsrv.nl —
+//   میزبان‌های تصویری‌ای که از ایران فیلتر یا بدون CORS هستند (WST، TheSportsDB،
+//   TMDB، api-sports) از این پروکسی رد می‌شوند؛ هم از ایران باز است هم CORS دارد.
+function _mediaImgProxyUrl(url) {
+    const u = String(url || '').trim();
+    if (!u || u.indexOf('http') !== 0) return u;
+    try {
+        const p = new URL(u);
+        const host = p.hostname.toLowerCase();
+        if (host === 'wsrv.nl') return u;
+        if (host === 'images.gc.wstservices.co.uk' || host === 'r2.thesportsdb.com'
+            || host === 'www.thesportsdb.com' || host === 'thesportsdb.com'
+            || host === 'image.tmdb.org' || host === 'media.api-sports.io') {
+            return 'https://wsrv.nl/?url=' + encodeURIComponent(p.hostname + p.pathname + p.search);
+        }
+    } catch(e) {}
+    return u;
+}
+// آدرس مستقیمِ داخل پروکسی wsrv (برای یافتن کش‌های قدیمی که زیر کلید آدرس مستقیم ذخیره شده‌اند)
+function _mediaImgDirectFromProxy(u) {
+    try {
+        const s = String(u || '');
+        if (s.indexOf('https://wsrv.nl/?url=') !== 0) return '';
+        const inner = decodeURIComponent(s.slice('https://wsrv.nl/?url='.length).split('&')[0]);
+        if (!inner) return '';
+        return /^https?:\/\//i.test(inner) ? inner : ('https://' + inner);
+    } catch(e) { return ''; }
+}
 function _mediaImgAllowed(url) {
     try {
         const host = new URL(String(url)).hostname.toLowerCase();
-        return host === 'image.tmdb.org' || host === 'themoviedb.org' || host === 'www.themoviedb.org'
+        return host === 'wsrv.nl'
+            || host === 'image.tmdb.org' || host === 'themoviedb.org' || host === 'www.themoviedb.org'
             || host === 'r2.thesportsdb.com' || host === 'www.thesportsdb.com' || host === 'thesportsdb.com'
-            || host === 'media.api-sports.io';
+            || host === 'media.api-sports.io' || host === 'images.gc.wstservices.co.uk';
     } catch(e) { return false; }
 }
 function _mediaCacheLoad() {
@@ -45115,36 +45433,59 @@ function _mediaCacheSave() {
         return false;
     }
 }
-// منبع تصویر را از کش حافظه برگردان (اگر نبود خود URL). dataURL از قبل هم قبول است.
+// منبع تصویر را از کش حافظه برگردان (اگر نبود خود URL پروکسی‌شده). dataURL از قبل هم قبول است.
 function mediaImgCachedSrc(url) {
-    const u = String(url || '').trim();
-    if (!u) return '';
-    if (u.indexOf('data:image/') === 0) return u;
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    if (raw.indexOf('data:image/') === 0) return raw;
+    const u = _mediaImgProxyUrl(raw);
     const m = _mediaCacheLoad();
-    const hit = m.get(u);
+    const direct = _mediaImgDirectFromProxy(u);
+    let hit = m.get(raw) || m.get(u) || (direct ? m.get(direct) : '');
     if (hit) {
-        m.delete(u); m.set(u, hit);   // LRU refresh
+        // LRU refresh + مهاجرت کلید به آدرس پروکسی
+        m.delete(u); m.set(u, hit);
+        if (raw !== u) { try { m.delete(raw); } catch(e) {} }
+        if (direct && direct !== u) { try { m.delete(direct); } catch(e) {} }
         return hit;
     }
     return u;
 }
 function mediaImgIsCached(url) {
-    return !!_mediaCacheLoad().get(String(url || '').trim());
+    const raw = String(url || '').trim();
+    if (!raw) return false;
+    const u = _mediaImgProxyUrl(raw);
+    const m = _mediaCacheLoad();
+    if (m.get(raw) || m.get(u)) return true;
+    const direct = _mediaImgDirectFromProxy(u);
+    return !!(direct && m.get(direct));
 }
 let _mediaImgInflight = {};
 let _mediaImgTryAt = {};   // 🔧 v289.122: جلوگیری از تلاش مکرر CORS برای یک تصویر در هر رندر
 // دانلود یک‌بارهٔ تصویر و تبدیل به dataURL + ذخیره در حافظهٔ گوشی (فقط میزبان‌های مجاز)
 async function mediaImgWarm(url) {
-    const u = String(url || '').trim();
-    if (!u || u.indexOf('http') !== 0) return '';
+    const rawU = String(url || '').trim();
+    if (!rawU || rawU.indexOf('http') !== 0) return '';
+    const u = _mediaImgProxyUrl(rawU);
     const m = _mediaCacheLoad();
+    const direct = _mediaImgDirectFromProxy(u);
+    // کش قبلی ممکن است زیر کلید آدرس مستقیم ذخیره شده باشد (سازگاری با نسخه‌های قبل)
+    if (m.has(rawU)) {
+        const hitRaw = m.get(rawU);
+        // 🔧 v289.129: کلید مستقیم قدیمی را به کلید پروکسی مهاجرت بده (یک‌بار برای همیشه)
+        if (rawU !== u) { try { m.delete(rawU); } catch(eMr) {} m.set(u, hitRaw); }
+        return hitRaw;
+    }
     if (m.has(u)) return m.get(u);
+    if (direct && m.has(direct)) {
+        const hitD = m.get(direct);
+        m.set(u, hitD);
+        try { m.delete(direct); } catch(eMv) {}
+        return hitD;
+    }
     if (_mediaImgInflight[u]) return _mediaImgInflight[u];
     if (typeof navigator !== 'undefined' && navigator.onLine === false) return '';
     if (!_mediaImgAllowed(u)) return '';
-    // 🔧 v289.122: r2.thesportsdb.com هدر CORS ندارد → fetch همیشه بلاک می‌شود؛
-    //   مستقیم به <img> و کش تصویر سرویس‌ورکر بسنده می‌کنیم (بدون تلاش تکراری).
-    try { if (new URL(u).hostname.toLowerCase() === 'r2.thesportsdb.com') return ''; } catch(eU) {}
     // اگر همین اواخر تلاش ناموفق بود، ۶ ساعت دوباره تلاش نکن (منبع شبکه‌ای بی‌مورد).
     if (_mediaImgTryAt[u] && (Date.now() - _mediaImgTryAt[u]) < 6 * 3600 * 1000) return '';
     _mediaImgTryAt[u] = Date.now();
@@ -45169,7 +45510,8 @@ async function mediaImgWarm(url) {
                         m.set(u, dataUrl);
                         delete _mediaImgTryAt[u];
                         _mediaCacheSave();
-                        _mediaImgApplyToDom(u, dataUrl);
+                        _mediaImgApplyToDom(rawU, dataUrl);
+                        if (u !== rawU) _mediaImgApplyToDom(u, dataUrl);
                         return dataUrl;
                     }
                 }
@@ -45197,10 +45539,11 @@ function _mediaImgApplyToDom(url, dataUrl) {
 }
 // تگ <img> با کش پوستر/تصویر — src از حافظه، و در صورت نبود، یک‌بار دانلود و کش
 function mediaImgTagHtml(url, style, extraAttr) {
-    const u = String(url || '').trim();
-    if (!u) return '';
+    const raw = String(url || '').trim();
+    if (!raw) return '';
+    const u = _mediaImgProxyUrl(raw);
     const src = mediaImgCachedSrc(u);
-    const cached = mediaImgIsCached(u) || src.indexOf('data:image/') === 0;
+    const cached = mediaImgIsCached(u);
     if (!cached) { try { mediaImgWarm(u); } catch(e) {} }
     return '<img ' + (cached ? '' : 'data-src-media="' + escapeHtml(u) + '" ')
         + 'src="' + escapeHtml(src) + '" alt="" loading="lazy"'
@@ -45245,8 +45588,10 @@ function _moviesRowKey(r) {
         } catch(e) {}
     }
     if (!tid && (r.subgroup_id || r.subgroupId || r.id)) {
-        const m = String(r.subgroup_id || r.subgroupId || r.id).match(/^mv-client-(\d+)-/);
-        if (m) tid = m[1];
+        // 🔧 v289.129: کلید پایدار سرور هم پشتیبانی شود: mv-srv-<tmdbId>-<kind>
+        //   (سرورِ action=movies تسک‌ها را با این subgroup_id می‌سازد) در کنار mv-client-...
+        const m = String(r.subgroup_id || r.subgroupId || r.id).match(/^mv-(?:client|srv)-(\d+)-([a-z]+)/);
+        if (m) { tid = m[1]; if (!kind && m[2]) kind = m[2]; }
     }
     if (!tid && tmdbUrl) {
         const mm = String(tmdbUrl).match(/themoviedb\.org\/(movie|tv)\/(\d+)/);
@@ -45837,10 +46182,73 @@ async function moviesRenderFromClientFallback() {
 //   ① بعد از «حذف همه تسک‌ها» (محتوای تازه فوری)
 //   ② تایمر دوره‌ای (هر ۲۰ دقیقه — سرچ‌های جدید اتوماتیک)
 //   استفاده می‌شود. fail-silent است.
+// 🔧 v289.129: به‌روزرسانی گروه فیلم از مسیر سروری ev-sync?action=movies.
+//   چرا: از ایران api.themoviedb.org بدون فیلترشکن در دسترس نیست؛ سرور Supabase
+//   به TMDB دسترسی دارد و تسک‌های net_tasks گروه MVSRV را می‌سازد/به‌روز می‌کند.
+//   بعد از موفقیت، تسک‌ها را از سرور می‌خوانیم و در گروه/کش sync می‌کنیم. fail-silent.
+async function moviesServerRefreshOnce() {
+    try {
+        const sb = (typeof NET_STATE !== 'undefined') ? NET_STATE.sb : null;
+        if (!sb || ghEnabled()) return false;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
+        const uid = (typeof netMyUid === 'function') ? netMyUid() : '';
+        if (!uid) return false;
+        const fnUrl = moviesEvSyncUrl();
+        if (!fnUrl) return false;
+        const mc = moviesGroupCode();
+        if (!mc) return false;
+        // عضویت/گروه را تضمین کن (RPC سبک؛ idempotent)
+        try { if (typeof moviesEnsureGroupInClient === 'function') await moviesEnsureGroupInClient(); } catch(eEns) {}
+        const ctl = (window.AbortController ? new AbortController() : null);
+        const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch(_eA) {} }, 25000) : null;
+        let data = null;
+        try {
+            const res = await fetch(fnUrl + '?action=movies&uid=' + encodeURIComponent(uid) + '&name=' + encodeURIComponent((NET_STATE && NET_STATE.myName) || 'کاربر'), {
+                headers: { 'apikey': (typeof evSrvKey === 'function' ? evSrvKey() : '') },
+                signal: ctl ? ctl.signal : undefined
+            });
+            if (to) clearTimeout(to);
+            if (!res.ok) return false;
+            data = await res.json();
+        } catch(eF) { if (to) clearTimeout(to); return false; }
+        if (!data || data.action !== 'movies' || !data.ok) return false;
+        try { localStorage.setItem(MOVIES_LAST_KEY, String(Date.now())); } catch(eLs) {}
+        try { localStorage.removeItem('_sysNetClearedAt_' + mc); } catch(_eClr) {}
+        // تسک‌های سرور را بخوان و در گروه/کش sync کن
+        try {
+            const myGroups = (typeof netMyGroups === 'function') ? netMyGroups() : [];
+            const mvg = myGroups.find(function(g) { return g.code === mc; });
+            if (mvg && mvg.id && mvg.id !== mc) {
+                const res2 = await sb.from('net_tasks').select('*').eq('group_id', mvg.id)
+                    .order('created_at', { ascending: true });
+                if (res2 && !res2.error && res2.data) {
+                    const rows2 = moviesNormalizeRows(res2.data);
+                    if (rows2.length) { try { moviesSaveCache(rows2); } catch(_eMc) {} }
+                    if (typeof netSyncGroupTasks === 'function') {
+                        netSyncGroupTasks({ code: mc, name: mvg.name || 'فیلم و سریال (شبکه‌ای)' }, rows2);
+                    }
+                }
+            }
+        } catch(e2) {}
+        // اگر پنل فیلم باز است، re-render کن تا کارت‌های تازه بلافاصله دیده شوند
+        try {
+            const ov = document.getElementById('moviesOverlay');
+            if (ov && ov.classList.contains('active') && typeof moviesRenderFromServer === 'function') moviesRenderFromServer();
+        } catch(_eR) {}
+        if (typeof currentView !== 'undefined' && (currentView === 'tasks' || currentView === 'groups')) { try { render(); } catch(_eRd) {} }
+        return true;
+    } catch(e) { return false; }
+}
 async function moviesRefreshGroupFromClient() {
     try {
         const mc = moviesGroupCode();
         if (!mc) return false;
+        // 🔧 v289.129: اول مسیر سروری action=movies. اگر موفق شد، تسک‌ها از سرور
+        //   sync شده‌اند و به fallback مستقیم TMDB (که از ایران بسته است) نمی‌رویم.
+        try {
+            const _srvOk = await moviesServerRefreshOnce();
+            if (_srvOk) return true;
+        } catch(_eSrv) {}
         // invalidate client cache تا سرچ تازه بیاید (نه cache ۱۰ دقیقه‌ای)
         _moviesClientCache = null;
         _moviesClientCacheTs = 0;
