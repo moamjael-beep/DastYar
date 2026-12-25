@@ -85,7 +85,8 @@
 // 🔧 v289.133: bump — مجله خبری: نوار حوزهٔ ایران/جهان در بالای پنل + خوشه‌بندی جهان با ≥۲ منبع (ایران ≥۳) + بازطراحی کامل «مرور بدون فیلتر» (پنل جدید، قاب ایزولهٔ sandbox + postMessage، کوکی‌جار/ستوریج، نشانگر اتصال به سرور، خطاهای دقیق). نیاز به redeploy دستی «news» (v289.133-news) و «proxy» (v289.133-proxy)؛ SQL جدید لازم نیست.
 // 🔧 v289.134: bump — رفع باگ «مرور بدون فیلتر»: آدرس پایهٔ بازنویسی در Supabase (مسیر /proxy بدون /functions/v1 → ۴۰۴ همهٔ دارایی‌ها) اصلاح شد + runtime دارایی‌های پویا (script/link/img/iframe/style ساخته‌شده با JS، innerHTML، fetch/XHR با credentials/mode درست، X-Proxy-Ref، هدرهای X-* سایت) و بازنویسی import/export ماژول‌های ES را پشتیبانی می‌کند. نیاز به redeploy دستی «proxy» (v289.134-proxy)؛ «news» همان v289.133-news؛ SQL جدید لازم نیست.
 // 🔧 v289.135: bump — «سرعت بسیار پایین» مرور بدون فیلتر: کش مرورگر برای دارایی‌های ثابت (private, max-age) + استریم باینری (بدون بافر کامل) + پاسخ ۳۰۴ با ETag/Last-Modified + Access-Control-Max-Age=7200. نیاز به redeploy دستی «proxy» (v289.135-proxy)؛ «news» همان v289.133-news؛ ev-sync همان v289.131؛ SQL جدید لازم نیست.
-const CACHE_NAME = 'yadavar-cache-v289135';
+// 🔧 v289.136: bump — جستجوی کالای سریع (تجمیع‌گر موازی: تولیدکنندهٔ رسمی + ووکامرس/باسلام/ایمالز/…؛ یک درخواست ~۱۵-۳۰s) + «سرور شخصی» برای مرور بدون فیلتر (localStorage: yadavar_unfilter_relay_v1). نیاز به redeploy دستی «product-search» (v289.136)؛ «proxy» بدون تغییر (v289.135-proxy)؛ «news» همان v289.133-news؛ ev-sync همان v289.131؛ SQL جدید لازم نیست.
+const CACHE_NAME = 'yadavar-cache-v289136';
 const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
 const SW_NET_TIMEOUT_MS = 5000;
 const SW_VERSION_TIMEOUT_MS = 3000;

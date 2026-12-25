@@ -7847,6 +7847,41 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
     border-radius: 12px !important;
     min-height: 38px;
 }
+/* 🔧 v289.136: ردیف «سرور شخصی» — کاربر می‌تواند به‌جای Edge Function پیش‌فرض
+   Supabase، سرور پرسرعت و همیشگی خودش (Deno Deploy / VPS با همان
+   edge-function-proxy.ts) را وارد کند. خالی = سرور پیش‌فرض Supabase. */
+.unfilter-relayrow {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-wrap: wrap;
+    margin-bottom: 7px;
+    font-size: 11px;
+    color: #475569;
+}
+.unfilter-relayrow > span { white-space: nowrap; font-weight: 700; }
+#unfilterRelayUrl {
+    flex: 1;
+    min-width: 170px;
+    padding: 6px 9px !important;
+    font-size: 11.5px !important;
+    border: 1px solid #cfdcec !important;
+    border-radius: 9px !important;
+    background: #fff !important;
+    font-family: monospace;
+    direction: ltr;
+    text-align: left;
+    color: #0f172a;
+}
+#unfilterRelayUrl:focus { outline: none !important; border-color: #1976D2 !important; box-shadow: 0 0 0 2px rgba(25,118,210,.14) !important; }
+.unfilter-relayrow .btn {
+    min-height: 28px;
+    padding: 3px 9px;
+    font-size: 11px;
+    border-radius: 9px;
+    background: #fff !important;
+}
+.unfilter-relayrow .btn.relay-on { background: #e8f7ee !important; border-color: #a7dfb9 !important; color: #166534 !important; font-weight: 700; }
 .unfilter-tools {
     display: flex;
     align-items: center;
@@ -9977,6 +10012,19 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
                 onkeydown="if(event.key==='Enter') unfilterGo()" autocomplete="off" spellcheck="false">
             <button type="button" class="btn btn-primary unfilter-go" onclick="unfilterGo()">رفتن</button>
         </div>
+        <!-- 🔧 v289.136 (الزام کاربر: «با سرور خودم سرعت داشته باشم... همیشگی که قطع و فیلتر نشود»):
+             ردیف سرور شخصی. خالی = پروکسی پیش‌فرض Supabase؛ با وارد کردن آدرس سرور
+             خودت (Deno Deploy یا VPS که edge-function-proxy.ts روی آن اجرا شده)، همهٔ
+             درخواست‌های مرور بدون فیلتر از همان سرور می‌روند. در localStorage ذخیره می‌شود. -->
+        <div class="unfilter-relayrow" title="سرور شخصی شما — خالی یعنی پروکسی پیش‌فرض Supabase">
+            <span>⚡ سرور شخصی:</span>
+            <input id="unfilterRelayUrl" type="text" dir="ltr" autocomplete="off" spellcheck="false"
+                placeholder="https://my-relay.deno.dev  (خالی = سرور پیش‌فرض Supabase)"
+                onkeydown="if(event.key==='Enter') unfilterSaveRelay()">
+            <button type="button" class="btn btn-secondary" id="unfilterRelaySaveBtn" onclick="unfilterSaveRelay()" title="ذخیرهٔ آدرس سرور شخصی و تست اتصال">ذخیره و تست</button>
+            <button type="button" class="btn btn-secondary" onclick="unfilterClearRelay()" title="پاک کردن سرور شخصی و برگشت به سرور پیش‌فرض Supabase">پیش‌فرض</button>
+            <button type="button" class="btn btn-secondary" onclick="unfilterShowRelayHelp()" title="راهنمای راه‌اندازی سرور شخصی (Deno Deploy / VPS)">راهنما</button>
+        </div>
         <div class="unfilter-tools">
             <div id="unfilterShortcuts" class="unfilter-shortcuts"></div>
             <div class="unfilter-toolbtns">
@@ -10002,6 +10050,51 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
     </div>
 </div>
 
+<!-- 🔧 v289.136 (الزام کاربر): راهنمای درون‌برنامه‌ای «سرور شخصی» برای مرور بدون فیلتر.
+     کاربر بدون نیاز به فایل‌های بیرونی، سرور پرسرعت و همیشگی خودش را (Deno Deploy یا
+     VPS با همان edge-function-proxy.ts) راه می‌اندازد و آدرسش را در ردیف «⚡ سرور شخصی» می‌گذارد.
+     این مودال روی مودال مرور باز می‌شود؛ بستنش فقط همین راهنما را می‌بندد. -->
+<div class="modal-overlay" id="unfilterRelayHelpOverlay" style="z-index: 10060;" onclick="if(event.target.id==='unfilterRelayHelpOverlay') closeUnfilterRelayHelp()">
+    <div class="modal" style="max-width:680px; width:95vw; max-height:90vh; overflow-y:auto; padding:16px;" onclick="event.stopPropagation()">
+        <h2 style="margin:0 0 8px;">⚡ سرور شخصی برای مرور بدون فیلتر (سریع و همیشگی)</h2>
+        <div style="font-size:12.5px; line-height:2; color:#334155;">
+            <p style="margin:0 0 8px;">این پنل به یک «سرور واسط» نیاز دارد که صفحهٔ سایت‌ها را برای شما بیاورد. پیش‌فرض، سرور Supabase خودتان است. اگر می‌خواهید <b>سرعت بهتر، تأخیر کمتر و دسترسی همیشگی و بدون قطعی/فیلتر</b> داشته باشید، همین سرور پروکسی را روی سرور شخصی خودتان اجرا کنید و آدرسش را در ردیف «⚡ سرور شخصی» بگذارید. برنامه از آن به بعد برای همهٔ بازدیدها و جستجوها فقط از همان سرور استفاده می‌کند.</p>
+            <div style="background:#eef6ff; border:1px solid #cfe3f8; border-radius:10px; padding:9px 12px; margin-bottom:10px;">
+                <b>روش ۱ — Deno Deploy (سریع‌ترین و رایگان، بدون سرور و بدون کارت بانکی):</b>
+                <ol style="margin:6px 0 0; padding:0 18px 0 0;">
+                    <li>به <code style="direction:ltr; display:inline-block;">https://dash.deno.com</code> برو و با GitHub/Google وارد شو.</li>
+                    <li>یک <b>Project</b> جدید بساز (Playground / Deploy from editor).</li>
+                    <li>کل محتوای فایل <code style="direction:ltr; display:inline-block;">edge-function-proxy.ts</code> را در آن پیست کن (فایل کنار برنامه در همان پوشه است).</li>
+                    <li>Deploy کن؛ آدرسی مثل <code style="direction:ltr; display:inline-block;">https://my-relay.deno.dev</code> می‌گیری.</li>
+                    <li>همان آدرس را در ردیف «⚡ سرور شخصی» پیست کن و «ذخیره و تست» را بزن.</li>
+                </ol>
+            </div>
+            <div style="background:#f6f8fb; border:1px solid #dbe4ef; border-radius:10px; padding:9px 12px; margin-bottom:10px;">
+                <b>روش ۲ — سرور شخصی/VPS خودتان (Deno روی سرور):</b>
+                <ol style="margin:6px 0 0; padding:0 18px 0 0;">
+                    <li>روی سرور خارج از ایران (که سایت‌های مقصد برایش باز باشند) Deno را نصب کن.</li>
+                    <li>فایل <code style="direction:ltr; display:inline-block;">edge-function-proxy.ts</code> را کپی کن و اجرا کن: <code style="direction:ltr; display:inline-block;">deno run -A --allow-net edge-function-proxy.ts</code> (روی پورت ۸۰۰۰ گوش می‌دهد).</li>
+                    <li>پشت یک Reverse Proxy با HTTPS (مثل Caddy یا Nginx) قرارش بده تا آدرس عمومی <code style="direction:ltr; display:inline-block;">https://relay.example.com</code> داشته باشد و هدر <code style="direction:ltr; display:inline-block;">X-Forwarded-Host</code> را پاس کند. همهٔ مسیرها را به همین اسکریپت بفرست.</li>
+                    <li>آن آدرس HTTPS را در ردیف «⚡ سرور شخصی» وارد کن.</li>
+                </ol>
+            </div>
+            <div style="background:#fff7ed; border:1px solid #fed7aa; border-radius:10px; padding:9px 12px; margin-bottom:10px; color:#9a3412;">
+                <b>نکته‌های مهم:</b>
+                <ul style="margin:6px 0 0; padding:0 18px 0 0;">
+                    <li>سرور شخصی باید دقیقاً <b>همین فایل <code style="direction:ltr; display:inline-block;">edge-function-proxy.ts</code> (نسخهٔ v289.135+ که هدر <code style="direction:ltr; display:inline-block;">X-Proxy-Version</code> می‌دهد)</b> را اجرا کند؛ نه یک پروکسی خام. پروکسی خام لینک‌ها/فرم‌ها/عکس‌ها را بازنویسی نمی‌کند و پنل ناقص می‌شود.</li>
+                    <li>آدرس باید با <code style="direction:ltr; display:inline-block;">https://</code> باشد (برنامه روی HTTPS اجرا می‌شود). اگر توکن/کلید دارد، می‌توانی به‌صورت پارامتر در انتهای همان آدرس بدهی: <code style="direction:ltr; display:inline-block;">https://relay.example.com/?token=... </code> — برنامه پارامترها را حفظ می‌کند و <code style="direction:ltr; display:inline-block;">&amp;url=</code> را به آن اضافه می‌کند.</li>
+                    <li>اگر خالی بگذاری یا «پیش‌فرض» را بزنی، دوباره از پروکسی Supabase استفاده می‌شود.</li>
+                    <li>وضعیت اتصال در نشانگر بالای پنل و در خط «سرور:» پایین پنل دیده می‌شود؛ مقادیر در همین دستگاه ذخیره می‌شوند.</li>
+                </ul>
+            </div>
+            <div style="font-size:11px; color:#64748b;">اگر سرور شخصی جواب نداد، «پیش‌فرض» را بزن تا فوراً به سرور Supabase برگردی و کارت متوقف نشود.</div>
+        </div>
+        <div class="modal-buttons" style="margin-top:12px;">
+            <button class="btn btn-secondary" onclick="closeUnfilterRelayHelp()">بستن راهنما</button>
+        </div>
+    </div>
+</div>
+
 <!-- 🔧 v289.7b: مودال «بازیابی اشخاص از سرور» حذف شد.
      بازیابی (اکانت یکتا / اطلاعات برنامه) اکنون در منوی 🛰️ شبکه ←
      «⚙ تنظیمات اتصال» زیر «نام نمایشی من» قرار دارد (فیلدهای
@@ -10021,7 +10114,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
     <div class="modal" id="productSearchModal" style="max-width:980px; width:98vw; max-height:96vh; display:flex; flex-direction:column; overflow-y:auto; padding:16px;">
         <h2 style="margin:0 0 8px;">🔍 جستجوی کالا</h2>
         <p style="font-size:12px; color:#666; line-height:1.6; margin-bottom:8px;">
-            کالای مورد نظر را پیدا کنید: کلمه را بنویسید و <b>Enter</b> بزنید تا به‌صورت چیپ اضافه شود. <b>لیست ۱ (OR)</b>: حداقل یکی از کلمات. <b>لیست ۲ (AND)</b>: همهٔ کلمات. <b>لیست ۳ (ممنوع)</b>: هیچ‌کدام. نتایج بر اساس تطبیق و سپس قیمت (ارزان‌تر اول) سورت می‌شوند — فقط کالاهای موجود نمایش داده می‌شوند. خط اول: 🏭 تولیدکننده/نمایندگی رسمی.
+            کالای مورد نظر را پیدا کنید: کلمه را بنویسید و <b>Enter</b> بزنید تا به‌صورت چیپ اضافه شود. <b>لیست ۱ (OR)</b>: حداقل یکی از کلمات (دسته‌های هم‌معنی مثل کفش/پوتین/چکمه/بوت یکی حساب می‌شوند). <b>لیست ۲ (AND)</b>: همهٔ کلمات. <b>لیست ۳ (ممنوع)</b>: هیچ‌کدام. نتایج بر اساس قیمت (ارزان‌تر اول) سورت می‌شوند — فقط کالاهای موجود نمایش داده می‌شوند. خط اول: 🏭 تولیدکننده/سایت رسمی (با قیمت رسمی اگر موجود باشد). ⚡ از v289.136 جستجو در یک درخواست (~۱۵-۳۰ ثانیه) و هم‌زمان در فروشگاه‌های ووکامرس، باسلام، ایمالز، دیوار، ترب و سایت سازنده انجام می‌شود.
         </p>
         <div style="display:grid; grid-template-columns:1fr; gap:8px; margin-bottom:8px;">
             <!-- 🔧 v289.12: چیپ‌محور مثل بانک اشخاص -->
@@ -10053,7 +10146,8 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
         <div style="display:flex; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
             <button class="btn btn-primary" id="psSearchBtn" style="padding:8px 16px; font-size:13px;" onclick="doProductSearch()">🔍 جستجو</button>
             <button class="btn btn-secondary" id="psCancelBtn" style="padding:8px 12px; font-size:12px; display:none;" onclick="cancelProductSearch()">✖ لغو</button>
-            <button class="btn btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="psLoadExample()">📋 مثال (کلاه ایمنی)</button>
+            <button class="btn btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="psLoadExample()">📋 مثال (کفش پاتن پیروز)</button>
+            <button class="btn btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="psLoadExampleArk()">📋 مثال (کفش ارک ریما)</button>
             <button class="btn btn-secondary" style="padding:8px 12px; font-size:12px;" onclick="closeProductSearchPanel()">انصراف</button>
         </div>
         <div id="psStatus" style="font-size:11px; color:#666; margin-bottom:6px; min-height:14px;"></div>
@@ -14267,7 +14361,40 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیاز به redeploy دستی Edge Function «proxy» (v289.135-proxy):
 //      supabase functions deploy proxy --no-verify-jwt   (SQL جدید لازم نیست)
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.135-2026-12-25-unfilter-proxy-speed-cache-stream';
+// ✨ v289.136-2026-12-25 — «سرعت خیلی بد است... با سرور خودم سرعت داشته باشم...
+//   راه دیگر با سرعت عالی و همیشگی» + «جستجوی کالا را دوباره تست و درست کن...
+//   تولیدکننده اصلی را پیدا کن و حداقل ۱۰۰ قیمت درست... کفش پاتن پیروز / کفش ارک ریما»:
+//
+// ۱) جستجوی کالا (بازنویسی کامل — سرور edge-function-product-search.ts + کلاینت):
+//   • سرور: به‌جای جستجوی سریال گوگل/DDG/Bing و ۲۵ اسکرپ صفحه (۱۵۰s → HTTP 546)،
+//     «تجمیع‌گر موازی ایرانی»: کارت تولیدکنندهٔ رسمی از ابتدا ساخته می‌شود
+//     (پاتن → پاتن پدیده تبریز safetypatan.com؛ ارک → ARK Safety ark-safety.com) و
+//     قیمت رسمی به‌موازات از سایت سازنده خوانده می‌شود؛ حدود ۶۰ فروشگاه ووکامرس
+//     از Store API (موج ۱ موازی + دور جبرانی + موج ۲)؛ ایمالز (emalls.ir)؛ باسلام
+//     (search.basalam.com)؛ ترب (best-effort، فعلاً ۴۹۰/کپچا)؛ دیوار؛ و چند صفحهٔ
+//     ثابت وب. تطبیق‌دهنده: لیست۱ با هم‌معنی دسته (کفش/پوتین/چکمه/بوت/کتانی) OR،
+//     لیست۲ با نام‌های جایگزین برند (ارک→ارگ/ark، پاتن→پاتان/patan، پیروز→pirooz/…)
+//     AND، و برای نامزدهای بدون برند در عنوان فقط اگر صفحهٔ محصول برند را تأیید کند
+//     (testRelaxed + brandVariants). اعتبارسنجی پول (ریال/تومان/فیلتر پرت) و حذف
+//     تکراری باسلام/ایمالز در برابر فروشگاه بومی. خروجی شامل sources/notes/blocked/
+//     errors/elapsedMs/priceCount + کارت رسمی اول لیست.
+//   • کلاینت: به‌جای ۶ «پک» سریال و ۱۲۰ دقیقه، یک POST با مهلت ۹۰ ثانیه (حداکثر ۱
+//     تلاش مجدد فقط برای timeout/قطع شبکه)؛ نمایش منابع، هشدارها (مثلاً مسدود بودن
+//     ترب)، زمان پاسخ، سایز/منبع هر ردیف؛ مثال‌های «کفش پاتن پیروز» و «کفش ارک ریما».
+// ۲) «مرور بدون فیلتر» — «سرور شخصی» (سریع/همیشگی/بدون فیلتر):
+//   • ردیف «⚡ سرور شخصی» در پنل + مودال راهنما (Deno Deploy یا VPS با همان
+//     edge-function-proxy.ts v289.135+؛ هشدار پروکسی خام). آدرس در localStorage با
+//     کلید 'yadavar_unfilter_relay_v1' ذخیره می‌شود و مستقل از تنظیمات Supabase
+//     اولویت دارد؛ خالی/«پیش‌فرض» = رفتار قبلی Supabase.
+//   • ساخت آدرس با حفظ پارامترهای سرور شخصی (?token=... → &url=...) در unfilterGo/
+//     navigate/submit/check/openInNewTab؛ unfilterBaseFromProxyUrl پارامترهای
+//     پیکربندی را حفظ می‌کند؛ برای سرور شخصی هدر apikey مخصوص Supabase فرستاده
+//     نمی‌شود؛ پیام‌های ۴۰۴/۴۰۱/خطا/وضعیت و نشانگرها متناسب با سرور شخصی هستند.
+//   • سرور proxy بدون تغییر (v289.135-proxy) — فقط redeploy تابع product-search لازم است
+//     (supabase functions deploy product-search --no-verify-jwt)؛ news همان
+//     v289.133-news؛ ev-sync همان v289.131؛ SQL جدید لازم نیست.
+// ════════════════════════════════════════════════════════════════════
+const APP_VERSION = 'v289.136-2026-12-25-fast-product-search-own-relay';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -38583,6 +38710,12 @@ function psLoadExample() {
     psChipRender('list1'); psChipRender('list2'); psChipRender('not');
     psSaveCurrent();   // 🔧 v289.32: نگه‌داشتن برای سرچ بعدی
 }
+// 🔧 v289.136: مثال دوم مطابق تست کاربر — «کفش ارک ریما» (تولیدکنندهٔ رسمی: ارک / ARK Safety)
+function psLoadExampleArk() {
+    _psChips = { list1: ['کفش', 'کفش ایمنی', 'پوتین'], list2: ['ارک', 'ریما'], not: [] };
+    psChipRender('list1'); psChipRender('list2'); psChipRender('not');
+    psSaveCurrent();
+}
 // ─── چیپ‌محور (مثل بانک اشخاص) — v289.12 ──────────────────────────────
 //   _psChips: { list1: [...], list2: [...], not: [...] }
 //   psChipAdd(kind): متن input را می‌گیرد، اگر خالی نباشد به آرایه اضافه می‌کند.
@@ -38692,11 +38825,11 @@ function _psStartTimer() {
     const status = document.getElementById('psStatus');
     _psTimer = setInterval(() => {
         const sec = Math.floor((Date.now() - _psStartTs) / 1000);
-        // 🔧 v289.36: نمایش زمان به دقیقه:ثانیه — جستجو تا ۱۲۰ دقیقه ادامه می‌یابد.
+        // 🔧 v289.136: جستجو در یک درخواست (~۱۵-۳۰ ثانیه) انجام می‌شود؛ ثانیه‌شمار ساده.
         const mm = Math.floor(sec / 60);
         const ss = sec % 60;
-        const timeStr = toPersianNumber(mm) + ':' + (ss < 10 ? '۰' : '') + toPersianNumber(ss);
-        if (status) status.textContent = '⏳ در حال جستجو در وب... ' + timeStr + ' دقیقه گذشته. جستجو تا ۱۲۰ دقیقه ادامه می‌یابد — لطفاً صبر کنید (صفحه را نبندید).';
+        const timeStr = mm > 0 ? (toPersianNumber(mm) + ':' + (ss < 10 ? '۰' : '') + toPersianNumber(ss)) : (toPersianNumber(ss) + ' ثانیه');
+        if (status) status.textContent = '⏳ در حال جستجو در فروشگاه‌های ایرانی... ' + timeStr + ' گذشته — معمولاً ۱۵ تا ۳۰ ثانیه (لطفاً صبر کنید، صفحه را نبندید).';
     }, 1000);
 }
 function _psStopTimer() {
@@ -38712,233 +38845,94 @@ async function doProductSearch() {
         showToast('لیست ۱ و ۲ هر کدام حداقل یک کلمه لازم است');
         return;
     }
-    // 🔧 v289.20: اگر جستجوی قبلی هنوز در حال اجراست، آن را لغو کن (نه اینکه
-    //   دو تا همزمان اجرا شوند).
+    // 🔧 v289.136 (الزام کاربر: «سرعت خیلی بد است... جستجوی کالا را دوباره تست و درست کن»):
+    //   کلاینت قبلی تا ۶ «پک» و سپس فاز ۲ را پشت‌سرهم با گوگل/DDG صدا می‌زد و تا ۱۲۰ دقیقه
+    //   ادامه می‌داد؛ سرور ۱۵۰s timeout می‌خورد. از v289.136 سرور «تجمیع‌گر موازی» است و
+    //   کل پاسخ را در یک درخواست (~۱۵-۳۰ ثانیه) می‌دهد → کلاینت فقط یک POST می‌زند.
     if (_psAbort) { _psAbort.abort(); _psAbort = null; }
     const ep = await productSearchEndpointAsync();
     if (!ep) { showToast('⚠️ شبکه پیکربندی نشده'); return; }
-    // 🔧 v289.36 (الزام کاربر: «جستجوی کالا بعد ۱۲۰ ثانیه می‌نویسه جستجو لغو شد —
-    //   زمان را ۱۲۰ دقیقه کن من نتیجه می‌خواهم»):
-    //   ریشهٔ باگ v289.34: fetchWithPsTimeout در هر فراخوانی، _psAbort (لغو کلی
-    //   کاربر) را abort می‌کرد → فاز ۲ لغوی کاربر را trigger می‌کرد → «لغو شد».
-    //   راه‌حل v289.36: دو کنترلر جدا (_psAbort=لغو کاربر، _psPhaseAbort=timeout فاز).
-    //   اگر فاز timeout شد، retry تا ۳ بار — نه لغو کل جستجو. کل جستجو تا ۱۲۰ دقیقه.
-    //   فاز ۱ (discover): کشف کاندید‌ها + پردازش ۲۵ کاندید اول.
-    //   فاز ۲ (process): حلقه‌ای با offset صعودی، هر بار ۲۵ کاندید.
-    //   کلاینت تا اتمام کاندید‌ها یا ۱۲۰ دقیقه ادامه می‌دهد.
     _psAbort = new AbortController();
     _psSetBusy(true);
     _psStartTimer();
     await _psAcquireWakeLock();
-    status.textContent = '⏳ فاز ۱: کشف کاندید‌ها... (جستجو تا ۱۲۰ دقیقه ادامه می‌یابد — لطفاً صبر کنید)';
-    res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ فاز ۱: در حال جستجو در وب و استخراج قیمت...<br><span style="font-size:11px;color:#999;">صفحه را نبندید — گوشی بیدار نگه داشته می‌شود.</span></div>';
+    status.textContent = '⏳ در حال جستجو در فروشگاه‌های ایرانی...';
+    res.innerHTML = '<div style="padding:20px;color:#666;text-align:center;">⏳ جستجوی هم‌زمان در فروشگاه‌های ووکامرس، باسلام، ایمالز، دیوار، ترب و سایت تولیدکننده...<br><span style="font-size:11px;color:#999;">معمولاً ۱۵ تا ۳۰ ثانیه طول می‌کشد — لطفاً صبر کنید (صفحه را نبندید).</span></div>';
     const anonKey = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
-    const allResults = [];
-    let totalCandidates = 0;
-    let remainingCandidates = [];
-    let discoverData = null;
-    // 🔧 v289.37 (الزام کاربر: «اگر محدودیت گوگل داری خب پک‌های ۴۰ صفحه‌ای با
-    //   فاصله و جدا جدا سرچ کن و کامل کار را انجام بده»): فاز discover در حلقه
-    //   می‌زند — هر پک ۴۰ صفحه از گوگل + کاتالوگ site: تولیدکننده. اگر پک فعلی
-    //   کاندید جدید آورد و هنوز به ۱۰۰ نتیجه نرسیده‌ایم، پک بعدی را (با فاصله)
-    //   می‌زنیم. seenUrls و officialDomain بین پک‌ها حفظ می‌شود تا تکراری نباشد و
-    //   DDG دوباره نزند. حداکثر ۴ پک (۱۶۰ صفحه) تا به ۱۰۰+ نتیجه برسیم.
-    let seenUrls = [];
-    let officialDomain = '';
-    let searchOffset = 0;   // شماره پک (۰ = عمومی، ۱+ = site: کاتالوگ)
-    const PS_MAX_PACKS = 6;   // حداکثر ۶ پک سبک (هر کدام ۸ صفحه گوگل ~۸۰s)
-    const PS_TARGET_RESULTS = 100;   // هدف: ۱۰۰ نتیجه
+    const failBox = function (color, html) {
+        res.innerHTML = '<div style="padding:14px;color:' + color + ';">' + html + '</div>';
+    };
     try {
-        for (let pack = 0; pack < PS_MAX_PACKS; pack++) {
-            if (_psAbort && _psAbort.signal.aborted) break;
-            if (Date.now() - _psStartTs > PS_MAX_TOTAL_MS) break;
-            const packLabel = pack === 0 ? 'عمومی (پیدا کردن تولیدکننده)' : 'کاتالوگ سایت تولیدکننده';
-            status.textContent = '⏳ فاز ۱ — پک ' + toPersianNumber(pack + 1) + ' از ' + toPersianNumber(PS_MAX_PACKS) + ': ' + packLabel + '...';
-            // ═══ فاز ۱: discover (پک شماره pack) ═══
-            const resp1 = await fetchWithPsTimeout(ep, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
-                body: JSON.stringify({
-                    list1: list1, list2: list2, notList: notList, max: 100, phase: 'discover',
-                    searchOffset: searchOffset,
-                    seenUrls: seenUrls,
-                    officialDomain: officialDomain,
-                }),
-            });
-            // 🔧 v289.50b: تشخیص 404 (تابع deploy نشده با نام ساده) و خطاهای gateway.
-            //   ریشهٔ «Failed to fetch»/«NOT_FOUND»: کاربر کلاینت v289.50 را دارد که
-            //   به «product-search» (نام ساده) درخواست می‌زند، ولی روی سرور هنوز فقط
-            //   «product-search» (نام قدیمی) مستقر است → سرور 404 می‌دهد.
-            if (!resp1.ok && resp1.status !== 200) {
-                if (pack === 0) {
-                    let errMsg = '';
-                    try { const ej = await resp1.json(); errMsg = ej.message || ej.error || ''; } catch(_) { errMsg = ''; }
-                    if (resp1.status === 404 || /not found/i.test(errMsg)) {
-                        res.innerHTML = '<div style="padding:14px;color:#c00;">'
-                            + '❌ تابع جستجوی کالا روی سرور پیدا نشد (HTTP 404).<br><br>'
-                            + '<b>ریشه:</b> کلاینت نسخهٔ v289.50 به تابع با نام ساده «product-search» درخواست می‌زند، '
-                            + 'ولی روی سرور هنوز تابع با نام ساده «product-search» deploy نشده (شاید با نام نسخه‌دار مستقر شده).<br><br>'
-                            + '<b>راه‌حل (یک‌بار):</b><br>'
-                            + '۱) داشبورد Supabase ← Edge Functions ← تابع جدید با نام «<b>product-search</b>» بسازید<br>'
-                            + '۲) کل فایل <code>edge-function-product-search.ts</code> را در <code>index.ts</code> پیست ← Deploy<br>'
-                            + '۳) Verify JWT = off<br>'
-                            + '۴) (اختیاری) تابع‌های قدیمی با نام نسخه‌دار را حذف کنید<br><br>'
-                            + '<span style="font-size:11px;color:#999;">جزئیات: HTTP ' + resp1.status + (errMsg ? ' · ' + escapeHtml(errMsg) : '') + '</span>'
-                            + '</div>';
-                        status.textContent = '❌ تابع deploy نشده — راهنما را بخوانید';
-                    } else if (resp1.status === 401 || resp1.status === 403) {
-                        res.innerHTML = '<div style="padding:14px;color:#c00;">❌ خطای دسترسی (HTTP ' + resp1.status + '). شبکه را در منوی ☰ ← 🛰️ متصل کنید.</div>';
-                        status.textContent = '❌ خطای دسترسی';
-                    } else if (resp1.status === 502 || resp1.status === 503 || resp1.status === 504) {
-                        res.innerHTML = '<div style="padding:14px;color:#980;">⚠️ سرور اشغال است یا تابع timeout شد (HTTP ' + resp1.status + '). چند ثانیه دیگر دوباره «🔍 جستجو» را بزنید.<br><br>اگر مکرر رخ داد، تابع product-search را دوباره deploy کنید.</div>';
-                        status.textContent = '⚠️ سرور اشغال — دوباره بزنید';
-                    } else {
-                        res.innerHTML = '<div style="padding:14px;color:#c00;">❌ خطای سرور (HTTP ' + resp1.status + (errMsg ? ' · ' + escapeHtml(errMsg) : '') + ').<br><br>تابع product-search را deploy کنید یا دوباره تلاش کنید.</div>';
-                        status.textContent = '❌ خطای سرور ' + resp1.status;
-                    }
-                    return;
-                }
-                break;   // پک‌های بعدی: اگر خطا داد، حلقه را رها کن.
+        const resp = await fetchWithPsTimeout(ep, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
+            body: JSON.stringify({ list1: list1, list2: list2, notList: notList, max: 300 }),
+        });
+        if (!resp.ok) {
+            let errMsg = '';
+            try { const ej = await resp.json(); errMsg = ej.message || ej.error || ''; } catch(_) { errMsg = ''; }
+            const st = resp.status;
+            if (st === 404 || /not found/i.test(errMsg)) {
+                failBox('#c00',
+                    '❌ تابع جستجوی کالا روی سرور پیدا نشد (HTTP 404).<br><br>'
+                    + '<b>راه‌حل (یک‌بار):</b><br>'
+                    + '۱) داشبورد Supabase ← Edge Functions ← تابع «<b>product-search</b>»<br>'
+                    + '۲) کل فایل <code>edge-function-product-search.ts</code> (نسخهٔ v289.136) را در <code>index.ts</code> پیست ← Deploy<br>'
+                    + '۳) Verify JWT = off<br>'
+                    + '<span style="font-size:11px;color:#999;">جزئیات: HTTP ' + st + (errMsg ? ' · ' + escapeHtml(errMsg) : '') + '</span>');
+                status.textContent = '❌ تابع product-search نسخهٔ جدید deploy نشده — راهنما را بخوانید';
+            } else if (st === 401 || st === 403) {
+                failBox('#c00', '❌ خطای دسترسی (HTTP ' + st + '). شبکه را در منوی ☰ ← 🛰️ متصل کنید.');
+                status.textContent = '❌ خطای دسترسی';
+            } else if (st === 502 || st === 503 || st === 504 || st === 546) {
+                failBox('#980', '⚠️ سرور جستجو اشغال بود یا پاسخ نداد (HTTP ' + st + ').'
+                    + '<br><br>چند ثانیه صبر کنید و دوباره «🔍 جستجو» را بزنید. اگر تکرار شد، مطمئن شوید آخرین نسخهٔ '
+                    + '<code>edge-function-product-search.ts</code> (v289.136) deploy شده و Runtime Functions روی '
+                    + 'Deno جدید است.');
+                status.textContent = '⚠️ سرور اشغال/خطای gateway (HTTP ' + st + ') — دوباره بزنید';
+            } else {
+                failBox('#c00', '❌ خطای سرور (HTTP ' + st + (errMsg ? ' · ' + escapeHtml(errMsg) : '') + ').<br><br>تابع product-search را deploy کنید یا دوباره تلاش کنید.');
+                status.textContent = '❌ خطای سرور ' + st;
             }
-            const data1 = await resp1.json();
-            if (!data1 || !data1.ok) {
-                if (pack === 0) {
-                    res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml((data1 && data1.error) || 'خطای نامشخص') + '</div>';
-                    status.textContent = '❌ خطا';
-                    return;
-                }
-                break;   // پک‌های بعدی: اگر خطا داد، حلقه را رها کن.
-            }
-            // 🔧 v289.20: تشخیص «موتورهای جستجو مسدود» (فقط پک اول).
-            const ge = (data1.googleErrors || []);
-            const blocked = data1.totalCandidates === 0 && (
-                ge.some(x => /consent|JS-only/i.test(x)) || ge.some(x => /\+0/i.test(x))
-            );
-            if (blocked && pack === 0) {
-                const sec = Math.floor((Date.now() - _psStartTs) / 1000);
-                res.innerHTML = '<div style="padding:14px;color:#980;border:1px solid #d9a300;border-radius:6px;">'
-                    + '<b>⚠️ موتورهای جستجو اکنون سرور را مسدود کرده‌اند.</b><br><br>'
-                    + 'سرور برنامه از یک آدرس ثابت (datacenter) جستجو می‌کند و موتورهای جستجو (گوگل/داک‌داک‌گو/بینگ) بعد از چند درخواست آن را ربات می‌پندارند و مسدود می‌کنند. این یک مشکل زیرساختی است، نه باگ کد — تابع جستجو سالم است (با تست محلی ۱۵ کالا پیدا می‌کند).<br><br>'
-                    + '<b>راه‌حل‌ها:</b><br>'
-                    + '۱) چند دقیقه صبر کنید و دوباره «🔍 جستجو» را بزنید (ممکن است quota موتور باز گردد).<br>'
-                    + '۲) اگر مکرر رخ می‌دهد، از مرورگر خودتان مستقیماً در <a href="https://www.google.com/search?q=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">گوگل</a> یا <a href="https://torob.com/search/?query=' + encodeURIComponent(list1.join(' ') + ' ' + list2.join(' ')) + '" target="_blank">ترب</a> جستجو کنید.<br>'
-                    + '۳) در طولانیمدت: تابع edge باید به یک API رسمی جستجو (SerpAPI/Brave Search) متصل شود که datacenter IPها را مسدود نمی‌کند.<br><br>'
-                    + '<b>جزئیات فنی:</b> ' + toPersianNumber(sec) + ' ثانیه · ' + toPersianNumber(data1.totalCandidates) + ' کاندید · ' + (ge.length ? toPersianNumber(ge.length) + ' خطای موتور' : '')
-                    + (ge.length ? '<br><span style="font-size:10px;color:#999;">' + escapeHtml(ge.slice(0,3).join(' · ')) + '</span>' : '')
-                    + '</div>';
-                status.textContent = '⚠️ موتورهای جستجو مسدود — چند دقیقه دیگر دوباره بزنید';
-                return;
-            }
-            // فاز ۱ نتایج دارد — نمایش فوری.
-            const newResults = (data1.results || []);
-            // 🔧 v289.37: dedup نتایج جدید با نتایج قبلی (بر اساس URL).
-            const existingUrls = new Set(allResults.map(r => r.url));
-            newResults.forEach(r => { if (!existingUrls.has(r.url)) { allResults.push(r); existingUrls.add(r.url); } });
-            totalCandidates += (data1.totalCandidates || 0);
-            remainingCandidates = (remainingCandidates || []).concat(data1.remainingCandidates || []);
-            discoverData = data1;
-            // به‌روزرسانی seenUrls و officialDomain برای پک بعدی.
-            if (Array.isArray(data1.seenUrls)) seenUrls = data1.seenUrls;
-            if (data1.officialDomain) officialDomain = data1.officialDomain;
-            searchOffset = data1.nextSearchOffset || (searchOffset + 1);
-            // نمایش نتایج فاز ۱ بلافاصله.
-            const phase1Data = Object.assign({}, data1, { results: allResults });
-            renderProductResults(phase1Data, { list1, list2, notList });
-            status.textContent = '✅ فاز ۱ — پک ' + toPersianNumber(pack + 1) + ': ' + toPersianNumber(allResults.length) + ' کالا. در حال پردازش ' + toPersianNumber(remainingCandidates.length) + ' کاندید...';
-            // 🔧 v289.37: اگر به هدف رسیدیم یا پک جدیدی کاندید جدید نیاورد، حلقه را بشکن.
-            if (allResults.length >= PS_TARGET_RESULTS) {
-                status.textContent = '✅ فاز ۱: به ' + toPersianNumber(allResults.length) + ' نتیجه رسیدیم — ادامه به فاز ۲.';
-                break;
-            }
-            if (data1.totalCandidates === 0 && pack > 0) {
-                status.textContent = '✅ فاز ۱ — پک ' + toPersianNumber(pack + 1) + ' کاندید جدید نیاورد — ادامه به فاز ۲.';
-                break;
-            }
-            // فاصله بین پک‌ها (۳ ثانیه) تا گوگل rate-limit نکند.
-            if (pack < PS_MAX_PACKS - 1) {
-                status.textContent = '⏳ مکث ۳ ثانیه قبل از پک بعدی... (تا ۱۲۰ دقیقه ادامه دارد)';
-                await new Promise(r => setTimeout(r, 3000));
-            }
+            return;
         }
-        // ═══ فاز ۲: process حلقه‌ای ═══
-        let offset = 0;
-        while (remainingCandidates.length > 0 && offset < remainingCandidates.length) {
-            // 🔧 v289.36: لغو کلی کاربر یا عبور از ۱۲۰ دقیقه → توقف.
-            if (_psAbort && _psAbort.signal.aborted) break;
-            if (Date.now() - _psStartTs > PS_MAX_TOTAL_MS) {
-                status.textContent = '⏹ جستجو پس از ۱۲۰ دقیقه متوقف شد — نتایج تا اینجا نمایش داده می‌شوند.';
-                break;
-            }
-            const batch = remainingCandidates.slice(offset, offset + 25);
-            status.textContent = '⏳ فاز ۲: پردازش ' + toPersianNumber(offset + batch.length) + ' از ' + toPersianNumber(remainingCandidates.length) + ' کاندید باقی‌مانده... (تا ۱۲۰ دقیقه ادامه دارد)';
-            try {
-                const resp2 = await fetchWithPsTimeout(ep, {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json', 'apikey': anonKey },
-                    body: JSON.stringify({ list1: list1, list2: list2, notList: notList, phase: 'process', candidates: batch, offset: 0 }),
-                });
-                const data2 = await resp2.json();
-                if (data2 && data2.ok) {
-                    allResults.push(...(data2.results || []));
-                    // مرتب‌سازی مجدد و نمایش به‌روزرسانی‌شده.
-                    const merged = Object.assign({}, discoverData, { results: allResults });
-                    renderProductResults(merged, { list1, list2, notList });
-                    status.textContent = '✅ تاکنون ' + toPersianNumber(allResults.length) + ' کالا (پردازش ' + toPersianNumber(offset + batch.length) + '/' + toPersianNumber(remainingCandidates.length) + ' کاندید)...';
-                }
-            } catch (e) {
-                // 🔧 v289.36: اگر لغوی کلی کاربر نبود، خطای یک دسته کل جستجو را متوقف
-                //   نکند — به دستهٔ بعدی برو.
-                const aborted = (e && (e.name === 'AbortError' || /abort/i.test(e.message || '')));
-                if (aborted && _psAbort && _psAbort.signal.aborted) {
-                    // لغوی کلی کاربر — خروج از حلقه.
-                    break;
-                }
-                console.warn('batch process error (ادامه به دسته بعد):', e);
-            }
-            offset += 25;
+        const data = await resp.json();
+        if (!data || !data.ok) {
+            failBox('#c00', '❌ ' + escapeHtml((data && data.error) || 'خطای نامشخص'));
+            status.textContent = '❌ خطا';
+            return;
         }
-        // نتیجه نهایی.
-        const finalData = Object.assign({}, discoverData, { results: allResults, count: allResults.length });
-        renderProductResults(finalData, { list1, list2, notList });
-        status.textContent = '✅ ' + toPersianNumber(allResults.length) + ' کالای منطبق و موجود پیدا شد (از ' + toPersianNumber(totalCandidates) + ' کاندید بررسی‌شده).' + (discoverData.errors && discoverData.errors.length ? ' ' + toPersianNumber(discoverData.errors.length) + ' صفحه خطا داشت.' : '');
+        renderProductResults(data, { list1: list1, list2: list2, notList: notList });
+        const pc = Number(data.priceCount != null ? data.priceCount : ((data.results || []).filter(function(r) { return !r.isOfficial; }).length));
+        const off = (data.results || []).find(function(r) { return r.isOfficial; });
+        const sec = Math.round((data.elapsedMs || (Date.now() - _psStartTs)) / 1000);
+        let stTxt = '✅ ' + toPersianNumber(pc) + ' قیمت پیدا شد' + (off ? ' + کارت تولیدکنندهٔ رسمی' : '') + ' (در ' + toPersianNumber(sec) + ' ثانیه)';
+        if (data.blocked && data.blocked.torob) stTxt += ' — ⚠️ ترب مسدود بود (کپچا)';
+        if (data.errors && data.errors.length) stTxt += ' — ' + toPersianNumber(data.errors.length) + ' هشدار منبع';
+        status.textContent = stTxt;
     } catch (e) {
         const aborted = (e && (e.name === 'AbortError' || /abort/i.test(e.message || '')));
-        // 🔧 v289.36: تمایز بین لغوی کلی کاربر و خطای شبکه/فاز.
         const userCancelled = (_psAbort && _psAbort.signal.aborted);
         if (aborted && userCancelled) {
-            res.innerHTML = '<div style="padding:14px;color:#980;">⏹ جستجو توسط شما لغو شد.</div>';
+            failBox('#980', '⏹ جستجو توسط شما لغو شد.');
             status.textContent = '⏹ لغو شد';
-        } else if (aborted && !userCancelled) {
-            // timeout فاز بعد از retry — نباید اینجا برسیم چون fetchWithPsTimeout retry
-            // می‌کند. اگر رسید، یعنی همهٔ retryها fail شد.
-            const cnt = allResults.length;
-            if (cnt > 0) {
-                const finalData = Object.assign({}, discoverData, { results: allResults, count: cnt });
-                renderProductResults(finalData, { list1, list2, notList });
-                status.textContent = '⚠️ برخی فازها timeout شدند — ' + toPersianNumber(cnt) + ' کالا پیدا شد. دوباره «جستجو» را بزنید برای کامل‌تر.';
-            } else {
-                res.innerHTML = '<div style="padding:14px;color:#980;">⏹ جستجو timeout شد (پس از چند تلاش). چند ثانیه دیگر دوباره «جستجو» را بزنید.</div>';
-                status.textContent = '⏹ timeout — دوباره بزنید';
-            }
+        } else if (aborted) {
+            failBox('#980', '⏹ سرور در زمان مجاز (۹۰ ثانیه، پس از یک تلاش مجدد) پاسخ نداد. چند ثانیه دیگر دوباره «🔍 جستجو» را بزنید.<br><br><span style="font-size:11px;color:#999;">اگر تکرار شد: نسخهٔ v289.136 تابع product-search را deploy کنید و اتصال شبکه را بررسی کنید.</span>');
+            status.textContent = '⏹ timeout — دوباره بزنید';
         } else {
-            // 🔧 v289.50b: تشخیص «Failed to fetch» — معمولاً یعنی تابع deploy نشده
-            //   با نام ساده، یا تابع paused است، یا gateway ارتباط را قطع کرده.
             const msg = (e && e.message) ? String(e.message) : '';
             const isFetchFail = /failed to fetch|networkerror|load failed|fetch/i.test(msg);
             if (isFetchFail) {
-                res.innerHTML = '<div style="padding:14px;color:#c00;">'
-                    + '❌ اتصال به تابع جستجوی کالا شکست خورد («Failed to fetch»).<br><br>'
+                failBox('#c00',
+                    '❌ اتصال به تابع جستجوی کالا شکست خورد («Failed to fetch»).<br><br>'
                     + '<b>محتمل‌ترین ریشه‌ها (به ترتیب):</b><br>'
-                    + '۱) <b>تابع «product-search» روی سرور نیست</b> — کلاینت v289.50 به نام ساده درخواست می‌زند. '
-                    + 'داشبورد Supabase ← Edge Functions ← تابع جدید «<b>product-search</b>» ← کل '
-                    + '<code>edge-function-product-search.ts</code> را در <code>index.ts</code> پیست ← Deploy (Verify JWT = off).<br>'
-                    + '۲) تابع موجود «paused» شده — داشبورد ← Edge Functions ← product-search ← رفع pause.<br>'
+                    + '۱) <b>تابع «product-search» روی سرور نیست یا قدیمی است</b> — کل <code>edge-function-product-search.ts</code> نسخهٔ v289.136 را در Supabase ← Edge Functions ← product-search ← index.ts پیست و Deploy کنید (Verify JWT = off).<br>'
+                    + '۲) تابع paused شده — داشبورد ← Edge Functions ← product-search ← رفع pause.<br>'
                     + '۳) شبکه قطع است — منوی ☰ ← 🛰️ شبکه ← «تست و اتصال» را بزنید.<br><br>'
-                    + '<span style="font-size:11px;color:#999;">جزئیات خطا: ' + escapeHtml(msg || 'نامشخص') + '</span>'
-                    + '</div>';
+                    + '<span style="font-size:11px;color:#999;">جزئیات خطا: ' + escapeHtml(msg || 'نامشخص') + '</span>');
                 status.textContent = '❌ اتصال شکست — تابع را deploy کنید';
             } else {
-                res.innerHTML = '<div style="padding:14px;color:#c00;">❌ ' + escapeHtml(msg || '') + '<br>شبکه را وصل کنید یا دوباره تلاش کنید.</div>';
+                failBox('#c00', '❌ ' + escapeHtml(msg || '') + '<br>شبکه را وصل کنید یا دوباره تلاش کنید.');
                 status.textContent = '❌ ' + (msg || 'خطا');
             }
         }
@@ -38950,42 +38944,29 @@ async function doProductSearch() {
         await _psReleaseWakeLock();
     }
 }
-// 🔧 v289.36 (الزام کاربر: «جستجوی کالا بعد ۱۲۰ ثانیه می‌نویسه جستجو لغو شد —
-//   زمان را ۱۲۰ دقیقه کن من نتیجه می‌خواهم»): بازنویسی کامل.
-//   ریشهٔ باگ: fetchWithPsTimeout قبلی در هر فراخوانی، _psAbort (کنترلر لغو کلی
-//   کاربر) را abort می‌کرد و با کنترلر فاز جایگزین می‌کرد. یعنی وقتی فاز ۲ شروع
-//   می‌شد، لغوی کلی کاربر را trigger می‌کرد → پیام «جستجو لغو شد». راه‌حل:
-//   ۱) دو کنترلر جدا: _psAbort (لغو کلی کاربر — فقط با دکمه ✖ یا بستن پنل) و
-//      _psPhaseAbort (timeout هر فاز — ۱۲۰s زیر gateway ۱۵۰s).
-//   ۲) اگر یک فاز timeout شد (AbortError از phase)، retry تا ۳ بار — نه لغو کل
-//      جستجو. فقط AbortError از _psAbort (لغو کاربر) کل جستجو را متوقف می‌کند.
-//   ۳) کل جستجو تا ۱۲۰ دقیقه (۷۲۰۰s) ادامه می‌یابد — کاربر نتیجه می‌خواهد.
-const PS_PHASE_TIMEOUT_MS = 120000;     // هر فاز ۱۲۰s (زیر gateway ۱۵۰s)
-const PS_MAX_RETRIES = 3;               // retry هر فاز در صورت timeout
-const PS_MAX_TOTAL_MS = 120 * 60 * 1000; // ۱۲۰ دقیقه — حداکثر کل جستجو
+// 🔧 v289.136: fetch با مهلت ۹۰ ثانیه (سرور ~۱۵-۳۰s کار می‌کند؛ ۹۰s جای کافی برای صف/کندی
+//   شبکه است) و حداکثر ۱ تلاش مجدد فقط برای timeout/قطع شبکه. خطاهای HTTP (4xx/5xx) را
+//   خود doProductSearch مدیریت می‌کند و retry نمی‌شوند.
+//   دو کنترلر جدا: _psAbort (لغو کلی کاربر) و _psPhaseAbort (timeout درخواست).
+const PS_PHASE_TIMEOUT_MS = 90000;      // ۹۰ ثانیه برای کل درخواست
+const PS_MAX_RETRIES = 1;               // یک تلاش مجدد در صورت timeout/قطع شبکه
 async function fetchWithPsTimeout(url, opts, timeoutMs) {
     timeoutMs = timeoutMs || PS_PHASE_TIMEOUT_MS;
-    // 🔧 v289.36: retry تا PS_MAX_RETRIES بار در صورت timeout فاز (AbortError فاز).
     let lastErr = null;
     for (let attempt = 0; attempt <= PS_MAX_RETRIES; attempt++) {
-        // اگر کاربر کل جستجو را لغو کرده، خارج شو.
         if (_psAbort && _psAbort.signal.aborted) {
             const e = new Error('aborted'); e.name = 'AbortError'; throw e;
         }
         const ac = new AbortController();
-        _psPhaseAbort = ac;   // فقط کنترلر فاز — کنترلر لغو کلی دست‌نخورده.
-        const tid = setTimeout(() => ac.abort(), timeoutMs);
+        _psPhaseAbort = ac;
+        const tid = setTimeout(function () { ac.abort(); }, timeoutMs);
         try {
-            // ترکیب سیگنال: اگر کاربر کلی لغو کرد یا فاز timeout شد، fetch قطع شود.
             const userSignal = (_psAbort && _psAbort.signal) ? _psAbort.signal : undefined;
             const opts2 = Object.assign({}, opts);
-            if (userSignal && ac.signal) {
-                // اگر هرکدام abort شد، fetch باید abort شود.
+            if (userSignal) {
                 const combined = new AbortController();
-                const onUser = () => combined.abort();
-                const onPhase = () => combined.abort();
-                userSignal.addEventListener('abort', onUser);
-                ac.signal.addEventListener('abort', onPhase);
+                userSignal.addEventListener('abort', function () { combined.abort(); });
+                ac.signal.addEventListener('abort', function () { combined.abort(); });
                 opts2.signal = combined.signal;
             } else {
                 opts2.signal = ac.signal;
@@ -38995,13 +38976,13 @@ async function fetchWithPsTimeout(url, opts, timeoutMs) {
             return resp;
         } catch (e) {
             clearTimeout(tid);
-            // اگر لغوی کلی کاربر بود، خارج شو (نه retry).
             if (_psAbort && _psAbort.signal.aborted) throw e;
-            // اگر timeout فاز بود، retry کن.
-            const isAbort = (e && (e.name === 'AbortError' || /abort/i.test(e.message || '')));
-            if (isAbort && attempt < PS_MAX_RETRIES) {
-                console.warn('فاز timeout شد، retry', attempt + 1, '/', PS_MAX_RETRIES);
-                await new Promise(r => setTimeout(r, 1500));  // ۱.۵s مکث قبل از retry
+            const msg = String((e && e.message) || '');
+            const isAbort = (e && (e.name === 'AbortError' || /abort/i.test(msg)));
+            const isNet = /failed to fetch|networkerror|load failed|fetch/i.test(msg);
+            if ((isAbort || isNet) && attempt < PS_MAX_RETRIES) {
+                console.warn('جستجوی کالا timeout/قطع شبکه شد، تلاش مجدد', attempt + 1, '/', PS_MAX_RETRIES);
+                await new Promise(function (r) { setTimeout(r, 2000); });
                 lastErr = e;
                 continue;
             }
@@ -39017,11 +38998,23 @@ function renderProductResults(data, q) {
     const results = data.results || [];
     const escAttr = s => String(s||'').replace(/&/g,'&amp;').replace(/"/g,'&quot;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
     if (results.length === 0) {
-        res.innerHTML = '<div style="padding:14px;color:#666;">هیچ کالای منطبق و موجود پیدا نشد. کلمات را ساده‌تر کنید یا لیست NOT را کمتر کنید.<br><br><b>کوئری:</b> ' + escapeHtml(data.query) + '</div>';
+        let emptyHtml = '<div style="padding:14px;color:#666;">هیچ کالای منطبق و موجود پیدا نشد. کلمات را ساده‌تر کنید یا لیست NOT را کمتر کنید.<br><br><b>کوئری:</b> ' + escapeHtml(data.query);
+        if (data.notes && data.notes.length) emptyHtml += '<br><br>' + data.notes.map(function(n) { return escapeHtml(n); }).join('<br>');
+        if (data.errors && data.errors.length) emptyHtml += '<br><br>' + data.errors.slice(0, 6).map(function(x) { return '• ' + escapeHtml(String(x)); }).join('<br>');
+        res.innerHTML = emptyHtml + '</div>';
         return;
     }
-    let html = '<div style="font-size:11px; color:#999; margin-bottom:8px;"><b>کوئری:</b> ' + escapeHtml(data.query) + (data.pagesSearched ? ' · <b>صفحات گوگل:</b> ' + toPersianNumber(data.pagesSearched) : '') + '</div>';
-    html += '<div style="font-size:10px; color:#999; margin-bottom:8px;">💰 قیمت‌ها به <b>ریال</b> نمایش داده می‌شوند (تومان‌ها ×۱۰ تبدیل شده‌اند).</div>';
+    // 🔧 v289.136: سربرگ تشخیصی — منابع، زمان پاسخ، هشدارهای صادقانه (مثلاً مسدود بودن ترب)
+    const PS_SRC_NAMES = { woo: 'فروشگاه‌های ووکامرس', basalam: 'باسلام', emalls: 'ایمالز', torob: 'ترب', divar: 'دیوار', web: 'صفحات وب', official: 'سایت تولیدکننده' };
+    let html = '<div style="font-size:11px; color:#999; margin-bottom:6px;"><b>کوئری:</b> ' + escapeHtml(data.query) + (data.elapsedMs ? ' · ⏱ ' + toPersianNumber((data.elapsedMs / 1000).toFixed(1)) + ' ثانیه' : '') + '</div>';
+    if (data.sources && typeof data.sources === 'object') {
+        const parts = Object.keys(data.sources).filter(function(k) { return data.sources[k] > 0; }).map(function(k) { return (PS_SRC_NAMES[k] || k) + ': ' + toPersianNumber(data.sources[k]); });
+        if (parts.length) html += '<div style="font-size:10px; color:#666; margin-bottom:6px;">📊 منابع: ' + escapeHtml(parts.join(' · ')) + '</div>';
+    }
+    if (data.notes && data.notes.length) {
+        html += '<div style="font-size:10px; color:#555; margin-bottom:6px; background:#f5f7ff; border:1px solid #dde3f5; border-radius:6px; padding:6px;">' + data.notes.map(function(n) { return escapeHtml(n); }).join('<br>') + '</div>';
+    }
+    html += '<div style="font-size:10px; color:#999; margin-bottom:8px;">💰 قیمت‌ها به <b>ریال</b> نمایش داده می‌شوند (تومان‌ها ×۱۰ تبدیل شده‌اند). قیمت‌های فروشگاه‌های ووکامرس به‌ازای هر سایزِ موجود است؛ قیمت رسمی سازنده در کارت بالا آمده است.</div>';
     html += '<div style="display:flex; flex-direction:column; gap:8px;">';
     results.forEach(function(r, i) {
         // 🔧 v289.21: نمایش ویژه برای تولیدکننده/نمایندگی رسمی (خط اول).
@@ -39033,7 +39026,8 @@ function renderProductResults(data, q) {
             html += '<div style="text-align:left; white-space:nowrap;"><div style="font-weight:700; color:#1a237e; font-size:11px; background:#fff; padding:3px 8px; border-radius:6px;">🏭 تولیدکننده رسمی</div></div>';
             html += '</div>';
             if (r.snippet) {
-                html += '<div style="font-size:10px; color:#666; margin-top:4px;">' + escapeHtml(r.snippet.slice(0, 150)) + '</div>';
+                // 🔧 v289.136: طول snippet به ۵۰۰ رسید تا «قیمت رسمی» انتهای متن بریده نشود.
+                html += '<div style="font-size:10px; color:#666; margin-top:4px;">' + escapeHtml(r.snippet.slice(0, 500)) + '</div>';
             }
             html += '</div>';
             return;
@@ -39055,6 +39049,8 @@ function renderProductResults(data, q) {
         //   کدام لیست تطبیق خورده.
         const ml1 = (r.matchedList1 && r.matchedList1.length) ? r.matchedList1.map(function(w){return '«'+escapeHtml(w)+'»';}).join('، ') : '—';
         html += 'لیست۱: ' + (r.match1 ? '✓ (' + ml1 + ')' : '✗') + ' · لیست۲: ' + (r.match2 ? '✓' : '✗') + (q.notList.length ? ' · ممنوع: ' + (r.matchNot ? '✗ (دارد)' : '✓ (ندارد)') : '');
+        if (r.source) html += ' · منبع: ' + escapeHtml(PS_SRC_NAMES[r.source] || r.source);
+        if (r.size) html += ' · سایز ' + escapeHtml(toPersianNumber(r.size));
         if (r.fetchError) html += ' · ⚠️ صفحه باز نشد (' + escapeHtml(r.fetchError) + ')';
         html += '</div>';
         // 🔧 v289.18: سیگنال کالا vs غیرکالا — برای شفافیت و دیباگ. اگر صفحه fetch
@@ -39076,7 +39072,7 @@ function renderProductResults(data, q) {
     });
     html += '</div>';
     if (data.errors && data.errors.length > 0) {
-        html += '<div style="font-size:10px; color:#999; margin-top:8px;">⚠️ ' + toPersianNumber(data.errors.length) + ' صفحه قابل دسترسی نبود (مثلاً 403/429 از سایت‌های بزرگ).</div>';
+        html += '<div style="font-size:10px; color:#999; margin-top:8px;">⚠️ هشدارهای منابع (' + toPersianNumber(data.errors.length) + ' مورد):<br>' + data.errors.slice(0, 6).map(function(x) { return '• ' + escapeHtml(String(x)); }).join('<br>') + '</div>';
     }
     res.innerHTML = html;
     // 🔧 v289.14: کل مودال اسکرول می‌شود (نه فقط psResults). پس از رندر، به بالای
@@ -47349,19 +47345,125 @@ async function moviesSyncMainIfNeeded() {
 //       صفحه‌های همان میزبان تزریق می‌شوند (ورود به سایت‌های کلاسیک).
 // ══════════════════════════════════════════════════════════════════
 const UNFILTER_FN = 'proxy';
-function unfilterProxyUrl() {
+// 🔧 v289.136 (الزام کاربر: «با سرور خودم سرعت داشته باشم یک راه دیگر با سرعت عالی و همیشگی که قطع و فیلتر نشود»):
+//   «سرور شخصی» اختیاری برای مرور بدون فیلتر. کاربر آدرس سرور خودش را (که همان
+//   edge-function-proxy.ts روی آن اجرا شده — مثلاً Deno Deploy یا VPS) وارد می‌کند و
+//   در localStorage همین دستگاه ذخیره می‌شود. اگر خالی باشد، رفتار قبلی (پروکسی
+//   Supabase) بدون هیچ تغییری برقرار است. فرمت ذخیره: رشتهٔ سادهٔ URL (سازگار با
+//   نسخه‌های بعدی: اگر JSON با کلید url باشد هم خوانده می‌شود).
+const UNFILTER_RELAY_KEY = 'yadavar_unfilter_relay_v1';
+function unfilterRelayGet() {
+    try {
+        const raw = localStorage.getItem(UNFILTER_RELAY_KEY) || '';
+        if (!raw) return '';
+        let v = raw;
+        if (raw.charAt(0) === '{') { try { const j = JSON.parse(raw); if (j && typeof j === 'object') v = j.url || ''; } catch (_e) {} }
+        return unfilterRelayNormalize(v);
+    } catch (e) { return ''; }
+}
+function unfilterRelayNormalize(u) {
+    let v = String(u === undefined || u === null ? '' : u).trim();
+    if (!v) return '';
+    if (!/^https?:\/\//i.test(v)) v = 'https://' + v.replace(/^\/+/, '');
+    // 🔧 v289.136fix: فاصله/تب/خط جدید داخل آدرس رد می‌شود (URL مرورگر «not a url» را
+    //   به‌جای خطا به شکل عجیب می‌پذیرد)؛ توکن یا مسیر باید درصد-کد شده باشد.
+    if (/\s/.test(v)) return '';
+    try {
+        const x = new URL(v);
+        if (!/^https?:$/.test(x.protocol) || !x.hostname) return '';
+        return v;
+    } catch (e) { return ''; }
+}
+function unfilterRelayActive() { return !!unfilterRelayGet(); }
+// ساخت آدرس پروکسی با حفظ پارامترهای موجود آدرس سرور (مثلاً ?token=...).
+//   base?url=<encoded> یا base?q=<encoded>؛ اگر base از قبل url= داشت دست نمی‌خورد.
+function unfilterBuildProxyUrl(base, targetUrl, searchQuery) {
+    const b = String(base || '');
+    if (!b) return '';
+    if (/[?&]url=/.test(b)) return b;
+    const sep = b.indexOf('?') >= 0 ? '&' : '?';
+    if (targetUrl) return b + sep + 'url=' + encodeURIComponent(String(targetUrl));
+    return b + sep + 'q=' + encodeURIComponent(String(searchQuery || ''));
+}
+// استخراج «پایهٔ پروکسی» از یک آدرس کامل (برای ناوبری‌های postMessage) با حفظ پارامترهای
+//   پیکربندی سرور شخصی مثل token؛ فقط url/q/apikey/پارامتر ping حذف می‌شوند.
+function unfilterBaseFromProxyUrl(u) {
+    try {
+        const x = new URL(String(u), location.href);
+        ['url', 'q', 'apikey', '_yadavar_ping'].forEach(function(k) { x.searchParams.delete(k); });
+        const s = x.searchParams.toString();
+        return x.origin + x.pathname + (s ? ('?' + s) : '');
+    } catch (e) {
+        return String(u || '').split('?')[0];
+    }
+}
+function unfilterDefaultProxyUrl() {
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
     if (!url) return '';
     return url.replace(/\/$/, '') + '/functions/v1/' + resolveFnNameSync(UNFILTER_FN);
 }
+function unfilterProxyUrl() {
+    // 🔧 v289.136: اولویت با سرور شخصی کاربر (مستقل از تنظیمات Supabase).
+    const relay = unfilterRelayGet();
+    if (relay) return relay;
+    return unfilterDefaultProxyUrl();
+}
 // نسخهٔ async: قبل از استفادهٔ اول، نام واقعی را resolve کن.
 async function unfilterProxyUrlAsync() {
+    const relay = unfilterRelayGet();
+    if (relay) return relay;
     const st = (typeof netSettings === 'function' && netSettings()) || null;
     const url = (st && st.url) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.url : '');
     if (!url) return '';
     const fn = await resolveFnName(UNFILTER_FN);
     return url.replace(/\/$/, '') + '/functions/v1/' + fn;
+}
+// ─── UI سرور شخصی (ردیف «⚡ سرور شخصی» در مودال مرور) ───
+function unfilterRelayRenderUi() {
+    const relay = unfilterRelayGet();
+    const inp = document.getElementById('unfilterRelayUrl');
+    if (inp && document.activeElement !== inp) inp.value = relay || '';
+    const sb = document.getElementById('unfilterRelaySaveBtn');
+    if (sb) { sb.classList.toggle('relay-on', !!relay); sb.textContent = relay ? '✅ سرور شخصی فعال' : 'ذخیره و تست'; }
+    const info = document.getElementById('unfilterServerInfo');
+    const proxy = unfilterProxyUrl();
+    if (info) {
+        info.textContent = relay ? ('⚡ ' + proxy.replace(/^https?:\/\//, '')) : (proxy ? proxy.replace(/^https?:\/\//, '') : 'سرور تنظیم نشده');
+        info.title = proxy || '';
+    }
+}
+function unfilterSaveRelay() {
+    const inp = document.getElementById('unfilterRelayUrl');
+    const raw = inp ? String(inp.value || '').trim() : '';
+    if (!raw) { unfilterClearRelay(); return; }
+    const norm = unfilterRelayNormalize(raw);
+    if (!norm) { showToast('آدرس سرور شخصی نامعتبر است (مثلاً https://my-relay.deno.dev)'); return; }
+    try { localStorage.setItem(UNFILTER_RELAY_KEY, norm); } catch (e) {}
+    // تاریخچهٔ آدرس‌ها با پایهٔ قبلی بی‌اعتبار است → پاک شود.
+    _unfilterHistory = []; _unfilterHistIdx = -1; _unfilterCurrentProxyUrl = ''; _unfilterProxyBase = '';
+    const frame = document.getElementById('unfilterFrame');
+    if (frame) { try { frame.src = 'about:blank'; } catch (e) {} try { frame.removeAttribute('srcdoc'); } catch (e) {} try { frame.srcdoc = unfilterWelcomeHtml(); } catch (e) {} }
+    const cur = document.getElementById('unfilterCurUrl'); if (cur) { cur.textContent = '—'; cur.title = ''; }
+    unfilterRelayRenderUi();
+    showToast('✅ سرور شخصی ذخیره شد — در حال تست اتصال...');
+    unfilterCheckProxy();
+}
+function unfilterClearRelay() {
+    try { localStorage.removeItem(UNFILTER_RELAY_KEY); } catch (e) {}
+    _unfilterHistory = []; _unfilterHistIdx = -1; _unfilterCurrentProxyUrl = ''; _unfilterProxyBase = '';
+    const inp = document.getElementById('unfilterRelayUrl'); if (inp) inp.value = '';
+    unfilterRelayRenderUi();
+    if (unfilterDefaultProxyUrl()) { showToast('به سرور پیش‌فرض Supabase برگشت'); unfilterCheckProxy(); }
+    else { showToast('سرور شخصی پاک شد؛ سرور پیش‌فرض Supabase تنظیم نشده است'); }
+}
+function unfilterShowRelayHelp() {
+    const ov = document.getElementById('unfilterRelayHelpOverlay');
+    if (ov) ov.classList.add('active');
+}
+function closeUnfilterRelayHelp() {
+    const ov = document.getElementById('unfilterRelayHelpOverlay');
+    if (ov) ov.classList.remove('active');
 }
 // تاریخچهٔ ساده برای دکمهٔ برگشت.
 let _unfilterHistory = [];
@@ -47429,7 +47531,11 @@ function unfilterPostToFrame(msg) {
 function unfilterHttpErrorMsg(status, detail) {
     const extra = detail ? (' — ' + detail) : '';
     if (status === 401 || status === 403) return '❌ سرور پاسخ ' + status + ' داد (دسترسی رد شد). اگر تابع با Verify JWT روشن است، آن را خاموش کنید یا با --no-verify-jwt دیپلوی کنید.' + extra;
-    if (status === 404) return '❌ تابع «' + resolveFnNameSync(UNFILTER_FN) + '» روی سرور پیدا نشد. یک بار دستور «supabase functions deploy proxy --no-verify-jwt» را اجرا کنید.' + extra;
+    if (status === 404) {
+        // 🔧 v289.136: پیام ۴۰۴ متناسب با سرور فعال (شخصی یا پیش‌فرض Supabase).
+        if (unfilterRelayActive()) return '❌ مسیر سرور شخصی پیدا نشد (HTTP 404). آدرس ردیف «⚡ سرور شخصی» را بررسی کنید (باید به همان جایی برسد که edge-function-proxy.ts را اجرا کرده‌اید) یا «پیش‌فرض» را بزنید.' + extra;
+        return '❌ تابع «' + resolveFnNameSync(UNFILTER_FN) + '» روی سرور پیدا نشد. یک بار دستور «supabase functions deploy proxy --no-verify-jwt» را اجرا کنید.' + extra;
+    }
     if (status === 413) return '❌ پاسخ سایت خیلی بزرگ است (>۱۰MB).' + extra;
     if (status === 504) return '❌ سایت مقصد در ۳۰ ثانیه پاسخ نداد (timeout).' + extra;
     if (status >= 500) return '❌ خطای سرور (' + status + '). چند لحظه بعد دوباره تلاش کنید؛ اگر تکرار شد Edge Function proxy را دوباره deploy کنید.' + extra;
@@ -47460,7 +47566,10 @@ async function unfilterFetchProxy(url, init) {
     const attempts = [];
     if (cookieHdr) attempts.push({ cookie: true, key: false });
     attempts.push({ cookie: false, key: false });
-    if (key) {
+    // 🔧 v289.136: برای سرور شخصی هدر apikey (مخصوص Supabase) فرستاده نمی‌شود؛
+    //   چون preflight ناشناخته باعث رد شدن درخواست در CORS سرور شخصی می‌شود.
+    const isCustomRelay = unfilterRelayActive();
+    if (key && !isCustomRelay) {
         attempts.push({ cookie: false, key: true });
         if (cookieHdr) attempts.push({ cookie: true, key: true });
     }
@@ -47490,7 +47599,7 @@ function unfilterOnPageMessage(e) {
         const base = _unfilterProxyBase;
         const target = String(d.displayUrl || '');
         if (!base || !/^https?:\/\//i.test(target)) return;
-        unfilterLoad(base + '?url=' + encodeURIComponent(target), target, { push: true });
+        unfilterLoad(unfilterBuildProxyUrl(base, target), target, { push: true });
         return;
     }
     if (d.type === 'submit') { unfilterSubmitFromPage(d); return; }
@@ -47530,7 +47639,7 @@ async function unfilterSubmitFromPage(d) {
     if (!base) base = await unfilterProxyUrlAsync();
     if (!base) { unfilterSetStatus('❌ آدرس سرور پروکسی مشخص نیست (شبکه را وصل کنید).', 'err'); return; }
     _unfilterProxyBase = base;
-    unfilterLoad(base + '?url=' + encodeURIComponent(action), action, {
+    unfilterLoad(unfilterBuildProxyUrl(base, action), action, {
         push: true, method: 'POST', body: String(d.body || ''),
         contentType: d.contentType || 'application/x-www-form-urlencoded'
     });
@@ -47575,13 +47684,14 @@ function unfilterWelcomeHtml() {
         + '.tip{margin-top:14px;padding:9px 11px;border-radius:11px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:11.5px;line-height:1.9}'
         + '.ok{margin-top:10px;font-size:11px;color:#64748b;line-height:1.8}</style></head><body><div class="card">' +
         '<div class="ico">🛡️</div><h1>از سرور خودت به هر سایتی وصل شو</h1>' +
-        '<p class="sub">این مرورگر هیچ درخواستی را مستقیم به سایت مقصد نمی‌فرستد؛ همه‌چیز از Edge Function <code>proxy</code> روی سرور Supabase خودت عبور می‌کند.</p>' +
+        '<p class="sub">این مرورگر هیچ درخواستی را مستقیم به سایت مقصد نمی‌فرستد؛ همه‌چیز از سرور واسط (Edge Function <code>proxy</code> روی Supabase یا <b>سرور شخصی خودت</b>) عبور می‌کند.</p>' +
         '<ol>' +
         '<li>آدرس سایت را در نوار بالا بنویس (مثلاً <code>fa.wikipedia.org</code> یا <code>github.com</code>) و «رفتن» را بزن.</li>' +
         '<li>اگر عبارت معمولی بنویسی، جستجوی وب از سرور تو انجام می‌شود.</li>' +
         '<li>لینک‌ها، فرم‌ها، عکس‌ها، فونت‌ها و کوکی‌های نشست از مسیر سرور تو می‌روند.</li>' +
         '<li>اگر صفحه‌ای داخل پنل کامل باز نشد، «↗ تب جدید» را بزن.</li>' +
         '</ol>' +
+        '<div class="tip">⚡ برای سرعت بیشتر و دسترسی همیشگی و بدون قطعی/فیلتر، در ردیف «⚡ سرور شخصی» آدرس سرور خودت را بگذار (دکمهٔ «راهنما» مراحل Deno Deploy یا VPS را نشان می‌دهد). خالی بودن آن یعنی همان سرور پیش‌فرض Supabase.</div>' +
         '<div class="tip">سایت‌هایی که ورود اجباری با حساب گوگل/سرویس‌های ضدربات دارند ممکن است داخل پنل کامل کار نکنند؛ برای بقیهٔ سایت‌ها این مسیر مستقیماً از سرور خودت رد می‌شود.</div>' +
         '<div class="ok">وضعیت اتصال به سرور در بالای پنل نمایش داده می‌شود؛ با باز کردن پنل به‌صورت خودکار تست می‌شود.</div>' +
         '</div></body></html>';
@@ -47610,9 +47720,10 @@ function openUnfilterBrowser() {
     navPush({ view: 'modal', type: 'unfilterBrowser' });
     trackModalOpen('unfilterBrowser');
     unfilterOpenShortcuts();
+    // 🔧 v289.136: نمایش/به‌روزرسانی ردیف سرور شخصی + خط «سرور:» پایین پنل.
+    unfilterRelayRenderUi();
     const proxy = unfilterProxyUrl();
-    const info = document.getElementById('unfilterServerInfo');
-    if (info) { info.textContent = proxy ? proxy.replace(/^https?:\/\//, '') : 'سرور تنظیم نشده'; info.title = proxy || ''; }
+    const isOwnRelay = unfilterRelayActive();
     const frame = document.getElementById('unfilterFrame');
     if (frame && !frame.getAttribute('srcdoc') && (!frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank')) {
         try { frame.setAttribute('sandbox', 'allow-scripts'); } catch (e) {}
@@ -47621,9 +47732,11 @@ function openUnfilterBrowser() {
     if (!proxy) {
         const badge = document.getElementById('unfilterServerBadge');
         if (badge) { badge.textContent = '⚠️ سرور تنظیم نشده'; badge.className = 'unfilter-badge warn'; }
-        unfilterSetStatus('⚠️ ابتدا شبکه را وصل کنید (دکمهٔ 🌐 سروری / تنظیمات اتصال).', 'warn');
+        unfilterSetStatus('⚠️ ابتدا شبکه را وصل کنید (دکمهٔ 🌐 سروری / تنظیمات اتصال) یا در ردیف «⚡ سرور شخصی» آدرس سرور خودتان را وارد کنید.', 'warn');
     } else {
-        unfilterSetStatus('آدرس سایت را بنویس و «رفتن» را بزن؛ یا عبارت جستجو وارد کن. همه‌چیز از سرور خودت رد می‌شود.', '');
+        unfilterSetStatus(isOwnRelay
+            ? '⚡ سرور شخصی فعال است — آدرس سایت را بنویس و «رفتن» را بزن (یا عبارت جستجو). همه‌چیز از سرور شخصی خودت رد می‌شود.'
+            : 'آدرس سایت را بنویس و «رفتن» را بزن؛ یا عبارت جستجو وارد کن. همه‌چیز از سرور خودت رد می‌شود. برای سرعت بیشتر می‌توانی «⚡ سرور شخصی» را هم تنظیم کنی.', '');
         unfilterCheckProxy();
     }
     const zlabel = document.getElementById('unfilterZoomLabel');
@@ -47673,12 +47786,9 @@ async function unfilterGo() {
         return;
     }
     _unfilterProxyBase = proxy;
-    let full;
-    if (norm.url) {
-        full = proxy + '?url=' + encodeURIComponent(norm.url);
-    } else {
-        full = proxy + '?q=' + encodeURIComponent(norm.search);
-    }
+    // 🔧 v289.136: ساخت آدرس با unfilterBuildProxyUrl تا سرور شخصیِ دارای پارامتر
+    //   (مثل https://relay.example.com/?token=...) درست کار کند.
+    const full = norm.url ? unfilterBuildProxyUrl(proxy, norm.url) : unfilterBuildProxyUrl(proxy, '', norm.search);
     unfilterLoad(full, norm.url || norm.search, { push: true });
 }
 function unfilterOpenShortcut(u, q) {
@@ -47712,7 +47822,8 @@ async function unfilterLoad(proxyUrl, displayUrl, opts) {
     // 🔧 v289.21 (حفظ‌شده): URL پروکسی برای دکمهٔ «تب جدید».
     _unfilterCurrentProxyUrl = proxyUrl;
     // 🔧 v289.133: پایهٔ پروکسی برای ناوبری‌های postMessage از داخل runtime.
-    try { _unfilterProxyBase = String(proxyUrl).split('?')[0]; } catch (e) {}
+    // 🔧 v289.136: با حفظ پارامترهای سرور شخصی (توکن) — فقط url/q حذف می‌شوند.
+    try { _unfilterProxyBase = unfilterBaseFromProxyUrl(proxyUrl); } catch (e) { _unfilterProxyBase = String(proxyUrl).split('?')[0]; }
     // میزبان مقصد برای فرستادن کوکی‌جار
     let reqHost = '';
     try {
@@ -47731,7 +47842,10 @@ async function unfilterLoad(proxyUrl, displayUrl, opts) {
         });
     } catch (e) {
         if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
-        unfilterSetStatus('❌ اتصال به سرور شما برقرار نشد: ' + ((e && e.message) ? e.message : 'خطای شبکه') + ' — اتصال اینترنت و آدرس Supabase را در تنظیمات شبکه چک کنید.', 'err');
+        unfilterSetStatus('❌ اتصال به سرور شما برقرار نشد: ' + ((e && e.message) ? e.message : 'خطای شبکه')
+            + (unfilterRelayActive()
+                ? ' — اتصال اینترنت و آدرس «⚡ سرور شخصی» را چک کنید (یا «پیش‌فرض» را بزنید).'
+                : ' — اتصال اینترنت و آدرس Supabase را در تنظیمات شبکه چک کنید.'), 'err');
         return;
     }
     if (!resp.ok) {
@@ -47789,9 +47903,13 @@ async function unfilterLoad(proxyUrl, displayUrl, opts) {
     cur.textContent = finalUrl || initialDisplay;
     cur.title = finalUrl || initialDisplay;
     frame.srcdoc = html;
+    // 🔧 v289.136: پیام پایانی متناسب با سرور شخصی/پیش‌فرض.
+    const ownRelayNow = unfilterRelayActive();
     unfilterSetStatus(isNewProxy
-        ? '✅ بارگذاری شد — اگر صفحه خالی یا ناقص بود «↗ تب جدید» را بزنید. (لینک‌ها، فرم‌ها و کوکی‌ها از سرور شما عبور می‌کنند)'
-        : '⚠️ بارگذاری شد، ولی سرور شما نسخهٔ قدیمی proxy را دارد؛ برای پشتیبانی کامل (عکس/ویدیو/فرم/کوکی) یک بار proxy را دوباره deploy کنید.',
+        ? ('✅ بارگذاری شد' + (ownRelayNow ? ' از سرور شخصی ⚡' : '') + ' — اگر صفحه خالی یا ناقص بود «↗ تب جدید» را بزنید. (لینک‌ها، فرم‌ها و کوکی‌ها از سرور شما عبور می‌کنند)')
+        : (ownRelayNow
+            ? '⚠️ بارگذاری شد، ولی سرور شخصی هدر X-Proxy-Version نداد؛ مطمئن شوید همین edge-function-proxy.ts (نسخهٔ v289.135+) روی آن اجرا شده است (نه پروکسی خام). اگر صفحه ناقص بود «پیش‌فرض» را بزنید.'
+            : '⚠️ بارگذاری شد، ولی سرور شما نسخهٔ قدیمی proxy را دارد؛ برای پشتیبانی کامل (عکس/ویدیو/فرم/کوکی) یک بار proxy را دوباره deploy کنید.'),
         isNewProxy ? 'ok' : 'warn');
     // 🔧 v289.8 (حفظ‌شده): اعمال zoom فعلی روی محتوای تازه‌بارگذاری‌شده.
     setTimeout(function() {
@@ -47818,7 +47936,8 @@ function unfilterOpenInNewTab() {
         try { const st = (typeof netSettings === 'function' && netSettings()) || null; return (st && st.key) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.key : ''); } catch (e) { return ''; }
     })();
     let url = target;
-    if (key) {
+    // 🔧 v289.136: هدر/پارامتر apikey مخصوص Supabase است؛ برای سرور شخصی اضافه نمی‌شود.
+    if (key && !unfilterRelayActive()) {
         const sep = url.indexOf('?') >= 0 ? '&' : '?';
         url = url + sep + 'apikey=' + encodeURIComponent(key);
     }
@@ -47853,34 +47972,57 @@ async function unfilterCheckProxy() {
         badge.className = 'unfilter-badge warn';
         return false;
     }
+    // 🔧 v289.136: تشخیص سرور شخصی در تست اتصال و پیام‌ها.
+    const ownRelay = unfilterRelayActive();
+    const ownHost = (function() { try { return new URL(proxy).host; } catch (e) { return proxy.replace(/^https?:\/\//, ''); } })();
     const info = document.getElementById('unfilterServerInfo');
-    if (info) { info.textContent = proxy.replace(/^https?:\/\//, ''); info.title = proxy; }
+    if (info) { info.textContent = (ownRelay ? '⚡ ' : '') + proxy.replace(/^https?:\/\//, ''); info.title = proxy; }
     const xi = proxy.indexOf('/functions/v1/');
-    const fnLabel = xi >= 0 ? proxy.slice(xi + '/functions/v1/'.length) : UNFILTER_FN;
-    badge.textContent = '⏳ بررسی اتصال به سرور...';
+    const fnLabel = ownRelay ? ('سرور شخصی ' + ownHost) : (xi >= 0 ? proxy.slice(xi + '/functions/v1/'.length) : UNFILTER_FN);
+    badge.textContent = ownRelay ? '⏳ بررسی اتصال به سرور شخصی...' : '⏳ بررسی اتصال به سرور...';
     badge.className = 'unfilter-badge';
     const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
     const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch (e) {} }, 12000) : null;
-    const testUrl = proxy + '?url=' + encodeURIComponent('https://example.com/?_yadavar_ping=' + Date.now());
+    const testUrl = unfilterBuildProxyUrl(proxy, 'https://example.com/?_yadavar_ping=' + Date.now());
     try {
         const res = await unfilterFetchProxy(testUrl, { method: 'GET', signal: ctl ? ctl.signal : undefined });
         if (to) clearTimeout(to);
         const ver = (res.headers && res.headers.get) ? (res.headers.get('X-Proxy-Version') || '') : '';
         if (res.ok) {
             _unfilterProxyVersion = ver;
-            badge.textContent = ver
-                ? ('✅ سرور وصل است · ' + fnLabel + ' · ' + ver)
-                : ('✅ سرور وصل است · ' + fnLabel + ' (نسخهٔ قدیمی — redeploy لازم است)');
-            badge.className = ver ? 'unfilter-badge ok' : 'unfilter-badge warn';
+            if (ownRelay) {
+                badge.textContent = ver
+                    ? ('⚡ سرور شخصی وصل است · ' + ownHost + ' · ' + ver)
+                    : ('⚡ سرور شخصی وصل است · ' + ownHost + ' (هدر نسخه ندارد — مطمئن شوید edge-function-proxy.ts است)');
+                badge.className = ver ? 'unfilter-badge ok' : 'unfilter-badge warn';
+            } else {
+                badge.textContent = ver
+                    ? ('✅ سرور وصل است · ' + fnLabel + ' · ' + ver)
+                    : ('✅ سرور وصل است · ' + fnLabel + ' (نسخهٔ قدیمی — redeploy لازم است)');
+                badge.className = ver ? 'unfilter-badge ok' : 'unfilter-badge warn';
+            }
             return true;
         }
-        if (res.status === 404) { badge.textContent = '❌ تابع «' + fnLabel + '» روی سرور نیست — deploy کنید'; badge.className = 'unfilter-badge err'; }
-        else if (res.status === 401 || res.status === 403) { badge.textContent = '❌ سرور ' + res.status + ' داد — Verify JWT را خاموش کنید'; badge.className = 'unfilter-badge err'; }
-        else { badge.textContent = '❌ سرور خطا داد (' + res.status + ')'; badge.className = 'unfilter-badge err'; }
+        if (res.status === 404) {
+            badge.textContent = ownRelay
+                ? ('❌ مسیر سرور شخصی پیدا نشد (404) — آدرس را اصلاح کنید یا «پیش‌فرض» را بزنید')
+                : ('❌ تابع «' + fnLabel + '» روی سرور نیست — deploy کنید');
+            badge.className = 'unfilter-badge err';
+        } else if (res.status === 401 || res.status === 403) {
+            badge.textContent = ownRelay
+                ? ('❌ سرور شخصی ' + res.status + ' داد — دسترسی/توکن آدرس را بررسی کنید')
+                : ('❌ سرور ' + res.status + ' داد — Verify JWT را خاموش کنید');
+            badge.className = 'unfilter-badge err';
+        } else {
+            badge.textContent = (ownRelay ? '❌ سرور شخصی خطا داد (' : '❌ سرور خطا داد (') + res.status + ')';
+            badge.className = 'unfilter-badge err';
+        }
         return false;
     } catch (e) {
         if (to) clearTimeout(to);
-        badge.textContent = '❌ دسترسی به سرور برقرار نشد — اتصال/آدرس Supabase را چک کنید';
+        badge.textContent = ownRelay
+            ? '❌ به سرور شخصی وصل نشد — آدرس/HTTPS را چک کنید یا «پیش‌فرض» را بزنید'
+            : '❌ دسترسی به سرور برقرار نشد — اتصال/آدرس Supabase را چک کنید';
         badge.className = 'unfilter-badge err';
         return false;
     }
