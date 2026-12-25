@@ -13909,6 +13909,24 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   دریافت خودکار رویدادهای تازه بعد از حذف مثل قبل کار می‌کند.
 //   ⚠️ Edge Function تغییر نکرد (FN_VERSION همان v289.129)؛ redeploy قبلی ev-sync
 //      و Secret «SUPABASE_SERVICE_ROLE_KEY» همچنان لازم است. SQL جدید لازم نیست.
+// ✨ v289.132-2026-12-25 — بازطراحی «مجله خبری» (۳ الزام کاربر):
+//   «اخبار جهانی فقط از خبرگزاری‌های خارجی فارسی‌زبان (مثل بی‌بی‌سی فارسی) بدون
+//   ترجمه؛ اخبار ایران فقط خبرهایی که در ≥۳ خبرگزاری/سایت آمده‌اند و کامل‌ترین
+//   خبر خوشه نمایش داده شود؛ موضوع‌بندی سخت‌گیرانه (انتخاب سینما فقط سینما)».
+//   • منابع: ۲۰ خبرگزاری ایرانی + ۶ خبرگزاری خارجی فارسی‌زبان (۱۳ فید)؛ همهٔ
+//     فیدهای انگلیسی و ترجمهٔ MyMemory/Google از کلاینت و edge news حذف شد.
+//   • خوشه‌بندی عنوان (شباهت واژگانی): ایران فقط خوشه‌های ≥۳ منبع متمایز؛
+//     نمایندهٔ هر خوشه «کامل‌ترین» خبر (بیشترین خلاصه+عنوان+لینک) است.
+//   • طبقه‌بندی موضوعی فشردهٔ فارسی (۱۴ موضوع) با یک موضوع اصلی برای هر خبر؛
+//     scope (ایران/جهان) جدا از موضوع. پیش‌فرض: ['iran','world'] (همه موضوعات)
+//     + مهاجرت از پیش‌فرض قدیمی ['iran','world','political'].
+//   • فیلتر سخت‌گیرانه در کش/نتایج سرور (newsMagPassesFilter) + بازتولید موضوع
+//     از متن در کلاینت/سرور؛ کش به yadavar_news_mag_cache_v2 ارتقا یافت.
+//   • Edge Function «news»: نسخهٔ v289.132-news — upsert اول و بعد پاکسازی
+//     pub_ts/fetched_at/ویکی‌پدیا؛ get با بازتولید موضوع و رد ایران تک‌منبعی و
+//     ردیف غیرفارسی/بولتن. ⚠️ نیاز به redeploy دستی Edge Function «news» با
+//     Secret «SUPABASE_SERVICE_ROLE_KEY» (SQL جدید لازم نیست).
+// ════════════════════════════════════════════════════════════════════
 // ✨ v289.131-2026-12-25 — ۱ اصلاح کاربر («کلید حذف همهٔ تسک‌های گروه‌های رویدادها و
 //   فیلم و سریال در واقع باید آپدیت مجدد از سرور باشد؛ همهٔ موارد قبلی حتی
 //   انجام‌شده‌ها بمانند و فقط موارد تازه بدون تکرار اضافه شوند؛ یک کلید جدید هم
@@ -13932,7 +13950,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیاز به redeploy دستی Edge Function «ev-sync» (نسخهٔ v289.131) + Secret
 //      SUPABASE_SERVICE_ROLE_KEY. SQL جدید لازم نیست.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.131-2026-12-25-refresh-server-keep-archives-reset-key';
+const APP_VERSION = 'v289.132-2026-12-25-news-world-fa-iran-3src-strict-topics';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -44694,124 +44712,248 @@ function closeMoviesPanel() {
 //   استفاده می‌کنیم: api.rss2json.com (رایگان، CORS باز) و allorigins.win
 //   (fallback عمومی). کش ۳۰ دقیقه‌ای در localStorage.
 // ════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.132 — بازطراحی مجله خبری (الزام کاربر):
+//   ۱) اخبار جهان فقط از خبرگزاری‌های خارجی فارسی‌زبان (بی‌بی‌سی فارسی، دویچه
+//      وله فارسی، صدای آمریکا، رادیو فردا، ایران اینترنشنال، ایندیپندنت فارسی)
+//      — بدون فید انگلیسی و بدون ترجمه (MyMemory/Google حذف شد).
+//   ۲) اخبار ایران فقط خبرهایی که موضوعشان در ≥۳ خبرگزاری/سایت ایرانی آمده
+//      باشد (خوشه‌بندی عنوان با شباهت واژگانی + منابع متمایز). نمایندهٔ هر
+//      خوشه «کامل‌ترین» خبر (بیشترین خلاصه+عنوان+لینک) است.
+//   ۳) موضوع‌بندی سخت‌گیرانه: هر خبر یک موضوع اصلی دارد (طبقه‌بندی واژه‌کلیدی
+//      عنوان+خلاصه). انتخاب «سینما» فقط خبر سینمایی نشان می‌دهد. scope
+//      (ایران/جهان) جدا از موضوع است. پیش‌فرض: ایران + جهان (همهٔ موضوعات).
+//   ۴) کش v2 برای دورزدن کش قدیمی با cats اشتباه. فیلتر سخت‌گیرانه روی نتیجهٔ
+//      سرور (حتی سرور قدیم) هم دوباره اعمال و موضوع از متن بازتولید می‌شود.
+// ════════════════════════════════════════════════════════════════════
 const NEWS_MAG_KEY = 'yadavar_news_mag_v1';
-const NEWS_MAG_CACHE_KEY = 'yadavar_news_mag_cache_v1';
+const NEWS_MAG_CACHE_KEY = 'yadavar_news_mag_cache_v2';
 const NEWS_MAG_CACHE_MS = 30 * 60 * 1000; // ۳۰ دقیقه
+const NEWS_SCOPE_IDS = ['iran', 'world'];
+const NEWS_DEFAULT_SELECTED = ['iran', 'world'];
 
-// دسته‌بندی‌های خبری — هر دسته چند منبع RSS فارسی دارد
-// 🔧 v289.61: منابع کلاینت fallback هم گسترش یافت (مثل FEEDS سرور).
-// 🔧 v289.82 (الزام کاربر: «ویکی‌پدیا را از منابع سرچ اخبار حذف کن» +
-//   «خودت را جای من بگذار و واقعی تستش کن»):
-//   🔁 تست زنده همهٔ فیدها انجام شد. فیدهای زیر 404/403/timeout شدند و حذف شدند:
-//   • isna.ir/rss/political و همهٔ دسته‌های ایسنا (فقط /rss اصلی کار می‌کند)
-//   • irna.ir/rss/political (فقط /rss اصلی)
-//   • yjc.ir/rss (404)
-//   • mehrnews.com/rss/<url-encoded> (همه 404 — فقط /rss اصلی کار می‌کند)
-//   • financialtribune.com/rss (۰ آیتم)
-//   • feeds.content.dowjones.io/public/rss/RDJMarketsMain (404)
-//   • feeds.washingtonpost.com/rss/world و /sports (timeout)
-//   • espn.com/espn/rss/rss (403)
-//   جایگزین: همهٔ دسته‌های ایسنا/مهر از فید اصلی /rss می‌آیند (cat توی edge function
-//   اعمال می‌شود). کلاینت فقط فید را fetch می‌کند، پس تکرار فید اصلی در چند دسته
-//   اشکالی ندارد — rss2json همهٔ آیتم‌ها را می‌دهد و کلاینت بر اساس کلمات کلیدی
-//   فیلتر نمی‌کند.
+// منابع مشترک کلاینت/سرور — همه فارسی و واقعی تست‌شده
+const NEWS_FEEDS = [
+    { url: 'https://www.mehrnews.com/rss', source: 'مهر', scope: 'iran' },
+    { url: 'https://www.isna.ir/rss', source: 'ایسنا', scope: 'iran' },
+    { url: 'https://www.irna.ir/rss', source: 'ایرنا', scope: 'iran' },
+    { url: 'https://www.khabaronline.ir/rss', source: 'خبرآنلاین', scope: 'iran' },
+    { url: 'https://www.mashreghnews.ir/rss', source: 'مشرق', scope: 'iran' },
+    { url: 'https://www.ilna.news/feeds', source: 'ایلنا', scope: 'iran' },
+    { url: 'https://www.etemadonline.com/feed', source: 'اعتماد', scope: 'iran' },
+    { url: 'https://www.donya-e-eqtesad.com/rss', source: 'دنیای اقتصاد', scope: 'iran' },
+    { url: 'https://www.zoomg.ir/feed/', source: 'زومجی', scope: 'iran' },
+    { url: 'https://www.digiato.com/feed/', source: 'دیجیاتو', scope: 'iran' },
+    { url: 'https://www.hamshahrionline.ir/rss', source: 'همشهری آنلاین', scope: 'iran' },
+    { url: 'https://www.tabnak.ir/fa/rss', source: 'تابناک', scope: 'iran' },
+    { url: 'https://www.imna.ir/fa/rss', source: 'ایمنا', scope: 'iran' },
+    { url: 'https://www.khabarfoori.com/fa/rss', source: 'خبرفوری', scope: 'iran' },
+    { url: 'https://www.sharghdaily.com/fa/rss', source: 'شرق', scope: 'iran' },
+    { url: 'https://www.eghtesadonline.com/rss', source: 'اقتصاد آنلاین', scope: 'iran' },
+    { url: 'https://www.tejaratnews.com/feed', source: 'تجارت‌نیوز', scope: 'iran' },
+    { url: 'https://www.varzesh3.com/rss/all', source: 'ورزش سه', scope: 'iran' },
+    { url: 'https://www.tarafdari.com/rss.xml', source: 'طرفداری', scope: 'iran' },
+    { url: 'https://www.filmnews.ir/feed/', source: 'فیلم‌نیوز', scope: 'iran' },
+    { url: 'https://feeds.bbci.co.uk/persian/rss.xml', source: 'بی‌بی‌سی فارسی', scope: 'world' },
+    { url: 'https://rss.dw.com/xml/rss-per-all_volltext', source: 'دویچه وله فارسی', scope: 'world' },
+    { url: 'https://rss.dw.com/xml/rss-per_politik_volltext', source: 'دویچه وله فارسی', scope: 'world' },
+    { url: 'https://rss.dw.com/xml/rss-per_wirtschaft_volltext', source: 'دویچه وله فارسی', scope: 'world' },
+    { url: 'https://rss.dw.com/xml/rss-per-iran_volltext', source: 'دویچه وله فارسی', scope: 'world' },
+    { url: 'https://ir.voanews.com/api/zuiypl-vomx-tpeggtm', source: 'صدای آمریکا', scope: 'world' },
+    { url: 'https://ir.voanews.com/api/zqupml-vomx-tpeiiy_', source: 'صدای آمریکا', scope: 'world' },
+    { url: 'https://ir.voanews.com/api/zbtpil-vomx-tpeqiyp', source: 'صدای آمریکا', scope: 'world' },
+    { url: 'https://ir.voanews.com/api/zpkpyl-vomx-tpe_pyy', source: 'صدای آمریکا', scope: 'world' },
+    { url: 'https://www.radiofarda.com/api/epiqq', source: 'رادیو فردا', scope: 'world' },
+    { url: 'https://www.radiofarda.com/api/', source: 'رادیو فردا', scope: 'world' },
+    { url: 'https://www.iranintl.com/feed', source: 'ایران اینترنشنال', scope: 'world' },
+    { url: 'https://www.independentpersian.com/rss.xml', source: 'ایندیپندنت فارسی', scope: 'world' }
+];
+
+// دسته‌بندی‌ها: iran/world = scope (محدوده)، بقیه = موضوع
 const NEWS_CATEGORIES = {
-    political:   { label: 'سیاسی',          icon: '🏛️', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://www.irna.ir/rss', 'https://feeds.bbci.co.uk/persian/rss.xml',
-        'https://feeds.bbci.co.uk/news/world/rss.xml', 'https://rss.politico.com/politics-news.xml'
-    ]},
-    economic:    { label: 'اقتصادی',         icon: '💰', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://www.donya-e-eqtesad.com/rss',
-        'https://feeds.bbci.co.uk/news/business/rss.xml',
-        'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
-        'https://www.economist.com/finance-and-economics/rss.xml'
-    ]},
-    sports:      { label: 'ورزشی',           icon: '⚽', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://feeds.bbci.co.uk/sport/rss.xml',
-        'https://www.skysports.com/rss/12040'
-    ]},
-    cinema:      { label: 'سینما',           icon: '🎬', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://www.variety.com/feed/', 'https://www.hollywoodreporter.com/feed/',
-        'https://rss.nytimes.com/services/xml/rss/nyt/Movies.xml', 'https://www.tmz.com/rss.xml'
-    ]},
-    theater:     { label: 'تئاتر',           icon: '🎭', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss'
-    ]},
-    music:       { label: 'موسیقی',          icon: '🎵', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://www.billboard.com/feed/', 'https://www.rollingstone.com/feed/'
-    ]},
-    iran:        { label: 'ایران',           icon: '🇮🇷', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://www.irna.ir/rss', 'https://www.khabaronline.ir/rss',
-        'https://www.mashreghnews.ir/rss',
-        'https://www.ilna.news/feeds', 'https://www.etemadonline.com/feed',
-        'https://www.tehrantimes.com/rss', 'https://feeds.bbci.co.uk/persian/rss.xml'
-    ]},
-    world:       { label: 'جهان',            icon: '🌍', feeds: [
-        'https://feeds.bbci.co.uk/news/world/rss.xml',
-        'https://rss.nytimes.com/services/xml/rss/nyt/World.xml',
-        'https://www.aljazeera.com/xml/rss/all.xml',
-        'https://feeds.feedburner.com/Reuters/worldNews',
-        'https://news.yahoo.com/rss/', 'https://feeds.nbcnews.com/nbcnews/public/news',
-        'https://www.economist.com/the-world-this-week/rss.xml'
-    ]},
-    forex:       { label: 'فارکس',           icon: '💱', feeds: [
-        'https://www.isna.ir/rss',
-        'https://www.investing.com/rss/news_25.rss',
-        'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml'
-    ]},
-    us_economy:  { label: 'اقتصاد آمریکا',   icon: '🇺🇸', feeds: [
-        'https://www.cnbc.com/id/10001147/device/rss/rss.html',
-        'https://feeds.bbci.co.uk/news/business/rss.xml',
-        'https://rss.nytimes.com/services/xml/rss/nyt/Business.xml',
-        'https://feeds.washingtonpost.com/rss/business'
-    ]},
-    technology:  { label: 'تکنولوژی',        icon: '💻', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://www.zoomg.ir/feed/', 'https://www.digiato.com/feed/',
-        'https://feeds.feedburner.com/TechCrunch/', 'https://www.theverge.com/rss/index.xml',
-        'https://www.wired.com/feed/rss', 'https://www.engadget.com/rss.xml',
-        'https://feeds.arstechnica.com/arstechnica/index', 'https://www.cnet.com/rss/news/',
-        'https://rss.nytimes.com/services/xml/rss/nyt/Technology.xml',
-        'https://feeds.bbci.co.uk/news/technology/rss.xml'
-    ]},
-    health:      { label: 'سلامت',           icon: '⚕️', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://rss.nytimes.com/services/xml/rss/nyt/Health.xml',
-        'https://feeds.bbci.co.uk/news/health/rss.xml'
-    ]},
-    science:     { label: 'علم',             icon: '🔬', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://www.sciencedaily.com/rss/all.xml', 'https://www.nature.com/nature.rss',
-        'https://rss.nytimes.com/services/xml/rss/nyt/Science.xml'
-    ]},
-    culture:     { label: 'فرهنگ و ادبیات',  icon: '📚', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss',
-        'https://feeds.washingtonpost.com/rss/lifestyle'
-    ]},
-    environment: { label: 'محیط زیست',      icon: '🌱', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss'
-    ]},
-    education:   { label: 'آموزش',           icon: '🎓', feeds: [
-        'https://www.mehrnews.com/rss', 'https://www.isna.ir/rss'
-    ]}
+    political:   { label: 'سیاسی',          icon: '🏛️' },
+    economic:    { label: 'اقتصادی',         icon: '💰' },
+    sports:      { label: 'ورزشی',           icon: '⚽' },
+    cinema:      { label: 'سینما',           icon: '🎬' },
+    theater:     { label: 'تئاتر',           icon: '🎭' },
+    music:       { label: 'موسیقی',          icon: '🎵' },
+    iran:        { label: 'ایران',           icon: '🇮🇷' },
+    world:       { label: 'جهان',            icon: '🌍' },
+    forex:       { label: 'فارکس',           icon: '💱' },
+    us_economy:  { label: 'اقتصاد آمریکا',   icon: '🇺🇸' },
+    technology:  { label: 'تکنولوژی',        icon: '💻' },
+    health:      { label: 'سلامت',           icon: '⚕️' },
+    science:     { label: 'علم',             icon: '🔬' },
+    culture:     { label: 'فرهنگ و ادبیات',  icon: '📚' },
+    environment: { label: 'محیط زیست',       icon: '🌱' },
+    education:   { label: 'آموزش',           icon: '🎓' }
 };
 
-// پیش‌فرض: ایران + جهانی + سیاسی فعال
+const NEWS_TOPIC_KEYWORDS = {
+  cinema: { s: 'سینما|فیلم سینمایی|فیلم کوتاه|فیلم مستند|فیلمنامه|اکران|باکس آفیس|گیشه|فیلمساز|کارگردان فیلم|کارگردان سینما|بازیگر سینما|بازیگر فیلم|بازیگران فیلم|بازیگران سریال|سریال|نمایش خانگی|اسکار|جشنواره فیلم|جشنواره فجر|هالیوود|بالیوود|نتفلیکس|پردیس سینمایی|هنر هفتم|خانه سینما|فیلمبرداری|جلوه‌های ویژه|فیلم ترسناک|فیلم کمدی|فیلم اکشن|انیمیشن سینمایی|فیلم جدید|فیلم تازه|قسمت جدید سریال|فصل پایانی سریال|مارول|اسپایدرمن|بتمن|سوپرمن|جوکر|بازی تاج و تخت|اسپیلبرگ|نولان|تارانتینو|اسکورسیزی|دی‌کاپریو|برد پیت|تام کروز|جانی دپ|دنزل|جولیا رابرتز|مریل استریپ|کیانو ریوز|مارگو رابی|زندیا|پدرو پاسکال|جنا اورتگا|دواین جانسون|گلدن گلوب|فرش قرمز|سریال ترکی|سریال کره‌ای|سریال آمریکایی|فیلم ایرانی|فیلم خارجی|نقد فیلم|معرفی فیلم|معرفی سریال', m: 'فیلم|سینمایی|اپیزود|بازیگری|کارگردانی|تهیه‌کننده|پرده نقره‌ای|ستاره هالیوود|اقتباس سینمایی|لوکیشن|سکانس|فیلمنامه‌نویس|فیلمسازی|فیلمسازان|سینماگر' },
+  theater: { s: 'تئاتر|نمایشنامه|کارگردان تئاتر|بازیگر تئاتر|جشنواره تئاتر|سالن تئاتر|نمایش خیابانی|نمایش موزیکال|هنرهای نمایشی|تالار وحدت|تالار مولوی|اجرای نمایش', m: 'نمایش‌نامه|صحنه نمایش|گروه نمایشی|پرده خوانی|نقالی' },
+  music: { s: 'موسیقی|موسیقی‌دان|آهنگساز|خواننده|آلبوم موسیقی|کنسرت|ارکستر|نوازنده|ترانه|ترانه‌سرا|جشنواره موسیقی|فستیوال موسیقی|گروه موسیقی|آهنگ جدید|قطعه موسیقی|موسیقی سنتی|موسیقی کلاسیک|جوایز گرمی|رولینگ استون|اسپاتیفای|تک‌آهنگ|کاور آهنگ', m: 'آهنگ|فیلارمونیک|اپرا|آلبوم جدید|آهنگسازان|خوانندگی' },
+  sports: { s: 'فوتبال|والیبال|بسکتبال|کشتی آزاد|کشتی فرنگی|تیم ملی کشتی|وزنه‌برداری|ورزش|ورزشی|ورزشکار|لیگ برتر|لیگ قهرمانان|جام جهانی|المپیک|پارالمپیک|دربی|استقلال|پرسپولیس|سپاهان|تراکتور|پیکان|گلزنی|گلزن|سرمربی|تیم ملی|فینال|نیمه‌نهایی|فدراسیون فوتبال|فیفا|یوفا|قهرمانی|دوومیدانی|تکواندو|جودو|هندبال|رئال مادرید|بارسلونا|منچستریونایتد|منچسترسیتی|لیورپول|بایرن مونیخ|چلسی|آرسنال|یوونتوس|اینترمیلان|پاری سن ژرمن|فولاد خوزستان|باشگاه استقلال|باشگاه پرسپولیس|هفته لیگ|جام حذفی|لیگ والیبال|لیگ بسکتبال|کاراته|اتلتیکو|بوندسلیگا|لالیگا|نساجی|گل‌گهر|گل گهر|ذوب‌آهن|ذوب آهن|چادرملو|گیتی‌پسند|سن‌ایچ|پنالتی|تورنمنت|فوتسال|نایب قهرمان', m: 'مربی|باشگاه|لیگ|مسابقات|شنا|تنیس|بوکس|بدنسازی|ورزشگاه|هواداران|بازیکن|بازیکنان|گلر|مهاجم|هافبک|مدافع|داور|کادر فنی|اردوی تیم|مدال|جام|برد|باخت|تساوی|صعود|سقوط|جدول|گل|ورزشکاران|قهرمان|رکورد|رکورددار|ملی‌پوش|ملی پوش' },
+  technology: { s: 'فناوری|تکنولوژی|هوش مصنوعی|موبایل|گوشی هوشمند|اپلیکیشن|نرم‌افزار|سخت‌افزار|رایانه|کامپیوتر|اینترنت|سایبری|هک|هکر|استارتاپ|ربات|روبات|تراشه|اسپیس‌ایکس|فضانورد|دیجیتال|سامسونگ|اپل|گوگل|مایکروسافت|متا|توییتر|اینستاگرام|واتساپ|تلگرام|فیسبوک|یوتیوب|تیک‌تاک|بلاکچین|متاورس|واقعیت مجازی|فناوری‌های|فضاپیما|پرتاب ماهواره|هوشمند|پلتفرم|رایانش|پردازشگر|سیستم عامل|اندروید|آیفون|لپ‌تاپ|تبلت|ایمیل|رمزنگاری|امنیت سایبری|هوش تجاری|گجت|رباتیک|داده‌های|هکرها|ربات‌ها|رباتهای|ربات‌های|کلاهبرداری سایبری', m: 'فناورانه|دیجیتالی|آنلاین|نرم‌افزاری|سخت‌افزاری|ماهواره|ماهواره‌ای|شبکه اجتماعی|شبکه‌های اجتماعی|کاربران|اپلیکیشن‌ها|برنامه‌نویس|کدنویسی' },
+  health: { s: 'سلامت|درمان|بیماری|دارو|واکسن|بیمارستان|پزشکی|پزشکان|پرستار|سرطان|دیابت|فشار خون|افسردگی|اضطراب|تغذیه|رژیم غذایی|چاقی|آنفلوآنزا|کرونا|کووید|اپیدمی|بهداشت|وزارت بهداشت|سازمان غذا و دارو|جراحی|عمل جراحی|روانپزشکی|روانشناسی|دندانپزشکی|بارداری|سلامت روان|سلامت کودکان|بیماران|بیمار|عفونت|ویروس|سرماخوردگی|میگرن|آلرژی|کم‌خوابی|چربی خون|کلسترول|پوکی استخوان|ام‌اس|ام اس|اوتیسم|آلزایمر|زخم معده|سکته|قلبی|عروقی|خودکشی|مسمومیت|مسموم|چشم‌پزشکی|چشم پزشکی|آپاندیس', m: 'پزشک|دارویی|درمانی|بهداشتی|کلینیک|مرکز درمانی|تجهیزات پزشکی|داروخانه|تزریق|دوز|علائم|پیشگیری|معاینه|سلامت جسمی|سلامت عمومی|سبک زندگی' },
+  science: { s: 'دانشمند|دانشمندان|پژوهشگر|پژوهشگران|پژوهش|آزمایشگاه|ناسا|سیاره|مریخ|کهکشان|ستاره‌شناس|فیزیک|شیمی|زیست‌شناسی|زمین‌شناسی|باستان‌شناسی|دایناسور|فسیل|ژنتیک|دی‌ان‌ای|DNA|گونه جدید|جایزه نوبل|نوبل|نجوم|اخترشناس|اخترفیزیک|ریاضی|ریاضیات|ابررایانه|کاوشگر|تلسکوپ|فضاپیما|ایستگاه فضایی|سیاهچاله|سیاه‌چاله|منظومه شمسی|مطالعه جدید|یافته‌های پژوهشی|مقاله علمی|مجله علمی|دانشگاه صنعتی|آزمایش‌های علمی|کشف علمی|اکتشاف', m: 'علمی|علم|تحقیقات|تحقیق|مطالعه|کشف|دانش|اکتشافات|داده‌های علمی|فناوری فضایی' },
+  culture: { s: 'فرهنگ و ارشاد|وزارت فرهنگ|ادبیات|کتابخوانی|رمان|شاعر|شعر|نویسنده|نویسندگان|انتشارات|نمایشگاه کتاب|هنرمند|نقاشی|مجسمه|عکاسی|خوشنویسی|میراث فرهنگی|موزه|گردشگری|صنایع دستی|معماری|هنرهای تجسمی|جشنواره ادبی|جایزه ادبی|ترجمه کتاب|کتاب جدید|کتابفروشی|نشر', m: 'فرهنگی|فرهنگ|کتاب|هنر|داستان|رمان‌نویس|شاعران|نقاش|خطاط|تاریخی|باستانی|آیین|سنتی|جشنواره فرهنگی|هفته کتاب' },
+  environment: { s: 'محیط زیست|زیست‌محیطی|آلودگی هوا|آلودگی|گرمایش زمین|تغییرات اقلیمی|اقلیم|خشکسالی|سیل|سیلاب|زلزله|زمین‌لرزه|آتش‌سوزی جنگل|جنگل|پسماند|زباله|بازیافت|بحران آب|کم‌آبی|دریاچه|تالاب|حیات وحش|انرژی تجدیدپذیر|انرژی خورشیدی|انرژی پاک|ریزگرد|گرد و غبار|آبخوان|فرونشست|سازمان محیط زیست|هوای پاک|هوای آلوده|بارش باران|بارش برف|بارش پراکنده|سامانه بارشی|هشدار هواشناسی|هواشناسی|دمای هوا|گرمای هوا|سرمای هوا|طوفان|گردباد|آتش‌سوزی|پارک ملی|منطقه حفاظت‌شده|کاهش بارندگی|تراز آب|پساب|تصفیه‌خانه|دود|گازهای گلخانه‌ای', m: 'طبیعت|محیطی|کوه|رودخانه|دریا|ساحل|هوا|باران|برف|باد|گرد و خاک|گونه‌های جانوری|گیاهان|فضای سبز|درخت|جنگل‌کاری|نهال|کاشت نهال' },
+  education: { s: 'آموزش و پرورش|آموزش عالی|دانش‌آموز|دانش‌آموزان|مدرسه|مدارس|کنکور|آزمون|امتحان|معلم|معلمان|دبیرستان|دبستان|پیش‌دبستانی|سوادآموزی|دانشجو|دانشجویان|دانشگاه آزاد|دانشگاه تهران|شهریه|بورسیه|تحصیل|فارغ‌التحصیل|المپیاد|برنامه درسی|کتب درسی|کلاس درس|بازگشایی مدارس|تعطیلی مدارس|نشریه دانشجویی|آزمون سراسری|آزمون مدارس|سازمان سنجش|سمت|آموزشکده|هنرستان|مقطع ابتدایی|مقطع متوسطه|رتبه‌های برتر کنکور|مشاور تحصیلی|هدایت تحصیلی', m: 'آموزش|آموزشی|تحصیلی|دانشگاهی|مدرسه‌ای|کلاس|درس|تدریس|یادگیری|استاد|هیئت علمی|دانشکده|پردیس|کتاب درسی|تربیت معلم' },
+  forex: { s: 'قیمت دلار|قیمت یورو|قیمت سکه|قیمت طلا|قیمت درهم|قیمت دینار|قیمت لیر|قیمت پوند|نرخ دلار|نرخ یورو|نرخ سکه|نرخ طلا|نرخ ارز|قیمت ارز|بازار ارز|بازار طلا|بازار سکه|دلار آزاد|دلار توافقی|دلار نیما|ارز توافقی|ارز ترجیحی|مرکز مبادله|تالار ارز|حباب سکه|حباب دلار|حباب طلا|سکه امامی|سکه بهار آزادی|ربع سکه|نیم سکه|تمام سکه|طلای آب‌شده|مثقال|انس جهانی|قیمت بیت‌کوین|قیمت بیت کوین|قیمت اتریوم|قیمت تتر|قیمت رمزارز|بازار رمزارز|ارز دیجیتال|ارزهای دیجیتال|صرافی رمزارز|دلار و یورو|طلا و سکه|سکه و طلا|قیمت دلار امروز|قیمت سکه امروز|قیمت طلا امروز|نرخ ارز مبادله‌ای|نرخ حواله|حواله دلار|درهم امارات|لیر ترکیه|دینار عراق', m: 'دلار|یورو|سکه|طلا|ارز|ارزی|رمزارز|بیت‌کوین|بیت کوین|اتریوم|تتر|درهم|دینار|لیر|پوند|انس|مبادله‌ای|قیمت طلای|قیمت سکه‌های' },
+  us_economy: { s: 'اقتصاد آمریکا|اقتصاد ایالات متحده|تورم آمریکا|فدرال رزرو|جروم پاول|نزدک|داوجونز|اس اند پی|اس‌اند‌پی|بازار سهام آمریکا|بورس آمریکا|بازار کار آمریکا|اشتغال آمریکا|نرخ بیکاری آمریکا|تولید ناخالص آمریکا|تولید ناخالص داخلی آمریکا|خزانه‌داری آمریکا|خزانه داری آمریکا|بدهی ملی آمریکا|کسری بودجه آمریکا|بودجه آمریکا|تعرفه آمریکا|تعرفه‌های آمریکا|تعرفه ترامپ|جنگ تجاری|جنگ تعرفه‌ای|جنگ تعرفه ای|نرخ بهره آمریکا|بانک مرکزی آمریکا|تعطیلی دولت آمریکا|سقف بدهی آمریکا|شاخص دلار|اوراق خزانه آمریکا|درآمد آمریکایی|خانوارهای آمریکایی|مصرف‌کننده آمریکایی|مصرف کننده آمریکایی|بازارهای آمریکا|سهام آمریکا|شاخص‌های آمریکا|شاخص های آمریکا|گزارش اشتغال آمریکا|تولید ناخالص|کسری تجاری آمریکا|نرخ تورم آمریکا|بازار اوراق آمریکا|جنت یلن|اسکات بسنت|شورای فدرال', m: 'فدرال رزرو|کاخ سفید اقتصاد|کنگره آمریکا|سنای آمریکا|مجلس نمایندگان آمریکا|دلار آمریکا|اوراق خزانه|خزانه‌داری|اقتصاد آمریکا|بازار آمریکا|شرکت‌های آمریکایی|شرکتهای آمریکایی' },
+  economic: { s: 'اقتصاد|اقتصادی|بانک مرکزی|بورس|بازار سرمایه|شاخص بورس|سهام|عرضه اولیه|تورم|نقدینگی|لایحه بودجه|بودجه سال|بودجه|مالیات|یارانه|حقوق و دستمزد|حداقل دستمزد|دستمزد|اشتغال|بیکاری|تولید ناخالص|صادرات|واردات|تراز تجاری|سرمایه‌گذاری|سرمایه‌گذار|تسهیلات|سود بانکی|نرخ سود|نرخ بهره|ورشکستگی|خصوصی‌سازی|قیمت خودرو|خودروسازی|صنعت خودرو|نفت خام|برنت|اوپک|بازار نفت|قیمت نفت|پالایشگاه|پتروشیمی|قیمت برق|قطعی برق|قطعی گاز|قیمت گاز|بازار مسکن|قیمت مسکن|اجاره‌بها|اجاره بها|رهن و اجاره|بازار شب عید|شورای پول و اعتبار|بورس کالا|بورس انرژی|صندوق سرمایه|سهام عدالت|فرابورس|کدال|صورت‌های مالی|بدهی خارجی|ذخایر ارزی|نرخ تورم|تورم نقطه‌ای|تورم سالانه|پایه پولی|کسری بودجه|کفایت سرمایه|نسبت پوشش|نرخ سود بانکی|سود سپرده|وام مسکن|تسهیلات بانکی|تولید صنعتی|شاخص صنعتی|قیمت کارخانه|قیمت بازار خودرو|بازار خودرو|صنعت فولاد|سیمان|زغال سنگ|معدن|معادن|صنایع معدنی|کشاورزی|محصولات کشاورزی|گندم|برنج|روغن خوراکی|قیمت مرغ|قیمت گوشت|قیمت تخم مرغ|میوه|سبزیجات|بازار میوه|تنظیم بازار|بازرسی|گران‌فروشی|گرانفروشی|کم‌فروشی|کم فروشی|احتکار|قیمت‌گذاری|نرخ‌گذاری|تعرفه گمرکی|گمرک|گمرکی|بازرگانی|اتاق بازرگانی|تجارت خارجی|تجارت|شرکت دانش‌بنیان|دانش‌بنیان|بهره‌وری|رشد اقتصادی|رکود|رکود تورمی|تولید ناخالص داخلی|درآمد ملی|بودجه عمرانی|اوراق بدهی|اخزا|صکوک|بیمه|صنعت بیمه|بانکداری|بانک‌ها|بانک‌های|شبکه بانکی|تسهیلات‌دهی|مطالبات معوق|معوقات بانکی', m: 'اقتصاددان|کارشناس اقتصادی|صادرکننده|واردکننده|تاجر|تولیدکننده|بازارهای|قیمت|نرخ|سود|زیان|سرمایه|بهره|صنعت|شرکت|بانک|تجارت|عرضه|تقاضا' },
+  political: { s: 'سیاست|سیاسی|دولت|مجلس شورای اسلامی|مجلس|شورای نگهبان|رئیس‌جمهور|رئیس جمهور|رئیس مجلس|هیئت دولت|جلسه دولت|وزیر|وزارت|وزارتخانه|نماینده مجلس|نمایندگان مجلس|کمیسیون مجلس|طرح مجلس|استیضاح|انتخابات|رأی‌گیری|رای‌گیری|حزب|اپوزیسیون|اصلاح‌طلب|اصلاح طلب|اصولگرا|سپاه پاسداران|وزارت اطلاعات|قوه قضائیه|دادگاه|دادستان|حکم دادگاه|اتهام|بازداشت|زندانی|زندان|احضار|محاکمه|دیپلماسی|دیپلمات|مذاکره|مذاکرات|توافق|تحریم|تحریم‌ها|تحریم ها|شورای امنیت|سازمان ملل|آژانس بین‌المللی انرژی اتمی|آژانس اتمی|برجام|غنی‌سازی|اورانیوم|هسته‌ای|وزارت خارجه|وزیر خارجه|وزیر امور خارجه|سفیر|سفارت|کنسولگری|سفرا|ناتو|اتحادیه اروپا|کاخ سفید|کنگره آمریکا|پنتاگون|وزارت دفاع|نظامی|ارتش|نیروهای مسلح|رزمایش|عملیات نظامی|ترور|آتش‌بس|آتش بس|صلح|رژیم صهیونیستی|اسرائیل|صهیونیست|فلسطین|غزه|حماس|حزب‌الله|حزب الله|لبنان|سوریه|عراق|یمن|سازمان همکاری اسلامی|سازمان شانگهای|بریکس|جنبش عدم تعهد|شورای همکاری خلیج فارس|سخنگوی دولت|سخنگوی وزارت خارجه|سخنگوی قوه قضائیه|سخنگوی سپاه|فرمانده کل|فرمانده سپاه|فرمانده ارتش|فرمانده نیروی|رئیس قوه قضائیه|رئیس سازمان|معاون رئیس‌جمهور|معاون وزیر|رئیس ستاد|شورای عالی امنیت ملی|دبیر شورای عالی امنیت ملی|مجمع تشخیص مصلحت|خبرگان رهبری|رهبر انقلاب|مقام معظم رهبری|آیت‌الله خامنه‌ای|رئیس دفتر رهبری|رئیس‌جمهوری|نخست‌وزیر|پارلمان|کابینه|کشورهای اروپایی|اتحادیه اروپایی|حقوق بشر|پناهنده|پناهجویان|مهاجر|مهاجران|پلیس|نیروی انتظامی|فراجا|دادسرا|دادگاه انقلاب|دادگاه کیفری|دیوان عالی|تعزیرات|حکم اعدام|اعدام|قصاص|قانون|لایحه|طرح قانون|قانونگذاری|تصویب|اصلاح قانون|سیاست خارجی|سیاست داخلی|سیاست هسته‌ای|سیاست منطقه‌ای|بحران سیاسی|تنش سیاسی|اعتراض|اعتراضات|اعتصاب|راهپیمایی|تجمع|تظاهرات|سفر استانی|سفر خارجی|رایزنی|دیدار دیپلماتیک|نشست خبری|کنفرانس خبری|بیانیه|موضع‌گیری|واکنش|سه‌جانبه|دوجانبه|چندجانبه|روابط دوجانبه|روابط تهران|سفیر ایران|سفیر آمریکا|سفیر رژیم صهیونیستی|نماینده ویژه|فرستاده ویژه|میانجی|وساطت|گفت‌وگو|گفتگو|میز مذاکره|دور مذاکرات|دور جدید مذاکرات|توافق هسته‌ای|توافق امنیتی|پیمان|معاهده|قطعنامه|شورای حکام|سازمان انرژی اتمی|پادمان|بازرسان آژانس|فردو|نطنز', m: 'مقام|مسئول|مسئولان|مقامات|سخنگو|رهبری|دیدار|نشست|سفر|همکاری|روابط|بین‌الملل|منطقه|بحران|تنش|مراسم|سالگرد|تشییع|تسلیت|پیام|رئیس|معاون|مشاور|مدیرکل|استاندار|فرماندار|امام جمعه|نماینده ولی فقیه|شورای شهر|شهردار|شهرداری|انتظامی|امنیتی|دفاعی|ارتشی|دریایی|هوایی|پدافند|موشکی|موشک|پهپاد|ناو|ناوشکن|رژه|مانور|بسیج|بسیجیان|ایثارگران|جانبازان|خانواده شهدا|شهدا|شهید|شهادت|آزادگان|انقلاب اسلامی|دهه فجر|هفته دفاع مقدس|روز قدس|روز جهانی قدس|روز ارتش|روز پلیس|هفته دولت|هفته قوه قضائیه|روز خبرنگار|روز معلم|روز پرستار|روز پزشک|روز کارگر|روز ملی|روز جهانی|سازمان ملل متحد|کمیساریای عالی پناهندگان|صلیب سرخ|هلال احمر|دبیرکل|دبیرخانه|کمیته|کارگروه|ستاد|شورا|هیئت|هیأت|کمیسیون|اجلاس|همایش|سمپوزیوم|کنفرانس|نشست سران|اجلاس سران|سران کشورها|وزرای خارجه|وزیران خارجه' },
+};
+
+
+function isNewsScopeId(id) { return NEWS_SCOPE_IDS.indexOf(id) >= 0; }
+function newsCleanTitle(t) {
+    return String(t || '').replace(/^[\s🔴•●\-–—]+/g, '')
+        .replace(/^\s*(?:فیلم|عکس|ویدیو|ویدئو|تصاویر|کلیپ|اینفوگرافیک|گزارش تصویری|گزارش ویدیویی)\s*[|｜:\/]\s*/i, '')
+        .replace(/\s*[|｜]\s*(?:فیلم|عکس|ویدیو|ویدئو|تصاویر|کلیپ)\s*$/i, '')
+        .replace(/\s*\+\s*(?:فیلم|عکس|ویدیو|ویدئو|تصاویر|کلیپ|گزارش تصویری|جدول)\s*$/i, '')
+        .replace(/\s+/g, ' ').trim();
+}
+function newsFaNorm(s) {
+    return String(s || '').toLowerCase()
+        .replace(/[\u064A\u0649]/g, 'ی').replace(/\u0643/g, 'ک').replace(/[\u0629\u06C0]/g, 'ه')
+        .replace(/[\u064B-\u065F\u0670\u200c\u200f\u200e]/g, ' ')
+        .replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
+}
+function newsHasPersian(s) {
+    const m = String(s || '').match(/[\u0600-\u06FF]/g);
+    return !!m && m.length >= 2;
+}
+function newsIsBulletinTitle(title) {
+    const s = newsCleanTitle(title);
+    if (!s) return true;
+    if (/^سرخط\s+خبر/.test(s)) return true;
+    if (/^(صبح|ظهر|عصر|شب)‌?\s*نگار/.test(s)) return true;
+    if (/^(برنامه|بسته|گزیده|خلاصه|مرور|فهرست|عناوین|تیترهای|تیتر یک)\s+(خبر|اخبار|مهم)/.test(s)) return true;
+    if (/^مهم‌?\s*ترین\s+(اخبار|رویدادهای خبری)/.test(s)) return true;
+    if (/^(آخرین اخبار|اخبار مهم|اخبار کوتاه|گزارش خبری|گزارش ویدیویی|ویدیو خبری|فوری)$/.test(s)) return true;
+    return false;
+}
+const NEWS_TOPIC_NAMES = Object.keys(NEWS_TOPIC_KEYWORDS);
+const NEWS_TOPIC_RULES = {};
+NEWS_TOPIC_NAMES.forEach(function(t) {
+    NEWS_TOPIC_RULES[t] = {
+        s: String(NEWS_TOPIC_KEYWORDS[t].s || '').split('|').map(newsFaNorm).filter(Boolean),
+        m: String(NEWS_TOPIC_KEYWORDS[t].m || '').split('|').map(newsFaNorm).filter(Boolean)
+    };
+});
+function newsClassify(title, summary) {
+    const t = ' ' + newsFaNorm(newsCleanTitle(title)) + ' ';
+    const d = ' ' + newsFaNorm(summary || '').slice(0, 600) + ' ';
+    if (t.trim().length < 3) return '';
+    let best = '', bestScore = 0;
+    for (let i = 0; i < NEWS_TOPIC_NAMES.length; i++) {
+        const topic = NEWS_TOPIC_NAMES[i], r = NEWS_TOPIC_RULES[topic];
+        let sc = 0;
+        for (let j = 0; j < r.s.length; j++) { const k = r.s[j]; if (t.indexOf(' ' + k + ' ') >= 0) sc += 12; else if (d.indexOf(' ' + k + ' ') >= 0) sc += 4; }
+        for (let j = 0; j < r.m.length; j++) { const k = r.m[j]; if (t.indexOf(' ' + k + ' ') >= 0) sc += 6; else if (d.indexOf(' ' + k + ' ') >= 0) sc += 2; }
+        if (sc > bestScore) { bestScore = sc; best = topic; }
+    }
+    return bestScore >= 12 ? best : '';
+}
+// ── خوشه‌بندی (هم‌الگوی سرور) ──
+const NEWS_CLUSTER_STOP = new Set('و در به از که این آن با برای تا را هم بر است شد کرد های ها یک می نمی بود شوند شود شده گفت حال بین روی پس پیش همه هر چه بی بدون اگر اما یا نیز دیگر خود ما شما آنها او وی شدند کردند کند کنند باشد هست نیست داشت دارند داد دادند کردم کردی کرده طور مورد درباره توسط برابر مقابل چون وقتی همچنین علاوه بنابراین اینکه این‌که امروز دیروز فردا شبانه جدول آخرین جدید گزارش تصویر ویدیو ویدئو خبر اخبار فوری لحظه‌ای دقیقه ساعت روز هفته ماه سال جمعه پنجشنبه چهارشنبه سه‌شنبه دوشنبه یکشنبه شنبه دی بهمن اسفند فروردین اردیبهشت خرداد تیر مرداد شهریور مهر آبان آذر تصاویر عکس کلیپ ببینید بخوانید تکمیلی جزئیات ویژه ویژه‌ی اینفوگرافیک گفتگو گفت‌وگو مصاحبه'.split(/\s+/));
+function newsClusterTokens(title) {
+    const n = newsFaNorm(newsCleanTitle(title)).replace(/[۰-۹0-9]+/g, ' ');
+    const set = new Set();
+    n.split(' ').forEach(function(w) { if (w.length > 1 && !NEWS_CLUSTER_STOP.has(w)) set.add(w); });
+    return set;
+}
+function newsClusterMatch(a, b) {
+    let inter = 0;
+    a.forEach(function(x) { if (b.has(x)) inter++; });
+    const uni = a.size + b.size - inter || 1;
+    const jac = inter / uni;
+    const ov = inter / (Math.min(a.size, b.size) || 1);
+    return inter >= 3 && (jac >= 0.42 || (inter >= 4 && ov >= 0.66));
+}
+function newsCompleteness(it) {
+    return String(it.summary || it.desc || '').length * 2 + newsCleanTitle(it.title).length + (it.link ? 10 : 0);
+}
+// buildScopeRows کلاینت: خروجی آرایهٔ آیتم‌های آمادهٔ نمایش/کش
+function newsBuildScopeRows(scope, items) {
+    const arr = items.map(function(x) { return Object.assign({}, x, { _tset: newsClusterTokens(x.title) }); })
+        .filter(function(x) { return x._tset.size >= 2; })
+        .sort(function(a, b) { return b._tset.size - a._tset.size || (a.source < b.source ? -1 : (a.source > b.source ? 1 : 0)); });
+    const clusters = [];
+    arr.forEach(function(it) {
+        let best = null, bestScore = 0;
+        for (let ci = 0; ci < clusters.length; ci++) {
+            const c = clusters[ci];
+            let bestJac = 0, matched = false;
+            for (let mi = 0; mi < c.items.length; mi++) {
+                const m = c.items[mi];
+                if (!newsClusterMatch(it._tset, m._tset)) continue;
+                let inter = 0; it._tset.forEach(function(x) { if (m._tset.has(x)) inter++; });
+                const jac = inter / ((it._tset.size + m._tset.size - inter) || 1);
+                if (jac > bestJac) { bestJac = jac; matched = true; }
+            }
+            if (matched && bestJac > bestScore) { bestScore = bestJac; best = c; }
+        }
+        if (best) best.items.push(it); else clusters.push({ items: [it] });
+    });
+    const rows = [];
+    clusters.forEach(function(c) {
+        const sources = [];
+        c.items.forEach(function(i) { if (sources.indexOf(i.source) < 0) sources.push(i.source); });
+        if (scope === 'iran' && sources.length < 3) return;
+        let best = c.items[0];
+        c.items.forEach(function(it) { if (newsCompleteness(it) > newsCompleteness(best)) best = it; });
+        const ct = newsCleanTitle(best.title);
+        const topic = newsClassify(ct, best.summary || '');
+        let pub = 0;
+        c.items.forEach(function(it) { const ts = it.pubDateTs || 0; if (ts > pub) pub = ts; });
+        rows.push({
+            title: ct, link: best.link || '', summary: String(best.summary || '').slice(0, 300),
+            pubDate: pub ? new Date(pub).toISOString() : '', pubDateTs: pub,
+            source: sources[0] || '', sources: sources.slice(0, 20), sourceCount: sources.length,
+            cats: topic ? [topic] : [], scopes: [scope]
+        });
+    });
+    return rows;
+}
+
+// پیش‌فرض: ایران + جهان (همهٔ موضوعات). مهاجرت از پیش‌فرض قدیمی + حذف شناسه‌های ناشناس.
+function newsMagNormalizeSelected(arr) {
+    if (!Array.isArray(arr)) return NEWS_DEFAULT_SELECTED.slice();
+    if (arr.length === 3 && arr.indexOf('iran') >= 0 && arr.indexOf('world') >= 0 && arr.indexOf('political') >= 0) {
+        return ['iran', 'world'];
+    }
+    const out = [];
+    arr.forEach(function(c) {
+        if (Object.prototype.hasOwnProperty.call(NEWS_CATEGORIES, c) && out.indexOf(c) < 0) out.push(c);
+    });
+    return out;
+}
 function newsMagGetState() {
     try {
-        const s = JSON.parse(localStorage.getItem(NEWS_MAG_KEY) || '{}');
-        if (!Array.isArray(s.selected)) s.selected = ['iran', 'world', 'political'];
+        const raw = JSON.parse(localStorage.getItem(NEWS_MAG_KEY) || 'null');
+        const s = (raw && typeof raw === 'object') ? raw : {};
+        const had = Array.isArray(s.selected);
+        s.selected = had ? newsMagNormalizeSelected(s.selected) : NEWS_DEFAULT_SELECTED.slice();
         return s;
-    } catch (e) { return { selected: ['iran', 'world', 'political'] }; }
+    } catch (e) { return { selected: NEWS_DEFAULT_SELECTED.slice() }; }
 }
 function newsMagSetState(s) {
     try { localStorage.setItem(NEWS_MAG_KEY, JSON.stringify(s)); } catch (e) {}
+}
+// فیلتر سخت‌گیرانه: scope با scopes، موضوع با cats؛ اگر هیچ موضوعی انتخاب نشده همهٔ موضوعات مجازند.
+function newsMagPassesFilter(n, selected) {
+    const scopeSel = selected.filter(isNewsScopeId);
+    const topicSel = selected.filter(function(c) { return !isNewsScopeId(c); });
+    const scopes = Array.isArray(n.scopes) ? n.scopes : [];
+    if (scopeSel.length && !scopes.some(function(sc) { return scopeSel.indexOf(sc) >= 0; })) return false;
+    if (topicSel.length) {
+        const cats = Array.isArray(n.cats) ? n.cats : [];
+        if (!cats.some(function(c) { return topicSel.indexOf(c) >= 0; })) return false;
+    }
+    return true;
 }
 
 function openNewsMagazinePanel() {
@@ -44844,9 +44986,8 @@ function newsMagRender() {
     if (!body) return;
     const s = newsMagGetState();
     let html = '';
-    // ── بخش انتخاب دسته‌ها ──
     html += '<div style="background:#f7f9fc;border-radius:8px;padding:10px;margin-bottom:10px;">';
-    html += '<div style="font-size:13px;font-weight:700;color:#1976D2;margin-bottom:8px;">📋 دسته‌بندی‌های خبری (تیک بزنید):</div>';
+    html += '<div style="font-size:13px;font-weight:700;color:#1976D2;margin-bottom:8px;">📋 دسته‌بندی‌های خبری (ایران/جهان = محدوده، بقیه = موضوع):</div>';
     html += '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
     Object.keys(NEWS_CATEGORIES).forEach(function(catId) {
         const cat = NEWS_CATEGORIES[catId];
@@ -44856,19 +44997,16 @@ function newsMagRender() {
         html += '</label>';
     });
     html += '</div></div>';
-    // ── دکمه به‌روزرسانی ──
     html += '<div style="display:flex;gap:8px;margin-bottom:10px;align-items:center;">';
     html += '<button class="btn btn-primary" style="padding:7px 14px;font-size:13px;" onclick="newsMagFetchAll()">🔄 به‌روزرسانی اخبار</button>';
     html += '<span id="newsMagStatus" style="font-size:12px;color:#666;"></span>';
     html += '</div>';
-    // ── محل نمایش اخبار ──
     html += '<div id="newsMagList"></div>';
     body.innerHTML = html;
-    // نمایش کش (اگر هست) بدون واکشی جدید
     newsMagRenderFromCache();
 }
 
-// واکشی همه فیدهای دسته‌های انتخاب‌شده
+// واکشی همهٔ فیدهای محدوده‌های انتخاب‌شده (یا همه اگر هیچ scope انتخاب نشده)
 async function newsMagFetchAll() {
     const s = newsMagGetState();
     const statusEl = document.getElementById('newsMagStatus');
@@ -44877,24 +45015,10 @@ async function newsMagFetchAll() {
         return;
     }
     if (statusEl) { statusEl.textContent = '⏳ در حال دریافت اخبار...'; statusEl.style.color = '#666'; }
+    const scopeSel = s.selected.filter(isNewsScopeId);
+    const scopes = scopeSel.slice(); // خالی = همهٔ scopeها
 
-    // 🔧 v289.59 (الزام کاربر): مسیریابی موضوعی ایران/جهان.
-    //    اگر «ایران» روشن است → اخبار همهٔ مضامین روشن را از منابع ایرانی بگیر.
-    //    اگر «جهان» روشن است → از منابع جهانی.
-    //    اگر هر دو روشن‌اند → هر دو scope.
-    //    اگر هیچ‌کدام روشن نیست → همهٔ scopeها (رفتار قبلی).
-    const wantIran = s.selected.indexOf('iran') >= 0;
-    const wantWorld = s.selected.indexOf('world') >= 0;
-    let scopes = [];
-    if (wantIran && !wantWorld) scopes = ['iran'];
-    else if (wantWorld && !wantIran) scopes = ['world'];
-    else if (wantIran && wantWorld) scopes = ['iran', 'world'];
-    // else: خالی = همه
-
-    // 🔧 v289.59: ابتدا از سرور (news edge function) بخوان اگر مستقر است.
-    //    این اخبار را از جدول news_items می‌آورد که هر ۱۰ دقیقه توسط cron
-    //    به‌روز می‌شود — با ترجمهٔ انگلیسی→فارسی، فیلتر ۲۴ ساعت، و اهمیت
-    //    = تعداد منابع.
+    // ── لایهٔ ۱: سرور (news edge function v289.132) ──
     let _newsServerReachable = false;
     let _newsServerEmpty = false;
     const _newsFnUrl = (function() {
@@ -44915,37 +45039,32 @@ async function newsMagFetchAll() {
                 const data = await res.json();
                 _newsServerReachable = true;
                 if (data && data.ok && Array.isArray(data.news) && data.news.length > 0) {
-                    // تبدیل فرمت سرور به فرمت کلاینت
-                    // 🔧 v289.84 (الزام کاربر: «چرا هنوز سایت fa.wikipedia.org
-                    //   اخبار می‌آورد»): ریشه — ردیف‌های قدیمیِ جمع‌آوری‌شده از
-                    //   ویکی‌پدیا هنوز در جدول news_items هستند (قبل از حذف فید).
-                    //   رفع: کلاینت هم هر موردی که link یا source آن ویکی‌پدیا است
-                    //   را فیلتر می‌کند. این تا زمانی که edge function جدید deploy
-                    //   شود و ردیف‌های قدیمی پاک شوند، حفاظت است.
-                    const dedup = data.news
-                        .filter(function(n) {
-                            const link = String(n.link || '');
-                            const src = String(n.sources || '') + String(n.source || '');
-                            if (link.indexOf('wikipedia.org') >= 0) return false;
-                            if (src.indexOf('wikipedia.org') >= 0) return false;
-                            if (link.indexOf('fa.wikipedia') >= 0) return false;
-                            return true;
-                        })
-                        .map(function(n) {
-                        let sourcesArr = [], catsArr = [];
+                    // تبدیل + محافظ‌های کلاینتی (حتی اگر سرور قدیم deploy باشد):
+                    // بازتولید موضوع از متن، رد ردیف غیرفارسی/بولتن/ویکی‌پدیا، رد ایران تک‌منبعی.
+                    const dedup = [];
+                    data.news.forEach(function(n) {
+                        let sourcesArr = [], catsArr = [], scopesArr = [];
                         try { sourcesArr = typeof n.sources === 'string' ? JSON.parse(n.sources) : (n.sources || []); } catch(e) {}
                         try { catsArr = typeof n.cats === 'string' ? JSON.parse(n.cats) : (n.cats || []); } catch(e) {}
-                        return {
-                            title: n.title_fa || n.title_en || '',
-                            link: n.link || '',
-                            summary: n.summary || '',
-                            pubDate: n.pub_ts ? new Date(n.pub_ts).toISOString() : '',
-                            pubDateTs: n.pub_ts || 0,
-                            source: sourcesArr[0] || '',
-                            sources: sourcesArr,
-                            sourceCount: n.source_count || 1,
-                            cats: catsArr,
+                        try { scopesArr = typeof n.scopes === 'string' ? JSON.parse(n.scopes) : (n.scopes || []); } catch(e) {}
+                        const title = String(n.title_fa || '');
+                        const link = String(n.link || '');
+                        const srcStr = String(n.sources || '') + String(n.source || '');
+                        if (!title || !newsHasPersian(title) || newsIsBulletinTitle(title)) return;
+                        if (link.indexOf('wikipedia.org') >= 0 || link.indexOf('fa.wikipedia') >= 0 || srcStr.indexOf('wikipedia.org') >= 0) return;
+                        if (!Array.isArray(sourcesArr) || !sourcesArr.length) sourcesArr = []; else sourcesArr = sourcesArr.map(String);
+                        if (!Array.isArray(scopesArr) || !scopesArr.length) return;
+                        const scCount = Number(n.source_count || sourcesArr.length || 1);
+                        if (scopesArr.length === 1 && scopesArr[0] === 'iran' && scCount < 3) return;
+                        const topic = newsClassify(title, n.summary || '');
+                        const item = {
+                            title: newsCleanTitle(title), link: link, summary: n.summary || '',
+                            pubDate: n.pub_ts ? new Date(n.pub_ts).toISOString() : '', pubDateTs: n.pub_ts || 0,
+                            source: sourcesArr[0] || '', sources: sourcesArr, sourceCount: scCount,
+                            cats: topic ? [topic] : [], scopes: scopesArr
                         };
+                        if (!newsMagPassesFilter(item, s.selected)) return;
+                        dedup.push(item);
                     });
                     const cache = { news: dedup, fetchedAt: Date.now(), fromServer: true };
                     try { localStorage.setItem(NEWS_MAG_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
@@ -44962,80 +45081,41 @@ async function newsMagFetchAll() {
         }
     } catch (e) { /* سرور نیست یا خطا → fallback کلاینت */ }
 
-    // ── fallback کلاینت (رفتار قبلی — rss2json + allorigins) ──
-    // جمع‌آوری همه فیدهای یکتا از دسته‌های انتخاب‌شده
-    const feedSet = {};
-    s.selected.forEach(function(catId) {
-        const cat = NEWS_CATEGORIES[catId];
-        if (!cat || !cat.feeds) return;
-        cat.feeds.forEach(function(f) { if (!feedSet[f]) { feedSet[f] = []; } feedSet[f].push(catId); });
-    });
-    const feeds = Object.keys(feedSet);
+    // ── لایهٔ ۲: fallback کلاینت (فیدهای فارسی → خوشه‌بندی/طبقه‌بندی یکسان) ──
+    const feeds = NEWS_FEEDS.filter(function(f) { return !scopes.length || scopes.indexOf(f.scope) >= 0; });
     const allNews = [];
     let fetched = 0;
-    // واکشی موازی (هر فید از پراکسی)
-    await Promise.all(feeds.map(async function(feedUrl) {
+    await Promise.all(feeds.map(async function(f) {
         try {
-            const items = await newsMagFetchFeed(feedUrl);
+            const items = await newsMagFetchFeed(f.url);
             items.forEach(function(it) {
-                it.cats = feedSet[feedUrl].slice();
+                it.source = f.source;
+                it.scope = f.scope;
                 allNews.push(it);
             });
-        } catch (e) { /* سکوت — فید ناموفق */ }
+        } catch (e) { /* فید ناموفق */ }
         fetched++;
         if (statusEl) statusEl.textContent = '⏳ دریافت ' + toPersianNumber(fetched) + ' از ' + toPersianNumber(feeds.length) + ' منبع...';
     }));
-    // 🔧 v289.59: فیلتر ۲۴ ساعت گذشته (الزام کاربر)
-    // 🔧 v289.84: فیلتر ویکی‌پدیا (دفاع، اگر فید محلی هم ویکی‌پدیا داشت)
     const cutoff = Date.now() - 24 * 60 * 60 * 1000;
-    const noWiki = allNews.filter(function(n) {
+    const clean = allNews.filter(function(n) {
+        const title = newsCleanTitle(n.title);
         const link = String(n.link || '');
-        const src = String(n.source || '');
-        if (link.indexOf('wikipedia.org') >= 0) return false;
-        if (src.indexOf('wikipedia.org') >= 0) return false;
-        if (link.indexOf('fa.wikipedia') >= 0) return false;
+        if (!title || !newsHasPersian(title) || newsIsBulletinTitle(title)) return false;
+        if (link.indexOf('wikipedia.org') >= 0 || link.indexOf('fa.wikipedia') >= 0) return false;
         return true;
-    });
-    const fresh = noWiki.filter(function(n) { return (n.pubDateTs || 0) >= cutoff; });
-    // اگر هیچ چیز تازه‌ای نبود، کل noWiki را نگه دار
-    const pool = fresh.length > 0 ? fresh : noWiki;
-    // 🔧 v289.59: اهمیت = تعداد منابع (تکرار بین منابع) — الزام کاربر
-    const groups = {};
-    pool.forEach(function(n) {
-        const key = (n.title || '').trim().toLowerCase().replace(/[«»"'`'']/g, '').replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').slice(0, 100);
-        if (!key) return;
-        if (!groups[key]) { groups[key] = { items: [], sources: {} }; }
-        groups[key].items.push(n);
-        groups[key].sources[n.source || 'نامعلوم'] = true;
-    });
-    const dedup = Object.keys(groups).map(function(key) {
-        const g = groups[key];
-        const best = g.items[0];
-        best.sources = Object.keys(g.sources);
-        best.sourceCount = Object.keys(g.sources).length;
-        return best;
-    });
-    // 🔧 v289.82 (الزام کاربر: «اخبار جدیدتر در بالا قرار گیرند»):
-    //   سورت: زمان نزولی (جدیدترین اول)، بعد اهمیت (sourceCount) نزولی.
-    dedup.sort(function(a, b) { return (b.pubDateTs || 0) - (a.pubDateTs || 0) || (b.sourceCount || 1) - (a.sourceCount || 1); });
-    // 🔧 v289.66 (الزام کاربر: «اخبار انگلیسی ترجمه نمی‌شوند»): ترجمهٔ سمت
-    //   کلاینت با MyMemory — ۳۰ خبر برتر (برای نرخ‌محدود). بقیه همان انگلیسی
-    //   می‌مانند (یا بعد از scroll کاربر ترجمه می‌شوند).
-    if (dedup.length && statusEl) {
-        statusEl.textContent = '🔄 ترجمهٔ ' + toPersianNumber(Math.min(dedup.length, 30)) + ' خبر به فارسی...';
-        statusEl.style.color = '#666';
-    }
-    try {
-        const top30 = dedup.slice(0, 30);
-        const translated = await newsTranslateBatch(top30);
-        for (let i = 0; i < translated.length; i++) { dedup[i] = translated[i]; }
-    } catch(e) { /* سکوت — اخبار انگلیسی نشان داده می‌شوند */ }
-    // کش
+    }).map(function(n) { return Object.assign({}, n, { title: newsCleanTitle(n.title) }); });
+    const fresh = clean.filter(function(n) { return !n.pubDateTs || (n.pubDateTs >= cutoff && n.pubDateTs <= Date.now() + 6 * 60 * 60 * 1000); });
+    const pool = fresh.length > 0 ? fresh : clean;
+    const iranRows = newsBuildScopeRows('iran', pool.filter(function(n) { return n.scope === 'iran'; }));
+    const worldRows = newsBuildScopeRows('world', pool.filter(function(n) { return n.scope === 'world'; }));
+    const dedup = iranRows.concat(worldRows)
+        .filter(function(n) { return newsMagPassesFilter(n, s.selected); })
+        .sort(function(a, b) { return (b.pubDateTs || 0) - (a.pubDateTs || 0) || (b.sourceCount || 1) - (a.sourceCount || 1); });
     const cache = { news: dedup, fetchedAt: Date.now(), fromServer: false };
     try { localStorage.setItem(NEWS_MAG_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
     if (statusEl) {
         if (_newsServerReachable && _newsServerEmpty) {
-            // 🔧 v289.59: سرور مستقر است ولی جدول خالی است — collect لازم است.
             statusEl.innerHTML = '⚠️ سرور اخبار مستقر است ولی جدول خالی است. برای پر کردن، تابع news را با <code>?action=collect</code> صدا بزنید (یا cron هر ۱۰ دقیقه). <button onclick="newsMagTriggerCollect()" style="background:#1976D2;color:#fff;border:none;padding:3px 10px;border-radius:6px;cursor:pointer;font-size:11px;">📥 پر کردن از سرور</button>';
             statusEl.style.color = '#e65100';
         } else if (_newsServerReachable) {
@@ -45047,28 +45127,18 @@ async function newsMagFetchAll() {
         }
     }
     newsMagRenderList(dedup);
-    // 🔧 v289.59: اگر سرور مستقر ولی خالی است، در پس‌زمینه collect بزن.
-    if (_newsServerReachable && _newsServerEmpty) {
-        newsMagTriggerCollect(true);
-    }
+    if (_newsServerReachable && _newsServerEmpty) newsMagTriggerCollect(true);
 }
-// 🔧 v289.59: فراخوانی collect از کلاینت — برای پر کردن جدول news_items.
-//    silent=true → فقط در پس‌زمینه (بدون پیام). false → پیام نتیجه.
-// 🔧 v289.71 (الزام کاربر: «اخبار مال یک روز پیش است و متوقف شده آپدیت»):
-//    ریشه — Deno.cron در Supabase Edge Functions کار نمی‌کند (فقط Deno Deploy).
-//    جدول news_items خالی/قدیمی می‌ماند. راه‌حل: کلاینت هر ۱۰ دقیقه خودش
-//    ?action=collect صدا بزند. همچنین وقتی کاربر اخبار را باز می‌کند و cache
-//    قدیمی است، collect کند.
+
+// 🔧 v289.71: Deno.cron در Supabase کار نمی‌کند؛ کلاینت هر ۱۰ دقیقه collect می‌زند.
 let _newsAutoCollectTimer = null;
 let _newsLastCollectTs = 0;
 function newsStartAutoCollect() {
     if (_newsAutoCollectTimer) return;
-    // هر ۱۰ دقیقه collect (اگر شبکه وصل است)
     _newsAutoCollectTimer = setInterval(function() {
         try {
             const st = (typeof netSettings === 'function' && netSettings()) || null;
-            if (!st || !st.url) return;   // شبکه وصل نیست
-            // فقط اگر ۱۰ دقیقه از آخرین collect گذشته
+            if (!st || !st.url) return;
             if (Date.now() - _newsLastCollectTs < 10 * 60 * 1000) return;
             newsMagTriggerCollect(true);
         } catch(e) {}
@@ -45084,19 +45154,17 @@ async function newsMagTriggerCollect(silent) {
             return;
         }
         const statusEl = document.getElementById('newsMagStatus');
-        if (statusEl && !silent) { statusEl.textContent = '⏳ در حال جمع‌آوری از ۴۰+ منبع (تا ۶۰ ثانیه)...'; statusEl.style.color = '#666'; }
+        if (statusEl && !silent) { statusEl.textContent = '⏳ در حال جمع‌آوری از ۳۳ منبع (تا ۶۰ ثانیه)...'; statusEl.style.color = '#666'; }
         const url = sbUrl.replace(/\/$/, '') + '/functions/v1/' + fn + '?action=collect';
         const ctl = new AbortController();
-        const to = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, 180000);   // ۳ دقیقه برای collect
+        const to = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, 180000);
         const res = await fetch(url, { signal: ctl.signal });
         clearTimeout(to);
         const data = await res.json();
         if (data && data.ok) {
             _newsLastCollectTs = Date.now();
             if (!silent) showToast('✅ ' + toPersianNumber(data.stored || 0) + ' خبر در سرور ذخیره شد');
-            // کش محلی را پاک تا دفعهٔ بعد از سرور بخواند
             try { localStorage.removeItem(NEWS_MAG_CACHE_KEY); } catch (e) {}
-            // بازخوانی
             setTimeout(function() { newsMagFetchAll(); }, 500);
         } else {
             if (!silent) showToast('⚠️ جمع‌آوری ناموفق: ' + (data && data.err ? data.err : 'خطا'));
@@ -45105,33 +45173,21 @@ async function newsMagTriggerCollect(silent) {
         if (!silent) showToast('⚠️ ' + netErrMsg(e));
     }
 }
-function it_cats_merge(target, src) {
-    if (!src.cats) return;
-    src.cats.forEach(function(c) { if (target.cats.indexOf(c) < 0) target.cats.push(c); });
-}
 
-// نمایش از کش (بدون واکشی)
+// نمایش از کش (بدون واکشی) — با فیلتر سخت‌گیرانه
 function newsMagRenderFromCache() {
     let cache = null;
     try { cache = JSON.parse(localStorage.getItem(NEWS_MAG_CACHE_KEY) || 'null'); } catch (e) {}
-    // 🔧 v289.71: اگر cache قدیمی است (بیشتر از ۱۰ دقیقه) یا نیست، در پس‌زمینه
-    //    collect کن تا اخبار تازه شود. (الزام کاربر: «اخبار یک روز پیش است»)
     const cacheAge = cache && cache.fetchedAt ? (Date.now() - cache.fetchedAt) : Infinity;
     if (!cache || !cache.news || cacheAge > 10 * 60 * 1000) {
-        // کش نیست یا قدیمی → collect در پس‌زمینه + نمایش کش فعلی (اگر هست)
         try { newsMagTriggerCollect(true); } catch(e) {}
         if (!cache || !cache.news) {
-            // کش نیست → واکشی هم بزن
             newsMagFetchAll();
             return;
         }
     }
-    // فیلتر کش بر اساس دسته‌های فعلی انتخاب‌شده
     const s = newsMagGetState();
-    const filtered = cache.news.filter(function(n) {
-        if (!n.cats || !n.cats.length) return true;
-        return n.cats.some(function(c) { return s.selected.indexOf(c) >= 0; });
-    });
+    const filtered = cache.news.filter(function(n) { return newsMagPassesFilter(n, s.selected); });
     const statusEl = document.getElementById('newsMagStatus');
     if (statusEl) {
         const ageMin = Math.round((Date.now() - (cache.fetchedAt || 0)) / 60000);
@@ -45143,7 +45199,6 @@ function newsMagRenderFromCache() {
 
 // واکشی یک فید RSS با پراکسی (api.rss2json.com → allorigins fallback)
 async function newsMagFetchFeed(feedUrl) {
-    // لایه ۱: api.rss2json.com (رایگان، CORS باز، JSON تمیز)
     try {
         const r2j = 'https://api.rss2json.com/v1/api.json?count=15&rss_url=' + encodeURIComponent(feedUrl);
         const ctl = new AbortController();
@@ -45155,18 +45210,17 @@ async function newsMagFetchFeed(feedUrl) {
             if (data && data.status === 'ok' && Array.isArray(data.items)) {
                 return data.items.map(function(it) {
                     return {
-                        title: it.title || '',
+                        title: newsCleanTitle(it.title || ''),
                         link: it.link || '',
                         summary: newsMagCleanSummary(it.description || it.content || ''),
                         pubDate: it.pubDate || '',
                         pubDateTs: it.pubDate ? new Date(it.pubDate).getTime() : 0,
-                        source: (data.feed && data.feed.title) ? data.feed.title : ''
+                        source: ''
                     };
                 });
             }
         }
     } catch (e) { /* fallback */ }
-    // لایه ۲: allorigins (پراکسی عمومی CORS) + parse XML
     try {
         const ao = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(feedUrl);
         const ctl2 = new AbortController();
@@ -45193,12 +45247,13 @@ function newsMagParseRssXml(xmlText) {
                 const el = it.getElementsByTagName(tag)[0];
                 return el ? (el.textContent || '').trim() : '';
             };
+            const pub = get('pubDate');
             out.push({
-                title: get('title'),
+                title: newsCleanTitle(get('title')),
                 link: get('link'),
                 summary: newsMagCleanSummary(get('description')),
-                pubDate: get('pubDate'),
-                pubDateTs: get('pubDate') ? new Date(get('pubDate')).getTime() : 0,
+                pubDate: pub,
+                pubDateTs: pub ? new Date(pub).getTime() : 0,
                 source: ''
             });
         });
@@ -45206,60 +45261,15 @@ function newsMagParseRssXml(xmlText) {
     } catch (e) { return []; }
 }
 
-// پاک‌سازی خلاصه: حذف تگ‌های HTML + محدود طول
+// پاک‌سازی خلاصه: حذف entity/تگ‌های HTML + محدود طول
 function newsMagCleanSummary(html) {
     if (!html) return '';
-    let txt = String(html).replace(/<[^>]+>/g, '').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+    let txt = String(html)
+        .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'")
+        .replace(/&lt;/g, '<').replace(/&gt;/g, '>')
+        .replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
     if (txt.length > 300) txt = txt.substring(0, 300) + '…';
     return txt;
-}
-
-// 🔧 v289.66 (الزام کاربر: «اخبار انگلیسی ترجمه نمی‌شوند»): ترجمهٔ سمت
-//   کلاینت با MyMemory (رایگان، CORS باز). ریشه — ترجمه فقط سمت سرور (تابع
-//   news) انجام می‌شد؛ اگر سرور مستقر نبود یا جدول خالی بود، fallback
-//   کلاینت اخبار انگلیسی خام نشان می‌داد. حالا fallback هم ترجمه می‌کند.
-//   محدودیت MyMemory: ۴۸۰ نویسه/درخواست. ترجمه موازی ۳ در ۳ (نرخ‌محدود).
-//   اگر ترجمه شکست خورد یا همان انگلیسی برگشت، عنوان اصلی نگه داشته می‌شود.
-const NEWS_TRANS_CACHE = {};   // {enText: faText} — کش در-حافظه‌ای برای جلوگیری از ترجمهٔ تکرار
-async function newsTranslateToFa(text) {
-    if (!text) return text;
-    const t = String(text).slice(0, 480);
-    if (NEWS_TRANS_CACHE[t]) return NEWS_TRANS_CACHE[t];
-    // اگر متن از قبل فارسی دارد (حداقل ۳۰٪ حروف فارسی) → ترجمه نکن
-    const faChars = (t.match(/[\u0600-\u06FF]/g) || []).length;
-    if (faChars > t.length * 0.3) { NEWS_TRANS_CACHE[t] = text; return text; }
-    try {
-        const url = 'https://api.mymemory.translated.net/get?q=' + encodeURIComponent(t) + '&langpair=en|fa';
-        const ctl = new AbortController();
-        const to = setTimeout(function() { try { ctl.abort(); } catch(e) {} }, 6000);
-        const res = await fetch(url, { signal: ctl.signal });
-        clearTimeout(to);
-        if (res.ok) {
-            const data = await res.json();
-            const tr = data && data.responseData && data.responseData.translatedText;
-            // اگر ترجمه همان انگلیسی بود یا خطا داشت → اصلی
-            if (tr && tr !== t && !/MYMEMORY WARNING|INVALID/i.test(tr)) {
-                NEWS_TRANS_CACHE[t] = tr;
-                return tr;
-            }
-        }
-    } catch (e) { /* سکوت — عنوان اصلی */ }
-    NEWS_TRANS_CACHE[t] = text;
-    return text;
-}
-
-// ترجمهٔ دسته‌ای موازی ۳ در ۳ (نرخ‌محدود MyMemory)
-async function newsTranslateBatch(items) {
-    const out = [];
-    for (let i = 0; i < items.length; i += 3) {
-        const slice = items.slice(i, i + 3);
-        const translated = await Promise.all(slice.map(async function(it) {
-            const titleFa = await newsTranslateToFa(it.title);
-            return Object.assign({}, it, { title: titleFa, titleEn: it.title });
-        }));
-        out.push(...translated);
-    }
-    return out;
 }
 
 // رندر لیست اخبار
@@ -45272,15 +45282,13 @@ function newsMagRenderList(news) {
     }
     let html = '';
     news.slice(0, 60).forEach(function(n) {
-        // برچسب دسته‌ها
-        let catBadges = '';
-        if (n.cats && n.cats.length) {
-            catBadges = n.cats.slice(0, 3).map(function(c) {
-                const cat = NEWS_CATEGORIES[c];
-                return cat ? '<span style="display:inline-block;padding:2px 7px;border-radius:10px;background:#e3f2fd;color:#1976D2;font-size:10px;margin-left:3px;">' + cat.icon + ' ' + cat.label + '</span>' : '';
-            }).join('');
-        }
-        // زمان نسبی
+        let badgeIds = [];
+        (n.scopes || []).forEach(function(sc) { if (NEWS_CATEGORIES[sc] && badgeIds.indexOf(sc) < 0) badgeIds.push(sc); });
+        (n.cats || []).forEach(function(c) { if (NEWS_CATEGORIES[c] && badgeIds.indexOf(c) < 0) badgeIds.push(c); });
+        let catBadges = badgeIds.slice(0, 4).map(function(c) {
+            const cat = NEWS_CATEGORIES[c];
+            return '<span style="display:inline-block;padding:2px 7px;border-radius:10px;background:#e3f2fd;color:#1976D2;font-size:10px;margin-left:3px;">' + cat.icon + ' ' + cat.label + '</span>';
+        }).join('');
         let timeStr = '';
         if (n.pubDateTs) {
             const diffH = Math.round((Date.now() - n.pubDateTs) / 3600000);
@@ -45293,7 +45301,6 @@ function newsMagRenderList(news) {
         if (catBadges) html += '<div style="margin-bottom:5px;">' + catBadges + '</div>';
         if (n.summary) html += '<div style="font-size:12px;color:#555;line-height:1.6;margin-bottom:6px;">' + escapeHtml(n.summary) + '</div>';
         html += '<div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#999;">';
-        // 🔧 v289.59: برچسب اهمیت = تعداد منابع (الزام کاربر: «تکرار یک خبر در چندین سایت»)
         var impBadge = '';
         if (n.sourceCount && n.sourceCount > 1) {
             impBadge = '<span style="background:#fff3e0;color:#e65100;padding:1px 6px;border-radius:8px;font-size:10px;font-weight:700;margin-left:4px;">🔗 ' + toPersianNumber(n.sourceCount) + ' منبع</span> ';
