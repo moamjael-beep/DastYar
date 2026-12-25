@@ -14249,7 +14249,25 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیاز به redeploy دستی Edge Function «proxy» (v289.134-proxy):
 //      supabase functions deploy proxy --no-verify-jwt   (SQL جدید لازم نیست)
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.134-2026-12-25-unfilter-proxy-base-dynamic-assets';
+// ✨ v289.135-2026-12-25 — «سرعت بسیار پایین» «مرور بدون فیلتر» (پروکسی وب):
+//   • ریشهٔ ۱ (کش): سرور برای همهٔ پاسخ‌ها Cache-Control: no-store می‌فرستاد؛ مرورگر
+//     هر تصویر/فونت/CSS/JS/ویدیو را در هر بارگذاری دوباره از Edge Function می‌گرفت.
+//     حالا HTML همچنان no-store است (تزریق کوکی/نشست در srcdoc)، ولی دارایی‌های ثابت
+//     هدر کش امن سایت مقصد (یا پیش‌فرض private, max-age=86400 برای تصویر/فونت/مدیا
+//     و 600 برای CSS/JS) می‌گیرند؛ no-store/no-cache/max-age=0 سایت محترم است.
+//   • ریشهٔ ۲ (بافر کامل): پاسخ‌های غیرمتنی (تصویر/ویدیو/فونت/صدا/PDF/WASM/JS کلاسیک)
+//     دیگر کامل در حافظهٔ تابع جمع نمی‌شوند و جریانی (streaming) با همان Content-Type و
+//     هدرهای Range/Content-Range/Accept-Ranges/ETag/Last-Modified برمی‌گردند؛ سقف
+//     ۱۰MB همچنان با شمارندهٔ جریانی اعمال می‌شود.
+//   • ریشهٔ ۳ (اعتبارسنجی): If-None-Match/If-Modified-Since مرورگر به سایت مقصد پاس
+//     می‌شود و پاسخ ۳۰۴ بدون بدنه با ETag/Cache-Control برمی‌گردد.
+//   • ریشهٔ ۴ (preflight): Access-Control-Max-Age از 600 به 7200 ثانیه (سقف کروم) —
+//     preflightهای X-Proxy-Ref/X-Proxy-Cookies دیگر برای هر درخواست تکرار نمی‌شوند.
+//   • نسخهٔ سرور: PROXY_VERSION = 'v289.135-proxy'؛ «news» بدون تغییر (v289.133-news).
+//   ⚠️ نیاز به redeploy دستی Edge Function «proxy» (v289.135-proxy):
+//      supabase functions deploy proxy --no-verify-jwt   (SQL جدید لازم نیست)
+// ════════════════════════════════════════════════════════════════════
+const APP_VERSION = 'v289.135-2026-12-25-unfilter-proxy-speed-cache-stream';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
