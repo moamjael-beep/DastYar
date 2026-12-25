@@ -87,7 +87,8 @@
 // 🔧 v289.135: bump — «سرعت بسیار پایین» مرور بدون فیلتر: کش مرورگر برای دارایی‌های ثابت (private, max-age) + استریم باینری (بدون بافر کامل) + پاسخ ۳۰۴ با ETag/Last-Modified + Access-Control-Max-Age=7200. نیاز به redeploy دستی «proxy» (v289.135-proxy)؛ «news» همان v289.133-news؛ ev-sync همان v289.131؛ SQL جدید لازم نیست.
 // 🔧 v289.136: bump — جستجوی کالای سریع (تجمیع‌گر موازی: تولیدکنندهٔ رسمی + ووکامرس/باسلام/ایمالز/…؛ یک درخواست ~۱۵-۳۰s) + «سرور شخصی» برای مرور بدون فیلتر (localStorage: yadavar_unfilter_relay_v1). نیاز به redeploy دستی «product-search» (v289.136)؛ «proxy» بدون تغییر (v289.135-proxy)؛ «news» همان v289.133-news؛ ev-sync همان v289.131؛ SQL جدید لازم نیست.
 // 🔧 v289.137: bump — نگهداشت ۲۴ ساعتهٔ اخبار: سرور news دیگر ردیف‌های ۲۴ ساعت اخیر را با fetched_at پاک نمی‌کند و فقط قدیمی‌تر از ۲۴ ساعت را حذف می‌کند؛ کش قبلی کلاینت با نتیجهٔ تازه ادغام می‌شود (منابع اجتماع، افزودن تازه‌ها، حذف فقط >۲۴ ساعت) و سقف ۶۰ خبری لیست حذف شد. نیاز به redeploy دستی «news» (v289.137-news)؛ «proxy» بدون تغییر (v289.135-proxy)؛ ev-sync همان v289.131؛ «product-search» همان v289.136-aggregator؛ SQL جدید لازم نیست.
-const CACHE_NAME = 'yadavar-cache-v289137';
+// 🔧 v289.138: bump — رفع برگشت تیک «نمایش تسک‌های این گروه در همه کارها» برای گروه‌های سیستمی رویدادها/فیلم و سریال: showInAll=false کاربر در هر سه مسیر netEnsureGroupInMain / netRepairSysGroupEntries / rebuildSysNetGroupAfterDelete حفظ می‌شود (فقط رکورد بدون فیلد پیش‌فرض true می‌گیرد). هیچ Edge Function تغییری نکرد؛ فقط HTML/SW/version.txt بارگذاری شوند.
+const CACHE_NAME = 'yadavar-cache-v289138';
 const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
 const SW_NET_TIMEOUT_MS = 5000;
 const SW_VERSION_TIMEOUT_MS = 3000;

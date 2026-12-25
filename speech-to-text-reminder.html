@@ -14416,8 +14416,25 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیاز به redeploy دستی Edge Function «news» (v289.137-news):
 //      supabase functions deploy news --no-verify-jwt   (SQL جدید لازم نیست)
 //   proxy (v289.135-proxy)، ev-sync (v289.131) و product-search (v289.136-aggregator) بدون تغییر.
+// ✨ v289.138-2026-12-25 — «رویدادها و فیلم و سریال ها در منوی همبرگری گروهشان تیک نمایششان
+//   در همه کارها را بر میدارم دو باره خراب میشود به حالت اول بر می گردد»:
+//
+// ۱) ریشهٔ باگ: در سه مسیر محلی، فیلد showInAll گروه‌های سیستمی شبکه‌ای
+//   (EVSRV-<uid> رویدادها و MVSRV-<uid> فیلم و سریال) هر بار به true برمی‌گشت:
+//   • netEnsureGroupInMain (هر sync شبکه): «if (!mg.showInAll) mg.showInAll = true»
+//   • netRepairSysGroupEntries (بازسازی/استارتاپ): «if (g.showInAll !== true) g.showInAll = true»
+//   • rebuildSysNetGroupAfterDelete (بازسازی پس از حذف/شروع از نو): ست‌کردن اجباری true
+//   در نتیجه تیک «نمایش تسک‌های این گروه در همه کارها» در تنظیمات گروه (منوی ☰) برداشته
+//   می‌شد و کمی بعد با اولین sync/بازسازی دوباره تیک می‌خورد و به حالت اول برمی‌گشت.
+// ۲) رفع: در هر سه مسیر فقط مقدار غایب/نامعتبر به true پیش‌فرض می‌شود و مقدار false
+//   انتخابی کاربر (ذخیره‌شده در GROUPS_KEY) حفظ می‌شود؛ رکورد تازه‌ساخته‌شده مثل قبل
+//   پیش‌فرض true دارد و رکورد قدیمیِ بدون فیلد هم مثل قبل true می‌شود (سازگاری کامل).
+// ۳) هیچ تغییری در سرورها/SQL/فایل‌های Edge Function نبود؛ فقط HTML/SW/version/new spec.
+//   ⚠️ نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی میزبان
+//   وب بارگذاری شوند. (یادآوری: deploy «news» v289.137-news و «product-search»
+//   v289.136-aggregator همچنان طبق قبل در انتظار کاربر است.)
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.137-2026-12-25-news-24h-retention-keep-add';
+const APP_VERSION = 'v289.138-2026-12-25-fix-sysgroups-show-in-all';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -34339,7 +34356,9 @@ function netEnsureGroupInMain(g, isOwner) {
             //   groupId='net_<code>' در نمای گروه دیده نشوند. این‌جا هم ترمیم می‌کنیم.
             if (mg.id !== ('net_' + g.code)) mg.id = 'net_' + g.code;
             if (g.code.indexOf('EVSRV-') === 0 || g.code.indexOf('MVSRV-') === 0) {
-                if (!mg.showInAll) mg.showInAll = true;
+                // 🔧 v289.138: فقط مقدار نامعتبر/غایب را پیش‌فرض true کن؛ انتخاب کاربر
+                //   (showInAll=false از تنظیمات گروه) نباید با هر sync به true برگردد.
+                if (mg.showInAll !== true && mg.showInAll !== false) mg.showInAll = true;
                 if (!mg.headerIcon) mg.headerIcon = '🛰️';
             }
             // 🔧 v289.73: مطمئن شو subgroups وجود دارد (migration قدیمی)
@@ -34716,7 +34735,8 @@ function netRepairSysGroupEntries() {
             seen[code] = true;
             if (g.id !== wantId) { g.id = wantId; changed = true; }
             if (g.name !== wantName) { g.name = wantName; changed = true; }
-            if (g.showInAll !== true) { g.showInAll = true; changed = true; }
+            // 🔧 v289.138: فقط رکورد بدون فیلد/نامعتبر پیش‌فرض true بگیرد؛ false انتخابی کاربر حفظ شود
+            if (g.showInAll !== true && g.showInAll !== false) { g.showInAll = true; changed = true; }
             if (!g.headerIcon) { g.headerIcon = '🛰️'; changed = true; }
             if (!Array.isArray(g.subgroups)) {
                 g.subgroups = (typeof netLoadSubgroupsBackup === 'function' ? (netLoadSubgroupsBackup(code) || []) : []);
@@ -34873,10 +34893,11 @@ function rebuildSysNetGroupAfterDelete(code, liveRows) {
             });
             localStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
             rescued = true;
-        } else if (_exG.id !== _gidFix || !_exG.showInAll || !_exG.headerIcon || _exG.name !== groupName) {
+        } else if (_exG.id !== _gidFix || (_exG.showInAll !== true && _exG.showInAll !== false) || !_exG.headerIcon || _exG.name !== groupName) {
             _exG.id = _gidFix;
             _exG.name = groupName;
-            _exG.showInAll = true;
+            // 🔧 v289.138: فقط رکورد بدون فیلد/نامعتبر پیش‌فرض true بگیرد؛ false کاربر حفظ شود
+            if (_exG.showInAll !== true && _exG.showInAll !== false) _exG.showInAll = true;
             if (!_exG.headerIcon) _exG.headerIcon = '🛰️';
             if (!Array.isArray(_exG.subgroups)) {
                 _exG.subgroups = (typeof netLoadSubgroupsBackup === 'function' ? (netLoadSubgroupsBackup(_c) || []) : []);
