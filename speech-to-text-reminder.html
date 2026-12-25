@@ -14393,8 +14393,31 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   • سرور proxy بدون تغییر (v289.135-proxy) — فقط redeploy تابع product-search لازم است
 //     (supabase functions deploy product-search --no-verify-jwt)؛ news همان
 //     v289.133-news؛ ev-sync همان v289.131؛ SQL جدید لازم نیست.
+// ✨ v289.137-2026-12-25 — «اخبار هر بار کم میشه یا پاک میشه و جدیدها پیدا میشه.
+//   تمام اخبار ۲۴ ساعت پیش که شرایط ما رو دارند رو پاک نکن و اگه جدید اومده بهشون
+//   اضافه کن ... مگر از آن ۲۴ ساعت گذشته باشه که باید پاک شود»:
+//
+// ۱) ریشهٔ باگ (سرور news): storeNews در پایان هر collect همهٔ ردیف‌های قبلی را با
+//   «DELETE fetched_at < این اجرا» پاک می‌کرد؛ پس با خطای موقت یک فید یا خارج‌شدن
+//   خبر از خروجی RSS، خوشه از آستانه (ایران ≥۳ / جهان ≥۲ منبع) می‌افتاد و کل خبرها
+//   با آخرین اجرا جایگزین می‌شدند. اکنون آن پاکسازی حذف شد.
+// ۲) storeNews (edge-function-news.ts): ردیف‌های ۲۴ ساعت اخیر موجود خوانده و با
+//   خوشه‌های تازه هم‌خبر (همان title_key/لینک/خوشهٔ عنوان) ادغام می‌شوند — اجتماع
+//   منابع، source_count، pub_ts=max، محتوای کامل‌تر و fetched_at تازه؛ خبر تازهٔ
+//   بدون هم‌خبر اضافه می‌شود؛ ردیف‌های تکراری/بی‌کیفیت پاک می‌شوند؛ تنها حذف
+//   زمانی، pub_ts قدیمی‌تر از ۲۴ ساعت (+ ویکی‌پدیا) است و اول upsert انجام می‌شود.
+// ۳) getStoredNews: محافظ خواندن — ردیف با pub_ts قدیمی‌تر از ۲۴ ساعت هرگز برنمی‌گردد
+//   و هم‌خبرها در خواندن ادغام می‌شوند.
+// ۴) collectNews: fallback «clean» حذف شد تا خبر >۲۴ ساعت وارد نشود.
+// ۵) کلاینت: newsMagRetainMerge کش قبلی (<۲۴ ساعت) را با نتیجهٔ تازه (سرور یا
+//   fallback) ادغام می‌کند (ادغام منابع/هم‌خبر، حذف فقط >۲۴ ساعت، مهر زمان واکشی
+//   برای خبر بی‌تاریخ)؛ نمایش از کش هم >۲۴ ساعت را نشان نمی‌دهد؛ سقف ۶۰ خبری
+//   newsMagRenderList حذف شد؛ خبر بی‌تاریخ fallback با pubDateTs=fetchedAt مهر می‌خورد.
+//   ⚠️ نیاز به redeploy دستی Edge Function «news» (v289.137-news):
+//      supabase functions deploy news --no-verify-jwt   (SQL جدید لازم نیست)
+//   proxy (v289.135-proxy)، ev-sync (v289.131) و product-search (v289.136-aggregator) بدون تغییر.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.136-2026-12-25-fast-product-search-own-relay';
+const APP_VERSION = 'v289.137-2026-12-25-news-24h-retention-keep-add';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -45236,6 +45259,106 @@ function newsBuildScopeRows(scope, items) {
     return rows;
 }
 
+// ── نگهداشت ۲۴ ساعتهٔ اخبار در کلاینت (🔧 v289.137) ─────────────────────
+// الزام کاربر: هر خبر واجد شرایط (ایران ≥۳ منبع / جهان ≥۲ منبع) که در ۲۴ ساعت
+// اخیر آمده همیشه در لیست بماند؛ خبر تازه به آن اضافه/ادغام شود و فقط خبر
+// قدیمی‌تر از ۲۴ ساعت حذف شود. این توابع کش قبلی (<۲۴ ساعت) را با نتیجهٔ تازه
+// (سرور یا fallback) ادغام می‌کنند: اجتماع منابع، عنوان/خلاصهٔ کامل‌تر، pubDateTs=max.
+const NEWS_TTL_MS = 24 * 60 * 60 * 1000;
+function newsNormLink(u) {
+    return String(u || '').trim().replace(/#.*$/, '').replace(/\/+$/, '').toLowerCase();
+}
+function newsRowScopes(n) {
+    return (Array.isArray(n && n.scopes) ? n.scopes : []).map(String).filter(Boolean);
+}
+function newsRowSources(n) {
+    const out = [];
+    const arr = (Array.isArray(n && n.sources) ? n.sources : (n && n.source ? [n.source] : []));
+    arr.forEach(function(s) { s = String(s || ''); if (s && out.indexOf(s) < 0) out.push(s); });
+    return out;
+}
+// آیا دو ردیف کلاینتی یک خبرند؟ هم‌محدوده + همان لینک یا همان عنوان نرمال‌شده یا خوشهٔ عنوان
+function newsRowSame(a, b) {
+    const sa = newsRowScopes(a), sb = newsRowScopes(b);
+    if (sa.length && sb.length && !sa.some(function(s) { return sb.indexOf(s) >= 0; })) return false;
+    const la = newsNormLink(a.link), lb = newsNormLink(b.link);
+    if (la && lb && la === lb) return true;
+    const na = newsFaNorm(newsCleanTitle(a.title)), nb = newsFaNorm(newsCleanTitle(b.title));
+    if (na && nb && na === nb) return true;
+    const ta = newsClusterTokens(a.title), tb = newsClusterTokens(b.title);
+    if (ta.size >= 2 && tb.size >= 2 && newsClusterMatch(ta, tb)) return true;
+    return false;
+}
+// ادغام دو ردیف هم‌خبر: اجتماع منابع، sourceCount، scopes، max pubDateTs، محتوای کامل‌تر، موضوع بازتولید
+function newsMergeRetainItem(a, b) {
+    const srcs = newsRowSources(a);
+    newsRowSources(b).forEach(function(s) { if (srcs.indexOf(s) < 0) srcs.push(s); });
+    const pickB = newsCompleteness(b) >= newsCompleteness(a);
+    const content = pickB ? b : a, other = pickB ? a : b;
+    const title = newsCleanTitle(content.title || '') || String(a.title || b.title || '');
+    const summary = String(content.summary || other.summary || '').slice(0, 300);
+    const link = String(content.link || other.link || '');
+    const topic = newsClassify(title, summary);
+    const scopes = newsRowScopes(a);
+    newsRowScopes(b).forEach(function(s) { if (scopes.indexOf(s) < 0) scopes.push(s); });
+    const ts = Math.max(Number(a.pubDateTs || 0), Number(b.pubDateTs || 0));
+    const count = Math.max(srcs.length, Number(a.sourceCount || 0), Number(b.sourceCount || 0), 1);
+    return {
+        title: title, link: link, summary: summary,
+        pubDate: ts ? new Date(ts).toISOString() : (content.pubDate || other.pubDate || ''),
+        pubDateTs: ts,
+        source: srcs[0] || content.source || other.source || '',
+        sources: srcs.slice(0, 20), sourceCount: count,
+        cats: topic ? [topic] : [], scopes: scopes
+    };
+}
+// آیا ردیف شرایط نمایش را دارد؟ ایران ≥۳ منبع، جهان ≥۲ منبع، فارسی، غیربولتن، غیرویکی‌پدیا
+function newsRetainQualifies(n) {
+    const sc = newsRowScopes(n);
+    if (!sc.length) return false;
+    const title = String(n.title || '');
+    if (!title || !newsHasPersian(title) || newsIsBulletinTitle(title)) return false;
+    const link = String(n.link || '');
+    if (link.indexOf('wikipedia.org') >= 0 || link.indexOf('fa.wikipedia') >= 0) return false;
+    const cnt = Math.max(newsRowSources(n).length, Number(n.sourceCount || 0));
+    if (sc.indexOf('iran') >= 0 && cnt < 3) return false;
+    if (sc.indexOf('world') >= 0 && cnt < 2) return false;
+    return true;
+}
+// ادغام نگهدارنده: کش قبلی (<۲۴ ساعت) + نتیجهٔ تازه → حذف فقط قدیمی‌تر از ۲۴ ساعت + حذف تکراری‌ها
+function newsMagRetainMerge(oldList, newList, fetchedAt) {
+    const nowTs = Date.now();
+    const cutoff = nowTs - NEWS_TTL_MS;
+    const stamp = Number(fetchedAt) || nowTs;
+    const out = [];
+    function add(raw) {
+        if (!raw || typeof raw !== 'object') return;
+        const it = Object.assign({}, raw);
+        it.title = newsCleanTitle(it.title || '');
+        it.pubDateTs = Number(it.pubDateTs || 0) || stamp;   // خبر بی‌تاریخ با زمان واکشی مهر می‌خورد
+        if (it.pubDateTs < cutoff) return;                    // فقط قدیمی‌تر از ۲۴ ساعت حذف می‌شود
+        // اعتبار پایه پیش از ادغام؛ شرط تعداد منبع بعد از ادغام (اجتماع منابع) بررسی
+        // می‌شود تا خبر تازه که فقط یک منبعِ جدید به خبر موجود اضافه می‌کند ادغام شود.
+        const sc = newsRowScopes(it), lk = String(it.link || '');
+        if (!sc.length || !it.title || !newsHasPersian(it.title) || newsIsBulletinTitle(it.title)) return;
+        if (lk.indexOf('wikipedia.org') >= 0 || lk.indexOf('fa.wikipedia') >= 0) return;
+        const hit = out.findIndex(function(k) { return newsRowSame(k, it); });
+        if (hit < 0) { out.push(it); return; }
+        out[hit] = newsMergeRetainItem(out[hit], it);
+    }
+    (Array.isArray(oldList) ? oldList : []).forEach(add);
+    (Array.isArray(newList) ? newList : []).forEach(add);
+    // پس از ادغام، شرط نمایش نهایی بررسی می‌شود (اجتماع منابع فقط وضع را بهتر می‌کند)
+    return out.filter(newsRetainQualifies)
+        .sort(function(a, b) { return (b.pubDateTs || 0) - (a.pubDateTs || 0) || (b.sourceCount || 1) - (a.sourceCount || 1); });
+}
+function newsMagCacheOldNews() {
+    try {
+        const cache = JSON.parse(localStorage.getItem(NEWS_MAG_CACHE_KEY) || 'null');
+        return (cache && Array.isArray(cache.news)) ? cache.news : [];
+    } catch (e) { return []; }
+}
+
 // پیش‌فرض: ایران + جهان (همهٔ موضوعات). مهاجرت از پیش‌فرض قدیمی + حذف شناسه‌های ناشناس.
 function newsMagNormalizeSelected(arr) {
     if (!Array.isArray(arr)) return NEWS_DEFAULT_SELECTED.slice();
@@ -45361,7 +45484,7 @@ async function newsMagFetchAll() {
     const scopeSel = s.selected.filter(isNewsScopeId);
     const scopes = scopeSel.slice(); // خالی = همهٔ scopeها
 
-    // ── لایهٔ ۱: سرور (news edge function v289.132) ──
+    // ── لایهٔ ۱: سرور (news edge function v289.137 — نگهداشت ۲۴ ساعته) ──
     let _newsServerReachable = false;
     let _newsServerEmpty = false;
     const _newsFnUrl = (function() {
@@ -45412,13 +45535,18 @@ async function newsMagFetchAll() {
                         if (!newsMagPassesFilter(item, s.selected)) return;
                         dedup.push(item);
                     });
-                    const cache = { news: dedup, fetchedAt: Date.now(), fromServer: true };
+                    // 🔧 v289.137: نگهداشت ۲۴ ساعته — کش قبلی (<۲۴ ساعت) با نتیجهٔ سرور
+                    // ادغام می‌شود (اجتماع منابع/ادغام هم‌خبر)؛ فقط خبر >۲۴ ساعت حذف می‌شود.
+                    const nowTs = Date.now();
+                    const retained = newsMagRetainMerge(newsMagCacheOldNews(), dedup, nowTs);
+                    const cache = { news: retained, fetchedAt: nowTs, fromServer: true };
                     try { localStorage.setItem(NEWS_MAG_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
+                    const shown = retained.filter(function(n) { return newsMagPassesFilter(n, s.selected); });
                     if (statusEl) {
-                        statusEl.textContent = '✅ ' + toPersianNumber(dedup.length) + ' خبر از سرور (هر ۱۰ دقیقه به‌روز)';
+                        statusEl.textContent = '✅ ' + toPersianNumber(shown.length) + ' خبر از سرور (هر ۱۰ دقیقه به‌روز)';
                         statusEl.style.color = '#2e7d32';
                     }
-                    newsMagRenderList(dedup);
+                    newsMagRenderList(shown);
                     return;
                 } else if (data && data.ok && Array.isArray(data.news) && data.news.length === 0) {
                     _newsServerEmpty = true;
@@ -45452,13 +45580,15 @@ async function newsMagFetchAll() {
         return true;
     }).map(function(n) { return Object.assign({}, n, { title: newsCleanTitle(n.title) }); });
     const fresh = clean.filter(function(n) { return !n.pubDateTs || (n.pubDateTs >= cutoff && n.pubDateTs <= Date.now() + 6 * 60 * 60 * 1000); });
-    const pool = fresh.length > 0 ? fresh : clean;
-    const iranRows = newsBuildScopeRows('iran', pool.filter(function(n) { return n.scope === 'iran'; }));
-    const worldRows = newsBuildScopeRows('world', pool.filter(function(n) { return n.scope === 'world'; }));
-    const dedup = iranRows.concat(worldRows)
-        .filter(function(n) { return newsMagPassesFilter(n, s.selected); })
-        .sort(function(a, b) { return (b.pubDateTs || 0) - (a.pubDateTs || 0) || (b.sourceCount || 1) - (a.sourceCount || 1); });
-    const cache = { news: dedup, fetchedAt: Date.now(), fromServer: false };
+    // 🔧 v289.137: fallback به «clean» (خبر قدیمی) حذف شد؛ نتیجهٔ تازه با کش
+    // قبلی <۲۴ ساعت ادغام می‌شود تا خبرهای معتبر قبلی ناپدید نشوند و تازه‌ها اضافه شوند.
+    const iranRows = newsBuildScopeRows('iran', fresh.filter(function(n) { return n.scope === 'iran'; }));
+    const worldRows = newsBuildScopeRows('world', fresh.filter(function(n) { return n.scope === 'world'; }));
+    const freshRows = iranRows.concat(worldRows);
+    const nowTs = Date.now();
+    const retained = newsMagRetainMerge(newsMagCacheOldNews(), freshRows, nowTs);
+    const dedup = retained.filter(function(n) { return newsMagPassesFilter(n, s.selected); });
+    const cache = { news: retained, fetchedAt: nowTs, fromServer: false };
     try { localStorage.setItem(NEWS_MAG_CACHE_KEY, JSON.stringify(cache)); } catch (e) {}
     if (statusEl) {
         if (_newsServerReachable && _newsServerEmpty) {
@@ -45510,7 +45640,8 @@ async function newsMagTriggerCollect(silent) {
         if (data && data.ok) {
             _newsLastCollectTs = Date.now();
             if (!silent) showToast('✅ ' + toPersianNumber(data.stored || 0) + ' خبر در سرور ذخیره شد');
-            try { localStorage.removeItem(NEWS_MAG_CACHE_KEY); } catch (e) {}
+            // 🔧 v289.137: کش کلاینت پاک نمی‌شود؛ newsMagFetchAll کش <۲۴ ساعت را با
+            // نتیجهٔ تازه ادغام می‌کند تا خبرهای معتبر قبلی ناپدید نشوند.
             setTimeout(function() { newsMagFetchAll(); }, 500);
         } else {
             if (!silent) showToast('⚠️ جمع‌آوری ناموفق: ' + (data && data.err ? data.err : 'خطا'));
@@ -45533,7 +45664,13 @@ function newsMagRenderFromCache() {
         }
     }
     const s = newsMagGetState();
-    const filtered = cache.news.filter(function(n) { return newsMagPassesFilter(n, s.selected); });
+    const cacheStamp = Number(cache.fetchedAt || 0);
+    const cutoff = Date.now() - NEWS_TTL_MS;
+    // 🔧 v289.137: حتی از کش هم خبر قدیمی‌تر از ۲۴ ساعت نمایش داده نمی‌شود.
+    const filtered = cache.news.filter(function(n) {
+        const ts = Number(n.pubDateTs || 0) || cacheStamp;
+        return ts >= cutoff && newsMagPassesFilter(n, s.selected);
+    });
     const statusEl = document.getElementById('newsMagStatus');
     if (statusEl) {
         const ageMin = Math.round((Date.now() - (cache.fetchedAt || 0)) / 60000);
@@ -45627,7 +45764,8 @@ function newsMagRenderList(news) {
         return;
     }
     let html = '';
-    news.slice(0, 60).forEach(function(n) {
+    // 🔧 v289.137: سقف ۶۰ خبری حذف شد تا همهٔ خبرهای واجد شرایط ۲۴ ساعت اخیر بمانند.
+    news.forEach(function(n) {
         let badgeIds = [];
         (n.scopes || []).forEach(function(sc) { if (NEWS_CATEGORIES[sc] && badgeIds.indexOf(sc) < 0) badgeIds.push(sc); });
         (n.cats || []).forEach(function(c) { if (NEWS_CATEGORIES[c] && badgeIds.indexOf(c) < 0) badgeIds.push(c); });
