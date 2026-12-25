@@ -7671,6 +7671,78 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
     box-shadow: 0 4px 12px -6px rgba(25, 118, 210, 0.5);
     transform: translateY(-1px);
 }
+/* 🔧 v289.133: «ایران» و «جهان» = دو کلیدواژهٔ اصلی و متمایز در بالاترین قسمت پنل */
+#newsMagazineBody .news-scope-bar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-bottom: 6px;
+}
+#newsMagazineBody .news-scope-btn {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 58px;
+    padding: 10px 11px;
+    border-radius: 14px;
+    border: 2px solid #d7dde5;
+    background: #fff;
+    color: #475569;
+    font-family: inherit;
+    font-size: 14px;
+    cursor: pointer;
+    text-align: right;
+    box-shadow: 0 2px 8px -6px rgba(15, 23, 42, 0.25);
+    transition: box-shadow 0.15s ease, transform 0.15s ease, background 0.15s ease, border-color 0.15s ease;
+}
+#newsMagazineBody .news-scope-btn:hover { transform: translateY(-1px); box-shadow: 0 6px 16px -8px rgba(15, 23, 42, 0.35); }
+#newsMagazineBody .news-scope-btn .news-scope-ico { font-size: 26px; line-height: 1; flex-shrink: 0; }
+#newsMagazineBody .news-scope-btn .news-scope-txt { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+#newsMagazineBody .news-scope-btn .news-scope-txt b { font-size: 16px; font-weight: 900; line-height: 1.2; }
+#newsMagazineBody .news-scope-btn .news-scope-txt small { font-size: 9.5px; font-weight: 500; line-height: 1.45; opacity: 0.85; }
+#newsMagazineBody .news-scope-btn .news-scope-check {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 22px; height: 22px; flex-shrink: 0; border-radius: 50%;
+    border: 1.5px solid currentColor; font-size: 12px; font-weight: 900; line-height: 1;
+    opacity: 0.45;
+}
+#newsMagazineBody .news-scope-btn.is-on { color: #fff; }
+#newsMagazineBody .news-scope-btn.is-on .news-scope-check { opacity: 1; background: rgba(255, 255, 255, 0.22); border-color: rgba(255, 255, 255, 0.9); }
+#newsMagazineBody .news-scope-btn.news-scope-iran.is-on {
+    background: linear-gradient(135deg, #1b8a4b 0%, #2e7d32 100%);
+    border-color: #1b7a3f;
+    box-shadow: 0 6px 16px -8px rgba(27, 138, 75, 0.75);
+}
+#newsMagazineBody .news-scope-btn.news-scope-world.is-on {
+    background: linear-gradient(135deg, #1565C0 0%, #1e88e5 100%);
+    border-color: #1259a8;
+    box-shadow: 0 6px 16px -8px rgba(21, 101, 192, 0.75);
+}
+#newsMagazineBody .news-scope-btn.news-scope-iran:not(.is-on) { border-color: #a5d6b7; background: #f3faf5; }
+#newsMagazineBody .news-scope-btn.news-scope-world:not(.is-on) { border-color: #a9cdf0; background: #f4f9ff; }
+#newsMagazineBody .news-scope-hint {
+    margin: 0 0 10px;
+    padding: 5px 9px;
+    border-radius: 9px;
+    background: #eef4fb;
+    color: #476582;
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1.6;
+}
+@media (max-width: 420px) {
+    #newsMagazineBody .news-scope-btn { min-height: 54px; padding: 8px; gap: 6px; }
+    #newsMagazineBody .news-scope-btn .news-scope-ico { font-size: 22px; }
+    #newsMagazineBody .news-scope-btn .news-scope-txt b { font-size: 14.5px; }
+    #newsMagazineBody .news-scope-btn .news-scope-txt small { font-size: 8.5px; }
+}
+#newsMagazineBody .news-topic-box > div:first-child {
+    font-size: 12.5px !important;
+    font-weight: 800 !important;
+    color: #1565C0 !important;
+    margin-bottom: 8px !important;
+}
 #newsMagList > div {
     padding: 12px 13px !important;
     margin-bottom: 9px !important;
@@ -7701,39 +7773,200 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
     border-radius: 999px !important;
 }
 
-/* ─── ۱۸) مرور بدون فیلتر ──────────────────────────────────────────── */
-#unfilterBrowserOverlay .modal {
+/* ─── ۱۸) مرور بدون فیلتر (🔧 v289.133: بازطراحی کامل پنل) ─────────── */
+#unfilterBrowserOverlay .modal.unfilter-modal {
+    max-width: 980px;
+    width: 96vw;
+    height: 91vh;
+    display: flex;
+    flex-direction: column;
     padding: 12px !important;
-    background: #f8fafc;
+    background: linear-gradient(180deg, #f8fbff 0%, #eef4fb 100%) !important;
+    border: 1px solid #dbe7f3;
+    border-radius: 18px;
+    box-shadow: 0 30px 80px -40px rgba(15, 23, 42, 0.55);
 }
-#unfilterBrowserOverlay h2 { color: #1565C0; font-size: 14.5px !important; font-weight: 800; }
+.unfilter-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 8px;
+}
+#unfilterBrowserOverlay h2 { margin: 0; color: #0f2747; font-size: 15.5px !important; font-weight: 800; }
+.unfilter-badge {
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.7;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: #eef4fb;
+    color: #475569;
+    border: 1px solid #d5e3f2;
+    max-width: 100%;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.unfilter-badge.ok { background: #e8f7ee; color: #166534; border-color: #a7dfb9; }
+.unfilter-badge.warn { background: #fff7e6; color: #92400e; border-color: #f7d08a; }
+.unfilter-badge.err { background: #fdecec; color: #991b1b; border-color: #f3b4b4; }
+.unfilter-addrrow { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.unfilter-addrrow .unfilter-iconbtn {
+    min-width: 38px;
+    min-height: 38px;
+    padding: 6px 9px !important;
+    font-size: 15px;
+    line-height: 1;
+    border-radius: 11px !important;
+    background: #fff !important;
+}
 #unfilterAddr {
-    padding: 9px 11px !important;
-    border: 1.5px solid #dbe4ee !important;
-    border-radius: 10px !important;
+    flex: 1;
+    min-width: 120px;
+    padding: 10px 12px !important;
+    font-size: 13.5px !important;
+    border: 1.5px solid #cfdcec !important;
+    border-radius: 12px !important;
     background: #fff !important;
     font-family: inherit;
+    direction: ltr;
+    text-align: left;
+    color: #0f172a;
+    box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
 }
 #unfilterAddr:focus {
     outline: none !important;
     border-color: #1976D2 !important;
-    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.12);
+    box-shadow: 0 0 0 3px rgba(25, 118, 210, 0.14) !important;
 }
-#unfilterBrowserOverlay .modal .btn { min-height: 36px; border-radius: 10px; font-weight: 700; }
-#unfilterShortcuts { gap: 6px !important; }
-#unfilterShortcuts .btn {
-    min-height: 30px;
+.unfilter-addrrow .unfilter-go {
+    padding: 9px 18px !important;
+    font-size: 13.5px;
+    border-radius: 12px !important;
+    min-height: 38px;
+}
+.unfilter-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    flex-wrap: wrap;
+    margin-bottom: 7px;
+}
+.unfilter-shortcuts { display: flex; gap: 5px; flex-wrap: wrap; }
+.unfilter-shortcuts .btn {
+    min-height: 28px;
+    padding: 3px 9px;
+    font-size: 11px;
+    border-radius: 999px;
+    background: #fff !important;
+    border: 1px solid #d7e3f0 !important;
+    color: #334155 !important;
+    font-weight: 700;
+}
+.unfilter-shortcuts .btn:hover { border-color: #1976D2 !important; color: #1565C0 !important; }
+.unfilter-toolbtns { display: flex; align-items: center; gap: 6px; }
+.unfilter-toolbtns .btn {
+    min-height: 28px;
     padding: 4px 10px;
     font-size: 11px;
     border-radius: 9px;
+    background: #fff !important;
 }
-#unfilterStatus { color: #64748b !important; }
-#unfilterFrame {
-    border: 1px solid #dbe4ee !important;
-    border-radius: 12px !important;
-    box-shadow: 0 4px 16px -12px rgba(15, 23, 42, 0.28);
+.unfilter-zoom {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    border: 1px solid #d7e3f0;
+    border-radius: 10px;
+    padding: 2px 3px;
+    background: #fff;
 }
-#unfilterCurUrl { direction: ltr; text-align: left; color: #94a3b8 !important; }
+.unfilter-zoom .btn {
+    min-height: 24px !important;
+    min-width: 26px;
+    padding: 2px 6px !important;
+    border: 0 !important;
+    background: transparent !important;
+    font-size: 14px;
+    border-radius: 7px !important;
+}
+.unfilter-zoom span#unfilterZoomLabel {
+    font-size: 11px;
+    min-width: 36px;
+    text-align: center;
+    font-family: monospace;
+    color: #475569;
+}
+.unfilter-status {
+    font-size: 11.5px;
+    line-height: 1.8;
+    color: #475569;
+    margin-bottom: 6px;
+    min-height: 18px;
+    padding: 5px 10px;
+    border-radius: 9px;
+    background: #eef4fb;
+    border: 1px solid #dbe7f3;
+    direction: rtl;
+    text-align: right;
+}
+.unfilter-status.ok { background: #e8f7ee; border-color: #a7dfb9; color: #166534; }
+.unfilter-status.warn { background: #fff7e6; border-color: #f7d08a; color: #92400e; }
+.unfilter-status.err { background: #fdecec; border-color: #f3b4b4; color: #991b1b; }
+.unfilter-frame-wrap {
+    flex: 1;
+    min-height: 200px;
+    display: flex;
+    border: 1px solid #d5e1ee;
+    border-radius: 14px;
+    overflow: hidden;
+    background: #fff;
+    box-shadow: 0 10px 30px -24px rgba(15, 23, 42, 0.45);
+}
+#unfilterFrame { flex: 1; width: 100%; height: 100%; border: 0 !important; background: #fff; }
+.unfilter-foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 7px;
+    font-size: 11px;
+    color: #64748b;
+}
+.unfilter-server-line {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 34%;
+    direction: ltr;
+    text-align: left;
+    color: #64748b;
+}
+#unfilterCurUrl {
+    flex: 1;
+    min-width: 0;
+    direction: ltr;
+    text-align: left;
+    color: #94a3b8 !important;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.unfilter-foot .btn {
+    padding: 6px 14px !important;
+    font-size: 12px;
+    border-radius: 10px !important;
+    flex: 0 0 auto;
+    min-height: 32px;
+}
+@media (max-width: 560px) {
+    #unfilterBrowserOverlay .modal.unfilter-modal { width: 98vw; height: 94vh; padding: 8px !important; }
+    .unfilter-tools { align-items: flex-start; }
+    .unfilter-server-line { display: none; }
+    #unfilterBrowserOverlay h2 { font-size: 14px !important; }
+}
 
 /* ─── ۱۹) جستجوی کالا ─────────────────────────────────────────────── */
 #productSearchOverlay .modal {
@@ -9723,33 +9956,48 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
     </div>
 </div>
 
-<!-- 🔧 v289.4-۴ (الزام کاربر): مرور بدون فیلتر — تمام جستجو و بازدید از
-     Edge Function پروکسی روی سرور ما عبور می‌کند تا فیلتر دور زده شود. -->
+<!-- 🔧 v289.4-۴ / v289.133 (الزام کاربر): مرور بدون فیلتر — همهٔ جستجو و بازدید
+     از Edge Function «proxy» روی سرور Supabase خود کاربر عبور می‌کند تا کاربر
+     «به‌راحتی از طریق سرور خودش به هر سایتی وصل شود». بازطراحی v289.133:
+     • نوار آدرس یکپارچه + دکمه‌های برگشت/تازه/رفتن
+     • نشانگر زندهٔ اتصال به سرور (unfilterServerBadge) — با باز شدن پنل تست می‌شود
+     • میانبرها، ابزار «تب جدید» و زوم (اعمال زوم با postMessage داخل قاب ایزوله)
+     • قاب sandbox بدون allow-same-origin → اسکریپت سایت مقصد به DOM و
+       localStorage برنامهٔ اصلی دسترسی ندارد؛ ارتباط فقط از طریق postMessage. -->
 <div class="modal-overlay" id="unfilterBrowserOverlay" onclick="if(event.target.id==='unfilterBrowserOverlay') closeUnfilterBrowser()">
-    <div class="modal" style="max-width:900px; width:96vw; height:90vh; display:flex; flex-direction:column; padding:10px;">
-        <div style="display:flex; align-items:center; gap:6px; margin-bottom:6px; flex-wrap:wrap;">
-            <h2 style="margin:0; font-size:15px; white-space:nowrap;">🛡️ مرور بدون فیلتر</h2>
-            <input id="unfilterAddr" type="text" placeholder="آدرس سایت یا جستجو (مثلاً youtube.com یا golang docs)"
-                style="flex:1; min-width:180px; padding:7px 10px; border:1px solid #ccc; border-radius:8px; font-size:13px; direction:ltr; text-align:left;"
-                onkeydown="if(event.key==='Enter') unfilterGo()">
-            <button class="btn btn-primary" style="padding:7px 14px; font-size:13px;" onclick="unfilterGo()">رفتن</button>
-            <button class="btn btn-secondary" style="padding:7px 10px; font-size:13px;" onclick="unfilterBack()" title="برگشت">←</button>
-            <button class="btn btn-secondary" style="padding:7px 10px; font-size:13px;" onclick="unfilterReload()" title="تازه">⟳</button>
-            <!-- 🔧 v289.21: دکمهٔ «تب جدید» برای سایت‌هایی که در iframe رندر نمی‌شوند -->
-            <button class="btn btn-secondary" style="padding:7px 10px; font-size:13px;" onclick="unfilterOpenInNewTab()" title="باز کردن در تب جدید (اگر در iframe خالی است)">↗ تب جدید</button>
-            <span style="display:flex; align-items:center; gap:3px; border:1px solid #ccc; border-radius:8px; padding:2px 4px;">
-                <button class="btn btn-secondary" style="padding:5px 8px; font-size:12px; min-width:28px;" onclick="unfilterZoomOut()" title="کوچک‌تر">−</button>
-                <button class="btn btn-secondary" style="padding:5px 8px; font-size:12px; min-width:28px;" onclick="unfilterZoomIn()" title="بزرگ‌تر">+</button>
-                <span id="unfilterZoomLabel" style="font-size:11px; min-width:34px; text-align:center; font-family:monospace;">۵۵٪</span>
-            </span>
+    <div class="modal unfilter-modal">
+        <div class="unfilter-head">
+            <h2>🛡️ مرور بدون فیلتر</h2>
+            <span id="unfilterServerBadge" class="unfilter-badge">⏳ بررسی اتصال به سرور...</span>
         </div>
-        <div id="unfilterShortcuts" style="display:flex; gap:5px; flex-wrap:wrap; margin-bottom:6px; font-size:12px;"></div>
-        <div id="unfilterStatus" style="font-size:11px; color:#666; margin-bottom:4px; min-height:14px;"></div>
-        <iframe id="unfilterFrame" style="flex:1; width:100%; border:1px solid #ddd; border-radius:8px; background:#fff;"
-            sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox"></iframe>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px; font-size:11px; color:#888;">
+        <div class="unfilter-addrrow">
+            <button type="button" class="btn btn-secondary unfilter-iconbtn" onclick="unfilterBack()" title="برگشت">←</button>
+            <button type="button" class="btn btn-secondary unfilter-iconbtn" onclick="unfilterReload()" title="تازه‌سازی">⟳</button>
+            <input id="unfilterAddr" type="text" placeholder="آدرس سایت یا عبارت جستجو (مثلاً youtube.com یا golang docs)"
+                onkeydown="if(event.key==='Enter') unfilterGo()" autocomplete="off" spellcheck="false">
+            <button type="button" class="btn btn-primary unfilter-go" onclick="unfilterGo()">رفتن</button>
+        </div>
+        <div class="unfilter-tools">
+            <div id="unfilterShortcuts" class="unfilter-shortcuts"></div>
+            <div class="unfilter-toolbtns">
+                <!-- 🔧 v289.21 (حفظ‌شده): «تب جدید» برای سایت‌هایی که در قاب خالی‌اند -->
+                <button type="button" class="btn btn-secondary" onclick="unfilterOpenInNewTab()" title="باز کردن در تب جدید (اگر در قاب خالی است)">↗ تب جدید</button>
+                <span class="unfilter-zoom">
+                    <button type="button" class="btn btn-secondary" onclick="unfilterZoomOut()" title="کوچک‌تر">−</button>
+                    <span id="unfilterZoomLabel">۵۵٪</span>
+                    <button type="button" class="btn btn-secondary" onclick="unfilterZoomIn()" title="بزرگ‌تر">+</button>
+                </span>
+            </div>
+        </div>
+        <div id="unfilterStatus" class="unfilter-status">—</div>
+        <div class="unfilter-frame-wrap">
+            <iframe id="unfilterFrame" title="مرور بدون فیلتر"
+                sandbox="allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads"></iframe>
+        </div>
+        <div class="unfilter-foot">
+            <span class="unfilter-server-line" title="سرور پروکسی شما">سرور: <span id="unfilterServerInfo">—</span></span>
             <span id="unfilterCurUrl">—</span>
-            <button class="btn btn-secondary" style="padding:6px 14px; font-size:12px;" onclick="closeUnfilterBrowser()">بستن</button>
+            <button type="button" class="btn btn-secondary" onclick="closeUnfilterBrowser()">بستن</button>
         </div>
     </div>
 </div>
@@ -13950,7 +14198,38 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیاز به redeploy دستی Edge Function «ev-sync» (نسخهٔ v289.131) + Secret
 //      SUPABASE_SERVICE_ROLE_KEY. SQL جدید لازم نیست.
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.132-2026-12-25-news-world-fa-iran-3src-strict-topics';
+// ✨ v289.133-2026-12-25 — ۳ اصلاح کاربر («کلیدهای ایران و جهان بالای بالا و
+//   متمایز در مجله خبری؛ خوشه‌بندی جهان مثل ایران ولی حداقل ۲ خبرگزاری نه ۳؛
+//   «مرور بدون فیلتر» از طریق سرور خود کاربر به‌راحتی به هر سایتی وصل شود»):
+//   • مجله خبری — نوار «حوزه» (news-scope-bar): دو دکمهٔ بزرگ و متمایز «ایران»
+//     (سبز) و «جهان» (آبی) در بالاترین قسمت پنل، جدا از جعبهٔ موضوعات؛
+//     ایران/جهان دیگر در میان چیپ‌های موضوع نیستند. زیر آن خلاصهٔ انتخاب
+//     (news-scope-hint) و سپس جعبهٔ ۱۴ موضوع (news-topic-box). داده/فیلتر/
+//     برچسب‌ها/ذخیره‌سازی همان کلیدهای iran/world را دارند (بدون مهاجرت).
+//   • خوشه‌بندی جهان با ≥۲ منبع متمایز (به‌جای ۳): newsBuildScopeRows (کلاینت)،
+//     newsMagFetchAll (گارد لایهٔ سرور)، buildScopeRows و getStoredNews (edge
+//     news)؛ ایران همان ≥۳ منبع. تک‌منبعی‌های جهان حذف می‌شوند.
+//   • Edge Function «news»: نسخهٔ v289.133-news (world ≥۲ منبع در build و get).
+//     ⚠️ نیاز به redeploy دستی «news» (v289.133-news) + Secret
+//     SUPABASE_SERVICE_ROLE_KEY (SQL جدید لازم نیست).
+//   • «مرور بدون فیلتر» — بازطراحی کامل کلاینت + سرور (edge-function-proxy.ts):
+//     - سرور: رفع باگ بنیادی خرابی پاسخ‌های باینری (تصویر/فونت/ویدیو/PDF با
+//       TextDecoder خراب می‌شدند → اکنون بایت‌به‌بایت)، پشتیبانی POST و
+//       Range/206، کوکی/نشست با X-Proxy-Cookies / X-Proxy-Set-Cookies (فقط
+//       برای همان میزبان؛ در ریدایرکت لو نمی‌رود)، جستجوی پیش‌فرض Bing با
+//       بازکردن لینک‌های /ck/a و انتخاب خودکار زبان، بازنویسی کامل‌تر HTML
+//       (ویژگی‌های بدون کوتیشن، poster، object data، formaction، assetهای CSS،
+//       حذف integrity/nonce، meta-refresh)، تزریق runtime در ابتدای head،
+//       هدرهای X-Proxy-Version/Final-Url/Error، صفحهٔ خطای فارسی، CORS پویا.
+//     - کلاینت: پنل تازه با نشانگر زندهٔ اتصال به سرور (unfilterCheckProxy)،
+//       کوکی‌جار/استوریج در حافظهٔ نشست، قاب sandbox بدون allow-same-origin و
+//       ارتباط postMessage (ناوبری/فرم/زوم/کوکی/استوریج)، رفع باگ تاریخچه
+//       (برگشت/تازه دیگر push نمی‌کند)، خطاهای دقیق (404/401/502/504)، نمایش
+//       آدرس نهایی، میانبرهای بیشتر، «تب جدید» با apikey.
+//     ⚠️ نیاز به redeploy دستی Edge Function «proxy» (v289.133-proxy):
+//        supabase functions deploy proxy --no-verify-jwt   (SQL جدید لازم نیست)
+// ════════════════════════════════════════════════════════════════════
+const APP_VERSION = 'v289.133-2026-12-25-news-scope-world-2src-unfilter-proxy';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -44899,10 +45178,14 @@ function newsBuildScopeRows(scope, items) {
         if (best) best.items.push(it); else clusters.push({ items: [it] });
     });
     const rows = [];
+    // 🔧 v289.133 (الزام کاربر): شرط خوشه‌بندی جهان مثل ایران شد ولی با آستانهٔ
+    //   «حداقل ۲ خبرگزاری» به‌جای ۳ — خوشه‌های تک‌منبعی جهان دیگر نمایش داده
+    //   نمی‌شوند. ایران همان ≥۳ خبرگزاری متمایز می‌ماند.
+    const minSources = (scope === 'iran') ? 3 : 2;
     clusters.forEach(function(c) {
         const sources = [];
         c.items.forEach(function(i) { if (sources.indexOf(i.source) < 0) sources.push(i.source); });
-        if (scope === 'iran' && sources.length < 3) return;
+        if (sources.length < minSources) return;
         let best = c.items[0];
         c.items.forEach(function(it) { if (newsCompleteness(it) > newsCompleteness(best)) best = it; });
         const ct = newsCleanTitle(best.title);
@@ -44985,11 +45268,37 @@ function newsMagRender() {
     const body = document.getElementById('newsMagazineBody');
     if (!body) return;
     const s = newsMagGetState();
+    const scopeSel = s.selected.filter(isNewsScopeId);
+    const topicSel = s.selected.filter(function(c) { return !isNewsScopeId(c); });
     let html = '';
-    html += '<div style="background:#f7f9fc;border-radius:8px;padding:10px;margin-bottom:10px;">';
-    html += '<div style="font-size:13px;font-weight:700;color:#1976D2;margin-bottom:8px;">📋 دسته‌بندی‌های خبری (ایران/جهان = محدوده، بقیه = موضوع):</div>';
+    // 🔧 v289.133 (الزام کاربر): «ایران» و «جهان» دو کلیدواژهٔ اصلی و متمایز در
+    //   بالاترین قسمت پنل — دو کارت بزرگ و رنگی کنار هم، جدا از چیپ‌های موضوعی.
+    //   هر کارت مستقل تیک/خاموش می‌شود (پیش‌فرض: هر دو روشن).
+    html += '<div class="news-scope-bar" id="newsScopeBar" role="group" aria-label="کلیدواژه‌های اصلی خبر">';
+    NEWS_SCOPE_IDS.forEach(function(scId) {
+        const cat = NEWS_CATEGORIES[scId];
+        const on = scopeSel.indexOf(scId) >= 0;
+        const sub = (scId === 'iran')
+            ? 'خبرگزاری‌های ایرانی · حداقل ۳ منبع'
+            : 'خبرگزاری‌های خارجی فارسی · حداقل ۲ منبع';
+        html += '<button type="button" class="news-scope-btn news-scope-' + scId + (on ? ' is-on' : '') + '" data-scope="' + scId + '" aria-pressed="' + (on ? 'true' : 'false') + '" onclick="newsMagToggleCat(\'' + scId + '\')">';
+        html += '<span class="news-scope-ico">' + cat.icon + '</span>';
+        html += '<span class="news-scope-txt"><b>' + cat.label + '</b><small>' + sub + '</small></span>';
+        html += '<span class="news-scope-check">' + (on ? '✓' : '') + '</span>';
+        html += '</button>';
+    });
+    html += '</div>';
+    const scopeHint = scopeSel.length === 0
+        ? '⚠️ محدوده‌ای انتخاب نشده؛ هر دو محدوده (ایران + جهان) نمایش داده می‌شود.'
+        : (scopeSel.length === 2
+            ? '✅ هر دو محدوده فعال است: ایران و جهان'
+            : (scopeSel[0] === 'iran' ? '✅ فقط اخبار ایران نمایش داده می‌شود' : '✅ فقط اخبار جهان نمایش داده می‌شود'));
+    html += '<div class="news-scope-hint" id="newsScopeHint">' + scopeHint + (topicSel.length ? ' · موضوعات: ' + topicSel.map(function(c) { return NEWS_CATEGORIES[c].label; }).join('، ') : ' · همهٔ موضوعات') + '</div>';
+    html += '<div class="news-topic-box" style="background:#f7f9fc;border-radius:8px;padding:10px;margin-bottom:10px;">';
+    html += '<div style="font-size:13px;font-weight:700;color:#1976D2;margin-bottom:8px;">📋 موضوعات خبری <span style="font-weight:400;color:#78909c;font-size:11.5px;">(اختیاری — بدون انتخاب، همهٔ موضوعات)</span></div>';
     html += '<div style="display:flex;flex-wrap:wrap;gap:6px;">';
     Object.keys(NEWS_CATEGORIES).forEach(function(catId) {
+        if (isNewsScopeId(catId)) return; // ایران/جهان در نوار اصلی بالای پنل هستند
         const cat = NEWS_CATEGORIES[catId];
         const checked = s.selected.indexOf(catId) >= 0;
         html += '<label onclick="newsMagToggleCat(\'' + catId + '\')" style="display:flex;align-items:center;gap:4px;padding:5px 9px;border-radius:14px;cursor:pointer;font-size:12.5px;border:1px solid ' + (checked ? '#1976D2' : '#ddd') + ';background:' + (checked ? '#e3f2fd' : '#fff') + ';color:' + (checked ? '#1976D2' : '#555') + ';font-weight:' + (checked ? '600' : '400') + ';">';
@@ -45054,8 +45363,11 @@ async function newsMagFetchAll() {
                         if (link.indexOf('wikipedia.org') >= 0 || link.indexOf('fa.wikipedia') >= 0 || srcStr.indexOf('wikipedia.org') >= 0) return;
                         if (!Array.isArray(sourcesArr) || !sourcesArr.length) sourcesArr = []; else sourcesArr = sourcesArr.map(String);
                         if (!Array.isArray(scopesArr) || !scopesArr.length) return;
-                        const scCount = Number(n.source_count || sourcesArr.length || 1);
+                        const scCount = Math.max(Number(n.source_count || 0), sourcesArr.length || 0) || 1;
+                        // 🔧 v289.133: محافظ کلاینتی — ایران فقط ≥۳ منبع، جهان فقط ≥۲ منبع
+                        //   (حتی اگر سرور قدیمی هنوز ردیف جهان تک‌منبعی برگرداند).
                         if (scopesArr.length === 1 && scopesArr[0] === 'iran' && scCount < 3) return;
+                        if (scopesArr.length === 1 && scopesArr[0] === 'world' && scCount < 2) return;
                         const topic = newsClassify(title, n.summary || '');
                         const item = {
                             title: newsCleanTitle(title), link: link, summary: n.summary || '',
@@ -46979,16 +47291,24 @@ async function moviesSyncMainIfNeeded() {
 }
 
 // ══════════════════════════════════════════════════════════════════
-// 🛡️ v289.5-۲ (الزام کاربر): مرور بدون فیلتر — بازنویسی کامل.
-//   مشکلات v289.4: کند، درشت، اجزای صفحه لود نشده.
-//   رفع: تابع proxy بازنویسی کامل‌تر (CSS url()، viewport، حذف base،
-//   اسکریپت runtime برای fetch/XHR). کلاینت به‌جای srcdoc از src مستقیم
-//   استفاده می‌کند — مرورگر خودش منابع (CSS/JS/img) را از پروکسی می‌خواند،
-//   پس هم سریع‌تر است و هم اجزا درست لود می‌شوند. viewport تزریق‌شده در
-//   تابع، نمایش موبایل درست می‌دهد (رفع «درشت»).
+// 🛡️ v289.133 (الزام کاربر): «مرور بدون فیلتر» — بازطراحی کامل پنل، منطق و
+//    ارتباط با سرور خود کاربر.
 //
-//   مسیر Edge Function: /proxy?url=<encoded> یا ?q=<search>
-//   استقرار: supabase functions deploy proxy --no-verify-jwt
+//    کاربر یک سرور دارد (Supabase Edge Function «proxy») که به همهٔ سایت‌های
+//    خارج دسترسی دارد. طراحی جدید:
+//    ۱) پنل تازه: نوار آدرس، نشانگر زندهٔ اتصال به سرور (✅/❌ + نسخه)،
+//       میانبرها، نوار ابزار (برگشت/تازه/تب جدید/زوم) و پیام‌های خطای دقیق.
+//    ۲) سرور proxy v289.133: پاسخ‌های باینری را بایت‌به‌بایت برمی‌گرداند
+//       (رفع خرابی عکس/فونت/ویدیو)، POST و کوکی/نشست را پشتیبانی می‌کند،
+//       جستجوی پیش‌فرض Bing است و HTML را کامل‌تر بازنویسی می‌کند.
+//    ۳) sandbox بدون allow-same-origin: اسکریپت سایت پروکسی‌شده به DOM و
+//       localStorage برنامه دسترسی ندارد؛ ارتباط از طریق postMessage است.
+//       (اگر سرور هنوز نسخهٔ قدیمی باشد، حالت سازگار با allow-same-origin.)
+//    ۴) runtime داخل صفحه: کلیک لینک، فرم GET/POST، fetch/XHR،
+//       document.cookie، localStorage/sessionStorage، window.open و
+//       meta-refresh را از مسیر سرور پروکسی هماهنگ می‌کند.
+//    ۵) کوکی‌جار و استوریج در حافظهٔ همین نشست نگه داشته می‌شوند و بین
+//       صفحه‌های همان میزبان تزریق می‌شوند (ورود به سایت‌های کلاسیک).
 // ══════════════════════════════════════════════════════════════════
 const UNFILTER_FN = 'proxy';
 function unfilterProxyUrl() {
@@ -47009,26 +47329,188 @@ async function unfilterProxyUrlAsync() {
 let _unfilterHistory = [];
 let _unfilterHistIdx = -1;
 let _unfilterLoadTimer = null;
+let _unfilterCurrentProxyUrl = '';
+let _unfilterProxyBase = '';
+let _unfilterProxyVersion = '';
 // 🔧 v289.8: zoom پیش‌فرض ۰.۵۵ (ریز) تا تمام محتوا در یک شات دیده شود.
 let _unfilterZoom = 0.55;
+// 🔧 v289.133: کوکی‌جار و استوریج شبیه‌سازی‌شدهٔ سایت‌ها در حافظهٔ همین نشست
+let _unfilterCookies = {};   // { host: { name: value } }
+let _unfilterStorage = {};   // { host: { local: {}, session: {} } }
+let _unfilterMsgBound = false;
+let _unfilterFrameIsolated = false;
+
+function unfilterHostOf(u) {
+    try { return new URL(String(u)).hostname.toLowerCase(); } catch (e) { return ''; }
+}
+function unfilterSafeJson(obj) {
+    return JSON.stringify(obj === undefined ? null : obj)
+        .replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/&/g, '\\u0026')
+        .replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+}
+function unfilterGetJar(host) { return (host && _unfilterCookies[host]) ? _unfilterCookies[host] : {}; }
+function unfilterCookieHeaderFor(host) {
+    const jar = unfilterGetJar(host), parts = [];
+    Object.keys(jar).forEach(function(k) { parts.push(k + '=' + jar[k]); });
+    return parts.join('; ');
+}
+function unfilterStoreCookie(host, name, value, remove) {
+    if (!host || !name) return;
+    if (!_unfilterCookies[host]) _unfilterCookies[host] = {};
+    if (remove) delete _unfilterCookies[host][name];
+    else _unfilterCookies[host][name] = String(value === undefined ? '' : value);
+}
+function unfilterHarvestSetCookies(resp, host) {
+    if (!resp || !resp.headers || !resp.headers.get) return;
+    let raw = '';
+    try { raw = resp.headers.get('X-Proxy-Set-Cookies') || ''; } catch (e) { return; }
+    if (!raw) return;
+    let list = [];
+    try { list = JSON.parse(decodeURIComponent(raw)); } catch (e) { return; }
+    if (!Array.isArray(list)) return;
+    list.forEach(function(c) {
+        try {
+            const n = String(c.name || c.n || '');
+            if (!n) return;
+            const remove = !!c.remove || (c.maxAge !== undefined && c.maxAge !== null && Number(c.maxAge) <= 0) || (c.expires && Number(c.expires) < Date.now());
+            unfilterStoreCookie(host, n, c.value !== undefined ? c.value : (c.v || ''), remove);
+        } catch (e) {}
+    });
+}
+function unfilterSetStatus(msg, cls) {
+    const el = document.getElementById('unfilterStatus');
+    if (!el) return;
+    el.textContent = msg || '';
+    el.className = 'unfilter-status' + (cls ? ' ' + cls : '');
+}
+function unfilterPostToFrame(msg) {
+    const frame = document.getElementById('unfilterFrame');
+    if (!frame || !frame.contentWindow) return;
+    try { frame.contentWindow.postMessage(Object.assign({ source: 'yadavar-unfilter-host' }, msg), '*'); } catch (e) {}
+}
+function unfilterHttpErrorMsg(status, detail) {
+    const extra = detail ? (' — ' + detail) : '';
+    if (status === 401 || status === 403) return '❌ سرور پاسخ ' + status + ' داد (دسترسی رد شد). اگر تابع با Verify JWT روشن است، آن را خاموش کنید یا با --no-verify-jwt دیپلوی کنید.' + extra;
+    if (status === 404) return '❌ تابع «' + resolveFnNameSync(UNFILTER_FN) + '» روی سرور پیدا نشد. یک بار دستور «supabase functions deploy proxy --no-verify-jwt» را اجرا کنید.' + extra;
+    if (status === 413) return '❌ پاسخ سایت خیلی بزرگ است (>۱۰MB).' + extra;
+    if (status === 504) return '❌ سایت مقصد در ۳۰ ثانیه پاسخ نداد (timeout).' + extra;
+    if (status >= 500) return '❌ خطای سرور (' + status + '). چند لحظه بعد دوباره تلاش کنید؛ اگر تکرار شد Edge Function proxy را دوباره deploy کنید.' + extra;
+    return '❌ خطای سرور: ' + status + extra;
+}
+// 🔧 v289.133: fetch با چند مسیر تلاش —
+//   ۱) با هدر کوکی‌جار (سرور جدید preflight را می‌پذیرد) ۲) بدون هدر کوکی
+//   (سازگاری با سرور قدیمی که X-Proxy-Cookies را در ACAH ندارد) ۳) با apikey
+//   (اگر تابع با Verify JWT روشن deploy شده باشد). اولین پاسخ غیرشبکه‌ای برگردانده می‌شود.
+async function unfilterFetchProxy(url, init) {
+    init = init || {};
+    const method = (init.method || 'GET').toUpperCase();
+    const body = init.body;
+    const contentType = init.contentType || '';
+    const cookieHdr = init.cookieHeader || '';
+    let key = '';
+    try {
+        const st = (typeof netSettings === 'function' && netSettings()) || null;
+        key = (st && st.key) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.key : '');
+    } catch (e) { key = ''; }
+    function headersFor(withCookie, withKey) {
+        const h = {};
+        if (method !== 'GET') h['Content-Type'] = contentType || 'application/x-www-form-urlencoded';
+        if (withCookie && cookieHdr) h['X-Proxy-Cookies'] = cookieHdr;
+        if (withKey && key) { h['apikey'] = key; h['Authorization'] = 'Bearer ' + key; }
+        return h;
+    }
+    const attempts = [];
+    if (cookieHdr) attempts.push({ cookie: true, key: false });
+    attempts.push({ cookie: false, key: false });
+    if (key) {
+        attempts.push({ cookie: false, key: true });
+        if (cookieHdr) attempts.push({ cookie: true, key: true });
+    }
+    let lastErr = null;
+    for (let i = 0; i < attempts.length; i++) {
+        const a = attempts[i];
+        const opts = { method: method, credentials: 'omit', headers: headersFor(a.cookie, a.key) };
+        if (method !== 'GET' && body !== undefined && body !== null) opts.body = body;
+        if (init.signal) opts.signal = init.signal;
+        try {
+            const res = await fetch(url, opts);
+            if (res.status === 401 && i + 1 < attempts.length) { lastErr = new Error('HTTP 401'); continue; }
+            return res;
+        } catch (e) { lastErr = e; }
+    }
+    throw lastErr || new Error('network error');
+}
+// 🔧 v289.133: پیام‌های runtime داخل iframe (postMessage) — سند ایزوله است و
+//   فقط از همین طریق با برنامه حرف می‌زند. e.source باید دقیقاً قاب فعلی باشد.
+function unfilterOnPageMessage(e) {
+    const frame = document.getElementById('unfilterFrame');
+    if (!frame || !e || e.source !== frame.contentWindow) return;
+    const d = e.data;
+    if (!d || d.source !== 'yadavar-unfilter-page') return;
+    if (d.type === 'ready') { unfilterPostToFrame({ type: 'zoom', zoom: _unfilterZoom }); return; }
+    if (d.type === 'navigate') {
+        const base = _unfilterProxyBase;
+        const target = String(d.displayUrl || '');
+        if (!base || !/^https?:\/\//i.test(target)) return;
+        unfilterLoad(base + '?url=' + encodeURIComponent(target), target, { push: true });
+        return;
+    }
+    if (d.type === 'submit') { unfilterSubmitFromPage(d); return; }
+    if (d.type === 'cookie') {
+        const host = String(d.host || '').toLowerCase();
+        if (host && d.name) unfilterStoreCookie(host, String(d.name), d.value, !!d.remove);
+        return;
+    }
+    if (d.type === 'storage') {
+        const host = String(d.host || '').toLowerCase();
+        if (!host) return;
+        if (!_unfilterStorage[host]) _unfilterStorage[host] = { local: {}, session: {} };
+        const kind = (d.kind === 'session') ? 'session' : 'local';
+        const data = {};
+        try {
+            const src = d.data || {};
+            let total = 0;
+            Object.keys(src).slice(0, 200).forEach(function(k) {
+                const v = String(src[k]);
+                if (total + v.length > 200000) return;   // سقف ۲۰۰KB برای هر میزبان
+                total += v.length;
+                data[String(k)] = v;
+            });
+        } catch (e1) {}
+        _unfilterStorage[host][kind] = data;
+        return;
+    }
+}
+if (typeof window !== 'undefined' && !_unfilterMsgBound) {
+    _unfilterMsgBound = true;
+    window.addEventListener('message', unfilterOnPageMessage);
+}
+async function unfilterSubmitFromPage(d) {
+    const action = String(d.action || '');
+    if (!/^https?:\/\//i.test(action)) return;
+    let base = _unfilterProxyBase;
+    if (!base) base = await unfilterProxyUrlAsync();
+    if (!base) { unfilterSetStatus('❌ آدرس سرور پروکسی مشخص نیست (شبکه را وصل کنید).', 'err'); return; }
+    _unfilterProxyBase = base;
+    unfilterLoad(base + '?url=' + encodeURIComponent(action), action, {
+        push: true, method: 'POST', body: String(d.body || ''),
+        contentType: d.contentType || 'application/x-www-form-urlencoded'
+    });
+}
 function unfilterApplyZoom() {
     const frame = document.getElementById('unfilterFrame');
     const label = document.getElementById('unfilterZoomLabel');
-    if (label) {
-        const pct = Math.round(_unfilterZoom * 100);
-        label.textContent = toPersianNumber(pct) + '٪';
-    }
-    // اعمال zoom روی محتوای iframe (srcdoc).
+    if (label) label.textContent = toPersianNumber(Math.round(_unfilterZoom * 100)) + '٪';
+    // مسیر اصلی (سرور v289.133+): پیام به runtime داخل iframe ایزوله
+    unfilterPostToFrame({ type: 'zoom', zoom: _unfilterZoom });
+    // سازگاری با سرور قدیمی / حالت allow-same-origin
     try {
-        const doc = frame.contentDocument || (frame.contentWindow && frame.contentWindow.document);
-        if (doc) {
-            const root = doc.documentElement;
-            if (root) {
-                root.style.setProperty('--proxy-zoom', String(_unfilterZoom));
-                root.style.zoom = String(_unfilterZoom);
-            }
+        const doc = frame && (frame.contentDocument || (frame.contentWindow && frame.contentWindow.document));
+        if (doc && doc.documentElement) {
+            doc.documentElement.style.setProperty('--proxy-zoom', String(_unfilterZoom));
+            doc.documentElement.style.zoom = String(_unfilterZoom);
         }
-    } catch (e) { /* cross-origin — باید از طریق تزریق CSS باشد */ }
+    } catch (e) { /* cross-origin — از مسیر postMessage اعمال شد */ }
 }
 function unfilterZoomIn() {
     _unfilterZoom = Math.min(2.0, Math.round((_unfilterZoom + 0.1) * 100) / 100);
@@ -47038,56 +47520,98 @@ function unfilterZoomOut() {
     _unfilterZoom = Math.max(0.2, Math.round((_unfilterZoom - 0.1) * 100) / 100);
     unfilterApplyZoom();
 }
-function openUnfilterBrowser() {
-    document.getElementById('unfilterBrowserOverlay').classList.add('active');
-    navPush({ view: 'modal', type: 'unfilterBrowser' });
-    trackModalOpen('unfilterBrowser');
-    // میانبرهای سریع.
+function unfilterFocusAddr() {
+    const i = document.getElementById('unfilterAddr');
+    if (i) { try { i.focus(); i.select(); } catch (e) {} }
+}
+function unfilterWelcomeHtml() {
+    return '<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8">' +
+        '<meta name="viewport" content="width=device-width, initial-scale=1">' +
+        '<style>html,body{margin:0;height:100%;font-family:Tahoma,system-ui,sans-serif}' +
+        'body{display:flex;align-items:center;justify-content:center;background:linear-gradient(160deg,#f0f7ff 0%,#ffffff 55%,#eefaf1 100%);color:#1e293b;padding:18px;box-sizing:border-box}' +
+        '.card{max-width:520px;width:100%;background:rgba(255,255,255,.92);border:1px solid #dbe7f3;border-radius:20px;padding:22px 20px;box-shadow:0 18px 40px -28px rgba(15,23,42,.45);text-align:right}' +
+        '.ico{font-size:40px;line-height:1;margin-bottom:8px}h1{font-size:18px;margin:0 0 6px;color:#0f172a}'
+        + 'p.sub{margin:0 0 14px;font-size:12.5px;color:#475569;line-height:1.9}'
+        + 'ol{margin:0;padding:0 18px 0 0;font-size:12.5px;line-height:2;color:#334155}'
+        + 'li{margin-bottom:4px}code{background:#eef4fb;border-radius:6px;padding:1px 6px;direction:ltr;display:inline-block;font-size:11.5px;color:#1565C0}'
+        + '.tip{margin-top:14px;padding:9px 11px;border-radius:11px;background:#fff7ed;border:1px solid #fed7aa;color:#9a3412;font-size:11.5px;line-height:1.9}'
+        + '.ok{margin-top:10px;font-size:11px;color:#64748b;line-height:1.8}</style></head><body><div class="card">' +
+        '<div class="ico">🛡️</div><h1>از سرور خودت به هر سایتی وصل شو</h1>' +
+        '<p class="sub">این مرورگر هیچ درخواستی را مستقیم به سایت مقصد نمی‌فرستد؛ همه‌چیز از Edge Function <code>proxy</code> روی سرور Supabase خودت عبور می‌کند.</p>' +
+        '<ol>' +
+        '<li>آدرس سایت را در نوار بالا بنویس (مثلاً <code>fa.wikipedia.org</code> یا <code>github.com</code>) و «رفتن» را بزن.</li>' +
+        '<li>اگر عبارت معمولی بنویسی، جستجوی وب از سرور تو انجام می‌شود.</li>' +
+        '<li>لینک‌ها، فرم‌ها، عکس‌ها، فونت‌ها و کوکی‌های نشست از مسیر سرور تو می‌روند.</li>' +
+        '<li>اگر صفحه‌ای داخل پنل کامل باز نشد، «↗ تب جدید» را بزن.</li>' +
+        '</ol>' +
+        '<div class="tip">سایت‌هایی که ورود اجباری با حساب گوگل/سرویس‌های ضدربات دارند ممکن است داخل پنل کامل کار نکنند؛ برای بقیهٔ سایت‌ها این مسیر مستقیماً از سرور خودت رد می‌شود.</div>' +
+        '<div class="ok">وضعیت اتصال به سرور در بالای پنل نمایش داده می‌شود؛ با باز کردن پنل به‌صورت خودکار تست می‌شود.</div>' +
+        '</div></body></html>';
+}
+function unfilterOpenShortcuts() {
     const sc = document.getElementById('unfilterShortcuts');
+    if (!sc) return;
     const shortcuts = [
-        { label: '🔍 گوگل', q: 'google' },
+        { label: '🔍 جستجو', focus: true },
         { label: '📺 یوتیوب', u: 'youtube.com' },
         { label: '📷 اینستاگرام', u: 'instagram.com' },
         { label: '✈️ تلگرام', u: 'web.telegram.org' },
-        { label: '🐦 توییتر', u: 'twitter.com' },
+        { label: '🐦 توییتر/X', u: 'x.com' },
         { label: '💬 واتساپ', u: 'web.whatsapp.com' },
-        { label: '💻 گیت‌هاب', u: 'github.com' }
+        { label: '💻 گیت‌هاب', u: 'github.com' },
+        { label: '📚 ویکی‌پدیا', u: 'fa.wikipedia.org' }
     ];
-    sc.innerHTML = shortcuts.map(s =>
-        '<button class="btn btn-secondary" style="padding:4px 10px; font-size:12px;" onclick="unfilterOpenShortcut(' +
-        (s.u ? ('\'' + escA(s.u) + '\'') : ('null,\'' + escA(s.q) + '\'')) + ')">' + escapeHtml(s.label) + '</button>'
-    ).join(' ');
+    sc.innerHTML = shortcuts.map(function(s) {
+        if (s.focus) return '<button type="button" class="btn btn-secondary" onclick="unfilterFocusAddr()">' + escapeHtml(s.label) + '</button>';
+        return '<button type="button" class="btn btn-secondary" onclick="unfilterOpenShortcut(\'' + escA(s.u) + '\')">' + escapeHtml(s.label) + '</button>';
+    }).join(' ');
+}
+function openUnfilterBrowser() {
+    const ov = document.getElementById('unfilterBrowserOverlay');
+    if (ov) ov.classList.add('active');
+    navPush({ view: 'modal', type: 'unfilterBrowser' });
+    trackModalOpen('unfilterBrowser');
+    unfilterOpenShortcuts();
     const proxy = unfilterProxyUrl();
-    const status = document.getElementById('unfilterStatus');
-    if (!proxy) {
-        status.textContent = '⚠️ ابتدا شبکه را وصل کنید (دکمهٔ 🌐 سروری).';
-        document.getElementById('unfilterFrame').srcdoc = '<div style="padding:20px;font-family:sans-serif;text-align:center;color:#666;">🌐 برای مرور بدون فیلتر، شبکه را وصل کنید.</div>';
-    } else {
-        status.textContent = 'آماده. آدرس سایت یا عبارت جستجو را وارد کنید و «رفتن» را بزنید.';
+    const info = document.getElementById('unfilterServerInfo');
+    if (info) { info.textContent = proxy ? proxy.replace(/^https?:\/\//, '') : 'سرور تنظیم نشده'; info.title = proxy || ''; }
+    const frame = document.getElementById('unfilterFrame');
+    if (frame && !frame.getAttribute('srcdoc') && (!frame.getAttribute('src') || frame.getAttribute('src') === 'about:blank')) {
+        try { frame.setAttribute('sandbox', 'allow-scripts'); } catch (e) {}
+        frame.srcdoc = unfilterWelcomeHtml();
     }
-    // 🔧 v289.8: مقداردهی برچسب zoom.
+    if (!proxy) {
+        const badge = document.getElementById('unfilterServerBadge');
+        if (badge) { badge.textContent = '⚠️ سرور تنظیم نشده'; badge.className = 'unfilter-badge warn'; }
+        unfilterSetStatus('⚠️ ابتدا شبکه را وصل کنید (دکمهٔ 🌐 سروری / تنظیمات اتصال).', 'warn');
+    } else {
+        unfilterSetStatus('آدرس سایت را بنویس و «رفتن» را بزن؛ یا عبارت جستجو وارد کن. همه‌چیز از سرور خودت رد می‌شود.', '');
+        unfilterCheckProxy();
+    }
     const zlabel = document.getElementById('unfilterZoomLabel');
     if (zlabel) zlabel.textContent = toPersianNumber(Math.round(_unfilterZoom * 100)) + '٪';
     _unfilterHistory = [];
     _unfilterHistIdx = -1;
+    _unfilterCurrentProxyUrl = '';
 }
 function closeUnfilterBrowser() {
     const ov = document.getElementById('unfilterBrowserOverlay');
     if (ov) ov.classList.remove('active');
     const f = document.getElementById('unfilterFrame');
     if (f) { f.src = 'about:blank'; f.removeAttribute('srcdoc'); }
-    document.getElementById('unfilterAddr').value = '';
-    document.getElementById('unfilterCurUrl').textContent = '—';
-    document.getElementById('unfilterStatus').textContent = '';
+    const addr = document.getElementById('unfilterAddr');
+    if (addr) addr.value = '';
+    const cur = document.getElementById('unfilterCurUrl');
+    if (cur) { cur.textContent = '—'; cur.title = ''; }
+    unfilterSetStatus('', '');
     if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
-    // 🔧 v289.59: نبود closeModalByType/trackModalClose/navBack باعث می‌شد
-    //    مارکر history و ورودی _modalStack سرجایشان بماند و دکمهٔ بک اشتباه بزند
+    // 🔧 v289.59: بستن باید مارکر history و ورودی _modalStack را هم پاک کند
     closeModalByType('unfilterBrowser');
     if (!_silentNavClose) navBack();
 }
-// نرمال‌سازی ورودی کاربر: اگر URL نیست، جستجوی گوگل در نظر گرفته می‌شود.
+// نرمال‌سازی ورودی کاربر: اگر URL نیست، جستجوی وب در نظر گرفته می‌شود.
 function unfilterNormalizeInput(input) {
-    const v = (input || '').trim();
+    const v = String(input || '').trim();
     if (!v) return null;
     // اگر شامل فاصله است یا نقطه ندارد → جستجو.
     if (/\s/.test(v) || !/\./.test(v)) {
@@ -47097,113 +47621,231 @@ function unfilterNormalizeInput(input) {
     if (!/^https?:\/\//i.test(u)) {
         u = 'https://' + u.replace(/^\/+/, '');
     }
-    try { new URL(u); return { url: u }; } catch(e) { return { search: v }; }
+    try { new URL(u); return { url: u }; } catch (e) { return { search: v }; }
 }
 async function unfilterGo() {
     const inp = document.getElementById('unfilterAddr');
+    if (!inp) return;
     const norm = unfilterNormalizeInput(inp.value);
-    if (!norm) return;
+    if (!norm) { inp.focus(); return; }
     const proxy = await unfilterProxyUrlAsync();
-    if (!proxy) { showToast('⚠️ پروکسی مستقر نیست — DEPLOY.md را ببینید'); return; }
+    if (!proxy) {
+        showToast('⚠️ پروکسی مستقر نیست — DEPLOY.md را ببینید');
+        unfilterSetStatus('⚠️ آدرس سرور Supabase تنظیم نشده؛ ابتدا شبکه را وصل کنید.', 'warn');
+        return;
+    }
+    _unfilterProxyBase = proxy;
     let full;
     if (norm.url) {
         full = proxy + '?url=' + encodeURIComponent(norm.url);
     } else {
         full = proxy + '?q=' + encodeURIComponent(norm.search);
     }
-    unfilterLoad(full, norm.url || ('جستجو: ' + norm.search));
+    unfilterLoad(full, norm.url || norm.search, { push: true });
 }
 function unfilterOpenShortcut(u, q) {
     const inp = document.getElementById('unfilterAddr');
-    inp.value = u || q || '';
+    if (inp) inp.value = u || q || '';
     unfilterGo();
 }
-// 🔧 v289.5-۲: src مستقیم به پروکسی (به‌جای srcdoc+fetch). مرورگر خودش
-//   HTML و تمام منابع (CSS/JS/img) را از پروکسی می‌خواند → سریع‌تر و اجزا
-//   درست لود می‌شوند. onload/onerror برای وضعیت.
-// 🔧 v289.7b: fetch + srcdoc — مصون از مشکلات Content-Type. در v289.7
-//   با وجود هدرهای صحیح، Supabase Gateway Content-Type را نقض می‌کرد و
-//   مرورگر HTML خام را text/plain تفسیر می‌کرد. srcdoc همیشه HTML رندر
-//   می‌شود — هیچ نقشی برای Content-Type بازی نمی‌کند.
-//   منابع نسبی در HTML بازنویسی‌شده، به URL مطلق پروکسی تبدیل شده‌اند
-//   (در Edge Function)، پس در srcdoc هم درست حل می‌شوند.
-async function unfilterLoad(proxyUrl, displayUrl) {
+// 🔧 v289.7b (حفظ‌شده): srcdoc همیشه HTML رندر می‌کند — مستقل از Content-Type
+//   گیت‌وی. 🔧 v289.133: پاسخ سرور جدید (هدر X-Proxy-Version) با sandbox ایزوله
+//   (بدون allow-same-origin) و کوکی/استوریج تزریقی؛ سرور قدیمی → حالت سازگار.
+//   opts: { push, method, body, contentType }
+async function unfilterLoad(proxyUrl, displayUrl, opts) {
+    opts = opts || {};
+    const push = opts.push !== false;
+    const method = (opts.method || 'GET').toUpperCase();
     const status = document.getElementById('unfilterStatus');
     const cur = document.getElementById('unfilterCurUrl');
     const frame = document.getElementById('unfilterFrame');
-    status.textContent = '⏳ در حال بارگذاری از سرور...';
-    cur.textContent = displayUrl;
+    if (!status || !cur || !frame) return;
+    const initialDisplay = displayUrl || proxyUrl || '';
+    unfilterSetStatus('⏳ در حال بارگذاری از سرور شما...', '');
+    cur.textContent = initialDisplay;
+    cur.title = initialDisplay;
     if (_unfilterLoadTimer) clearTimeout(_unfilterLoadTimer);
     _unfilterLoadTimer = setTimeout(function() {
-        if (status.textContent.indexOf('⏳') === 0) {
-            status.textContent = '⚠️ بارگذاری طول کشید — ممکن است سایت سنگین باشد یا فیلترشده. صبر کنید یا برگردید.';
+        const st = document.getElementById('unfilterStatus');
+        if (st && st.textContent.indexOf('⏳') === 0) {
+            unfilterSetStatus('⚠️ بارگذاری طول کشید — سایت سنگین است یا پاسخ نمی‌دهد. صبر کنید، «⟳» یا «↗ تب جدید» را امتحان کنید.', 'warn');
         }
-    }, 25000);
-    // 🔧 v289.21 (الزام کاربر: «مرور بدون فیلتر ... الان خراب است»): URL پروکسی
-    //   را ذخیره می‌کنیم تا دکمهٔ «باز کردن در تب جدید» بتواند آن را باز کند.
-    //   این fallback قابل‌اعتماد است چون مستقل از iframe sandbox — اگر سایتی
-    //   در iframe رندر نشد (CSP/X-Frame-Options)، کاربر می‌تواند آن را در تب
-    //   جدید باز کند.
+    }, 30000);
+    // 🔧 v289.21 (حفظ‌شده): URL پروکسی برای دکمهٔ «تب جدید».
     _unfilterCurrentProxyUrl = proxyUrl;
-    // پاک کردن iframe قبلی.
-    frame.removeAttribute('srcdoc');
-    frame.src = 'about:blank';
+    // 🔧 v289.133: پایهٔ پروکسی برای ناوبری‌های postMessage از داخل runtime.
+    try { _unfilterProxyBase = String(proxyUrl).split('?')[0]; } catch (e) {}
+    // میزبان مقصد برای فرستادن کوکی‌جار
+    let reqHost = '';
     try {
-        const resp = await fetch(proxyUrl, { method: 'GET', credentials: 'omit' });
-        if (!resp.ok) {
-            if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
-            status.textContent = '❌ خطای سرور: ' + resp.status + ' — شبکه را چک کنید یا دوباره تلاش کنید.';
-            return;
-        }
-        const html = await resp.text();
-        if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
-        if (!html || html.length < 50) {
-            status.textContent = '❌ پاسخ خالی از سرور — ممکن است سایت فیلترشده یا در دسترس نباشد.';
-            return;
-        }
-        // srcdoc همیشه HTML رندر می‌کند — حتی اگر Content-Type غلط باشد.
-        frame.srcdoc = html;
-        status.textContent = '✅ بارگذاری شد — اگر صفحه خالی است، «↗ تب جدید» را بزنید';
-        // 🔧 v289.8: اعمال zoom فعلی روی محتوای تازه‌بارگذاری‌شده.
-        //   srcdoc async رندر می‌شود؛ بعد از load و یک ربع‌ثانیه دوباره اعمال می‌کنیم.
-        try {
-            const applyZ = function() { try { unfilterApplyZoom(); } catch(e){} };
-            frame.onload = applyZ;
-            setTimeout(applyZ, 200);
-            setTimeout(applyZ, 600);
-        } catch (e) {}
+        const qu = new URL(proxyUrl, location.href);
+        reqHost = unfilterHostOf(qu.searchParams.get('url') || '');
+    } catch (e) { reqHost = ''; }
+    const cookieHdr = unfilterCookieHeaderFor(reqHost);
+    // پاک کردن iframe قبلی
+    frame.removeAttribute('srcdoc');
+    try { frame.src = 'about:blank'; } catch (e) {}
+    let resp;
+    try {
+        resp = await unfilterFetchProxy(proxyUrl, {
+            method: method, body: opts.body, contentType: opts.contentType,
+            cookieHeader: cookieHdr, signal: opts.signal
+        });
     } catch (e) {
         if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
-        status.textContent = '❌ خطا در بارگذاری: ' + (e.message || '') + ' — شبکه را چک کنید.';
+        unfilterSetStatus('❌ اتصال به سرور شما برقرار نشد: ' + ((e && e.message) ? e.message : 'خطای شبکه') + ' — اتصال اینترنت و آدرس Supabase را در تنظیمات شبکه چک کنید.', 'err');
+        return;
     }
-    // تاریخچه.
-    _unfilterHistory = _unfilterHistory.slice(0, _unfilterHistIdx + 1);
-    _unfilterHistory.push({ proxyUrl, displayUrl });
-    _unfilterHistIdx = _unfilterHistory.length - 1;
+    if (!resp.ok) {
+        if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
+        let detail = '';
+        try { const eh = resp.headers.get('X-Proxy-Error'); if (eh) detail = decodeURIComponent(eh); } catch (e) {}
+        if (!detail) {
+            try {
+                const t = await resp.text();
+                try { const j = JSON.parse(t); if (j && j.error) detail = String(j.error); }
+                catch (e2) { if (t && t.length < 300 && !/[<>]/.test(t)) detail = t.trim(); }
+            } catch (e3) {}
+        }
+        unfilterSetStatus(unfilterHttpErrorMsg(resp.status, detail), 'err');
+        return;
+    }
+    let html = '';
+    try { html = await resp.text(); } catch (e) {
+        if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
+        unfilterSetStatus('❌ خطا در خواندن پاسخ سرور: ' + ((e && e.message) || ''), 'err');
+        return;
+    }
+    if (_unfilterLoadTimer) { clearTimeout(_unfilterLoadTimer); _unfilterLoadTimer = null; }
+    if (!html || html.length < 20) {
+        unfilterSetStatus('❌ پاسخ خالی از سرور — سایت مقصد صفحه‌ای برنگرداند.', 'err');
+        return;
+    }
+    let ver = '';
+    try { ver = resp.headers.get('X-Proxy-Version') || ''; } catch (e) {}
+    _unfilterProxyVersion = ver;
+    let finalUrl = initialDisplay;
+    try {
+        const fh = resp.headers.get('X-Proxy-Final-Url');
+        if (fh) { const f = decodeURIComponent(fh); if (f) finalUrl = f; }
+    } catch (e) {}
+    const host = unfilterHostOf(finalUrl) || reqHost;
+    unfilterHarvestSetCookies(resp, host);
+    // تزریق کوکی‌جار و استوریج همین میزبان در runtime صفحه (placeholderها در سرور v289.133)
+    const jar = unfilterGetJar(host);
+    const stg = _unfilterStorage[host] || { local: {}, session: {} };
+    try {
+        // تابع جایگزین (نه رشته) تا اگر مقدار کوکی شامل $& یا $1 بود خراب نشود.
+        const jarJson = unfilterSafeJson(jar), stgJson = unfilterSafeJson(stg);
+        html = html.replace('/*__YADAVAR_COOKIES__*/{}', function() { return jarJson; });
+        html = html.replace('/*__YADAVAR_STORAGE__*/{local:{},session:{}}', function() { return stgJson; });
+    } catch (e) {}
+    // sandbox: سرور جدید → ایزوله (بدون allow-same-origin)؛ سرور قدیمی → سازگار
+    const isNewProxy = !!ver;
+    _unfilterFrameIsolated = isNewProxy;
+    try {
+        frame.setAttribute('sandbox', isNewProxy
+            ? 'allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox allow-modals allow-downloads'
+            : 'allow-same-origin allow-scripts allow-forms allow-popups allow-popups-to-escape-sandbox');
+    } catch (e) {}
+    cur.textContent = finalUrl || initialDisplay;
+    cur.title = finalUrl || initialDisplay;
+    frame.srcdoc = html;
+    unfilterSetStatus(isNewProxy
+        ? '✅ بارگذاری شد — اگر صفحه خالی یا ناقص بود «↗ تب جدید» را بزنید. (لینک‌ها، فرم‌ها و کوکی‌ها از سرور شما عبور می‌کنند)'
+        : '⚠️ بارگذاری شد، ولی سرور شما نسخهٔ قدیمی proxy را دارد؛ برای پشتیبانی کامل (عکس/ویدیو/فرم/کوکی) یک بار proxy را دوباره deploy کنید.',
+        isNewProxy ? 'ok' : 'warn');
+    // 🔧 v289.8 (حفظ‌شده): اعمال zoom فعلی روی محتوای تازه‌بارگذاری‌شده.
+    setTimeout(function() {
+        if (!_unfilterFrameIsolated) { try { unfilterApplyZoom(); } catch (e) {} }
+        unfilterPostToFrame({ type: 'zoom', zoom: _unfilterZoom });
+    }, 250);
+    setTimeout(function() { unfilterPostToFrame({ type: 'zoom', zoom: _unfilterZoom }); }, 800);
+    // تاریخچه (push فقط برای ناوبری تازه؛ برگشت/تازه‌سازی History را خراب نمی‌کنند)
+    if (push) {
+        _unfilterHistory = _unfilterHistory.slice(0, _unfilterHistIdx + 1);
+        _unfilterHistory.push({ proxyUrl: proxyUrl, displayUrl: finalUrl || initialDisplay, method: method, body: opts.body || null, contentType: opts.contentType || '' });
+        _unfilterHistIdx = _unfilterHistory.length - 1;
+    } else if (_unfilterHistIdx >= 0 && _unfilterHistory[_unfilterHistIdx]) {
+        _unfilterHistory[_unfilterHistIdx].displayUrl = finalUrl || _unfilterHistory[_unfilterHistIdx].displayUrl;
+    }
 }
-// 🔧 v289.21: دکمهٔ «باز کردن در تب جدید» — URL پروکسی را در تب جدید باز می‌کند.
-//   این fallback قابل‌اعتماد است چون مستقل از iframe sandbox. اگر سایتی در
-//   iframe رندر نشد (CSP/X-Frame-Options)، کاربر می‌تواند آن را در تب جدید
-//   ببیند.
-let _unfilterCurrentProxyUrl = '';
+// 🔧 v289.21 (حفظ‌شده): «باز کردن در تب جدید» — URL پروکسی را در تب جدید باز می‌کند.
+//   fallback مستقل از iframe sandbox؛ با apikey در query برای گیت‌وی.
 function unfilterOpenInNewTab() {
-    if (!_unfilterCurrentProxyUrl) { showToast('ابتدا یک آدرس باز کنید'); return; }
-    // اضافه‌کردن apikey به URL پروکسی (چون در تب جدید هدر apikey نیست).
-    const key = (typeof NET_DEFAULTS !== 'undefined' ? NET_DEFAULTS.key : '') || '';
-    const sep = _unfilterCurrentProxyUrl.indexOf('?') >= 0 ? '&' : '?';
-    const url = _unfilterCurrentProxyUrl + sep + 'apikey=' + encodeURIComponent(key);
+    let target = _unfilterCurrentProxyUrl;
+    if (!target && _unfilterHistIdx >= 0 && _unfilterHistory[_unfilterHistIdx]) target = _unfilterHistory[_unfilterHistIdx].proxyUrl;
+    if (!target) { showToast('ابتدا یک آدرس باز کنید'); return; }
+    const key = (function() {
+        try { const st = (typeof netSettings === 'function' && netSettings()) || null; return (st && st.key) || ((typeof NET_DEFAULTS !== 'undefined') ? NET_DEFAULTS.key : ''); } catch (e) { return ''; }
+    })();
+    let url = target;
+    if (key) {
+        const sep = url.indexOf('?') >= 0 ? '&' : '?';
+        url = url + sep + 'apikey=' + encodeURIComponent(key);
+    }
     window.open(url, '_blank');
 }
 function unfilterBack() {
-    if (_unfilterHistIdx <= 0) { showToast('میانبر قبلی نیست'); return; }
+    if (_unfilterHistIdx <= 0) { showToast('صفحهٔ قبلی در تاریخچه نیست'); return; }
     _unfilterHistIdx--;
     const h = _unfilterHistory[_unfilterHistIdx];
-    if (h) unfilterLoad(h.proxyUrl, h.displayUrl);
+    if (h) unfilterLoad(h.proxyUrl, h.displayUrl, { push: false, method: h.method || 'GET', body: h.body || null, contentType: h.contentType || '' });
 }
 function unfilterReload() {
-    if (_unfilterHistIdx < 0) return;
+    if (_unfilterHistIdx < 0) {
+        if (_unfilterCurrentProxyUrl) {
+            const cur = document.getElementById('unfilterCurUrl');
+            unfilterLoad(_unfilterCurrentProxyUrl, cur ? cur.textContent : '', { push: false });
+        }
+        return;
+    }
     const h = _unfilterHistory[_unfilterHistIdx];
-    if (h) unfilterLoad(h.proxyUrl, h.displayUrl);
+    if (h) unfilterLoad(h.proxyUrl, h.displayUrl, { push: false, method: h.method || 'GET', body: h.body || null, contentType: h.contentType || '' });
+}
+// 🔧 v289.133: تست زندهٔ اتصال به سرور خود کاربر — از طریق proxy یک صفحهٔ ساده
+//   (example.com) را می‌گیرد تا مطمئن شویم «سرور من به بیرون دسترسی دارد و من به
+//   سرور وصل هستم». نتیجه در نشانگر بالای پنل نمایش داده می‌شود.
+async function unfilterCheckProxy() {
+    const badge = document.getElementById('unfilterServerBadge');
+    if (!badge) return false;
+    const proxy = await unfilterProxyUrlAsync();
+    if (!proxy) {
+        badge.textContent = '⚠️ سرور تنظیم نشده';
+        badge.className = 'unfilter-badge warn';
+        return false;
+    }
+    const info = document.getElementById('unfilterServerInfo');
+    if (info) { info.textContent = proxy.replace(/^https?:\/\//, ''); info.title = proxy; }
+    const xi = proxy.indexOf('/functions/v1/');
+    const fnLabel = xi >= 0 ? proxy.slice(xi + '/functions/v1/'.length) : UNFILTER_FN;
+    badge.textContent = '⏳ بررسی اتصال به سرور...';
+    badge.className = 'unfilter-badge';
+    const ctl = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+    const to = ctl ? setTimeout(function() { try { ctl.abort(); } catch (e) {} }, 12000) : null;
+    const testUrl = proxy + '?url=' + encodeURIComponent('https://example.com/?_yadavar_ping=' + Date.now());
+    try {
+        const res = await unfilterFetchProxy(testUrl, { method: 'GET', signal: ctl ? ctl.signal : undefined });
+        if (to) clearTimeout(to);
+        const ver = (res.headers && res.headers.get) ? (res.headers.get('X-Proxy-Version') || '') : '';
+        if (res.ok) {
+            _unfilterProxyVersion = ver;
+            badge.textContent = ver
+                ? ('✅ سرور وصل است · ' + fnLabel + ' · ' + ver)
+                : ('✅ سرور وصل است · ' + fnLabel + ' (نسخهٔ قدیمی — redeploy لازم است)');
+            badge.className = ver ? 'unfilter-badge ok' : 'unfilter-badge warn';
+            return true;
+        }
+        if (res.status === 404) { badge.textContent = '❌ تابع «' + fnLabel + '» روی سرور نیست — deploy کنید'; badge.className = 'unfilter-badge err'; }
+        else if (res.status === 401 || res.status === 403) { badge.textContent = '❌ سرور ' + res.status + ' داد — Verify JWT را خاموش کنید'; badge.className = 'unfilter-badge err'; }
+        else { badge.textContent = '❌ سرور خطا داد (' + res.status + ')'; badge.className = 'unfilter-badge err'; }
+        return false;
+    } catch (e) {
+        if (to) clearTimeout(to);
+        badge.textContent = '❌ دسترسی به سرور برقرار نشد — اتصال/آدرس Supabase را چک کنید';
+        badge.className = 'unfilter-badge err';
+        return false;
+    }
 }
 
 // رندر پنل: کارت‌ها + ابزار انتخاب نمادها
