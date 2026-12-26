@@ -14433,8 +14433,29 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی میزبان
 //   وب بارگذاری شوند. (یادآوری: deploy «news» v289.137-news و «product-search»
 //   v289.136-aggregator همچنان طبق قبل در انتظار کاربر است.)
+// ✨ v289.139-2026-12-26 — «متن ۱ رویداد تکرار شونده را عوض کردم بعد یکی از قبلی‌ها که
+//   انجام شده بود دوباره انجام نشده شد و اومد توی کارها تاریخ سررسیدشان گذشته»:
+//
+// ۱) ریشهٔ باگ: هنگام ویرایش والدِ تسک تکرارشونده (متن «۱ - ...»)، saveItem در حالت
+//   ویرایش همهٔ فرزندان قبلی (parentId === والد) را حذف و با generateRepeatedTasks
+//   از نو می‌ساخت؛ فرزندان تازه همیشه done:false داشتند و completedAt نداشتند. پس هر
+//   تکرار قبلی که کاربر «انجام شد» زده بود دوباره انجام‌نشده و با سررسید گذشته در
+//   کارهای فعال ظاهر می‌شد.
+// ۲) رفع (فقط در بخش REPEAT HANDLING ON EDIT در saveItem): قبل از حذف فرزندان قبلی،
+//   نگاشت سررسید→فرزند قبلی ساخته می‌شود (oldRepeatChildren/oldChildrenByDeadline) و
+//   برای هر فرزند تازه اگر سررسیدش با یک فرزند قبلی یکسان باشد و آن قبلی انجام شده
+//   باشد (done == true)، مقدار done=true و completedAt همان قبلی روی فرزند تازه هم
+//   اعمال می‌شود؛ متن جدید و شماره‌گذاری جدید (۱، ۲، ۳، ...) همچنان روی والد و همهٔ
+//   فرزندان اعمال می‌شود. تکرارهای انجام‌نشده مثل قبل done:false می‌مانند؛ اگر
+//   پیکربندی تکرار/سررسید والد طوری عوض شود که سررسیدها دیگر مطابق نباشند، رفتار
+//   قبلی (ساخت تکرارهای تازه) حفظ می‌شود. حذف تکرار (حالت C) و ویرایش فقط یک فرزند
+//   («فقط همین نسخه») دست‌نخورده‌اند.
+// ۳) هیچ تغییری در سرورها/SQL/فایل‌های Edge Function نبود؛ فقط HTML/SW/version/spec.
+//   ⚠️ نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی
+//   میزبان وب بارگذاری شوند. (یادآوری: deploy «news» v289.137-news و «product-search»
+//   v289.136-aggregator همچنان طبق قبل در انتظار کاربر است.)
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.138-2026-12-25-fix-sysgroups-show-in-all';
+const APP_VERSION = 'v289.139-2026-12-26-fix-repeat-edit-done-reset';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -19960,6 +19981,23 @@ function saveItem() {
                         value: parseInt(formRepeatValue, 10),
                         endDate: formRepeatEndDate,
                     };
+                    // 🔧 v289.139: حفظ وضعیت «انجام شد» تکرارهای قبلی هنگام ویرایش والد
+                    // (الزام کاربر: «متن ۱ رویداد تکرار شونده را عوض کردم بعد یکی از
+                    // قبلی‌ها که انجام شده بود دوباره انجام نشده شد و اومد توی کارها
+                    // تاریخ سررسیدشان گذشته»). ریشه: همهٔ فرزندان قبلی حذف و از نو با
+                    // done:false ساخته می‌شدند و انجام‌شده‌های قبلی به کار عقب‌افتاده
+                    // تبدیل می‌شدند. حالا وضعیت انجام‌شدن هر تکرار قبلی بر اساس همان
+                    // سررسید به تکرار تازه منتقل می‌شود.
+                    var oldRepeatChildren = items.filter(function(i) {
+                        return i.parentId === parentTaskId;
+                    });
+                    var oldChildrenByDeadline = {};
+                    oldRepeatChildren.forEach(function(oc) {
+                        if (!oc || !oc.deadline) return;
+                        var _ocMs = new Date(oc.deadline).getTime();
+                        if (isNaN(_ocMs)) return;
+                        if (!oldChildrenByDeadline[_ocMs]) oldChildrenByDeadline[_ocMs] = oc;
+                    });
                     // 2. Remove ALL old children (if any — for case A there
                     //    are none; for case B there are some).
                     var filteredItems = items.filter(function(i) {
@@ -19979,6 +20017,15 @@ function saveItem() {
                     for (var ci = 0; ci < newChildren.length; ci++) {
                         var editChildNum = toPersianNumber(ci + 2);
                         newChildren[ci].text = editChildNum + ' - ' + editBaseText;
+                        // 🔧 v289.139: اگر تکرار قبلی با همین سررسید انجام شده بود،
+                        // انجام‌شدن و زمان انجامش را روی تکرار تازه حفظ کن (متن تازه
+                        // و شماره‌گذاری جدید همچنان اعمال می‌شود).
+                        var _newMs139 = new Date(newChildren[ci].deadline).getTime();
+                        var _prevChild139 = (!isNaN(_newMs139) && oldChildrenByDeadline[_newMs139]) ? oldChildrenByDeadline[_newMs139] : null;
+                        if (_prevChild139 && _prevChild139.done == true) {
+                            newChildren[ci].done = true;
+                            if (_prevChild139.completedAt) newChildren[ci].completedAt = _prevChild139.completedAt;
+                        }
                         filteredItems.push(newChildren[ci]);
                     }
                     // 4. Replace items array (mutate in-place since 'items' is const)
