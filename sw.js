@@ -93,7 +93,8 @@
 // 🔧 v289.141: bump — منوی «دانلود ویدیو از شبکه‌های اجتماعی» در بخش «اطلاعات و سرگرمی» (یک ویدیو با صدا MP4/720p یا صوت تنها MP3/۱۲۸kbps؛ سرورهای واسط سازگار cobalt + سرور اختصاصی اختیاری؛ دانلود جریانی با پیشرفت/لغو واقعی، بستن پنل و Back موبایل درخواست را abort می‌کنند). هیچ Edge Function تغییری نکرد؛ فقط HTML/SW/version.txt بارگذاری شوند.
 // 🔧 v289.142: bump — منوی «ضبط جلسه و پیاده‌سازی متن» در بخش «اطلاعات و سرگرمی» (ضبط پیوستهٔ صدای اتاق + تقویت صدای دور، تشخیص آنی صوت فارسی با راه‌اندازی مجدد خودکار، نگهداری صوت/متن در IndexedDB مستقل yadavar_meeting_db، ساخت PDF واقعی از متن، آرشیو و نمایش/باز کردن PDF و صوت آرشیوی؛ بدون تغییر در yadavar_db/IDB_VERSION=2 و بدون Edge Function جدید)
 // 🔧 v289.143: bump — رفع باگ «در لحظه هیچ چیز تایپ نمی‌کند» در تشخیص آنی صوت ضبط جلسه روی گوشی (ارسال ترک زندهٔ صوتی ضبط به SpeechRecognition.start(track) در Chrome 135+ با fallback به start() برای مرورگر قدیمی + یادداشت پایدار علت قطع/خطا زیر گزینهٔ تبدیل آنی و حفظ آن پس از توقف) + دسته‌بندی دقیق خطای یوتیوب در دانلودر شبکه‌های اجتماعی (error.api.youtube.login / auth.jwt / محدودیت محتوا) و پیام صادقانه؛ بدون تغییر Edge Function/SQL/manifest؛ فقط HTML/SW/version.txt بارگذاری شوند.
-const CACHE_NAME = 'yadavar-cache-v289143';   // 🔧 v289.143: رفع STT ضبط جلسه (track-mode) + تشخیص دقیق خطای یوتیوب دانلودر (۲۰۲۶-۱۲-۲۸)
+// 🔧 v289.144: bump — (۱) تشخیص صوت ضبط جلسه با موتور محلی Whisper داخل مرورگر (vendor/whisper: transformers + onnxruntime-web + whisper-base q8؛ AudioWorklet از ترک زندهٔ ضبط + Worker + قطعه‌بندی ۳٫۶–۶٫۵ ثانیه‌ای؛ بدون اینترنت پس از بارگذاری اول، Web Speech فقط جایگزین اضطراری) و انتخابگر زبان فارسی/انگلیسی؛ (۲) دانلودر یوتیوب با کتابخانه‌ها و کیفیت انتخابی (ویدیو ۱۰۸۰p..۱۴۴p / صوت M4A ۱۲۸، M4A ۴۸، Opus ۱۶۰، Opus ۷۰): دریافت Range از مسیر محلی Invidious + ترکیب MP4 داخل مرورگر با mediabunny (vendor/mediabunny.min.js) بدون پردازش سروری؛ مسیر cobalt برای سایر شبکه‌ها حفظ شد. SW منابع vendor و درخواست‌های Invidious را دستکاری/کش نمی‌کند؛ بدون تغییر Edge Function/SQL/manifest؛ فقط HTML/SW/version.txt و پوشهٔ vendor بارگذاری شوند.
+const CACHE_NAME = 'yadavar-cache-v289144';   // 🔧 v289.144: STT محلی Whisper + دانلودر کتابخانه‌ای یوتیوب با کیفیت انتخابی (۲۰۲۶-۱۲-۲۸)
 const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
 const SW_NET_TIMEOUT_MS = 5000;
 const SW_VERSION_TIMEOUT_MS = 3000;
@@ -517,6 +518,19 @@ self.addEventListener('fetch', (event) => {
   // v281: آدرس توابع هر پروژهٔ Supabase (شکل <ref>.supabase.co) — بدون
   // کش/مداخله؛ درخواست جدول net_events از همان هاست هم این‌جا می‌گذرد.
   if (/(^|\.)supabase\.co$/i.test(url.hostname) && url.pathname.indexOf('/functions/v1/') === 0) return;
+  // ──────────────────────────────────────────────────────────────────
+  // 🚨 استثنای ۴ (v289.144 — BA-318): مسیر کتابخانه‌ای یوتیوب و دارایی‌های vendor
+  // ──────────────────────────────────────────────────────────────────
+  // (الف) API و مسیر رسانهٔ Invidious (میزبان chocolatemoo53.com و زیردامنه‌های
+  //   yt-comp*) و هر درخواست /api/v1/videos/... یا /videoplayback: هرگز از SW عبور
+  //   نکنند تا درخواست‌های Range ۲۰۶، CORS و پاسخ JSON بدون کش/تایم‌اوت ۵ ثانیه‌ای
+  //   دست‌نخورده به مرورگر برسند.
+  // (ب) دارایی‌های حجیم vendor/ (مدل ~۸۰MB و WASM ~۱۴MB و mediabunny): در APP_SHELL
+  //   precache نمی‌شوند و SW هم آن‌ها را با تایم‌اوت ۵ ثانیه‌ای قطع/کش نمی‌کند؛
+  //   بارگذاری با کش HTTP خود مرورگر (همان مبدأ) انجام می‌شود.
+  if (/(^|\.)chocolatemoo53\.com$/i.test(url.hostname)) return;
+  if (url.pathname.indexOf('/api/v1/videos/') === 0 || url.pathname === '/videoplayback') return;
+  if (isSameOrigin && url.pathname.indexOf('/vendor/') >= 0) return;
 
   // ──────────────────────────────────────────────────────────────────
   // 🚨 استثنای ۱: درخواست‌های بررسی اتصال (_rc=1)
