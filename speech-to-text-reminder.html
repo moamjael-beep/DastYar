@@ -10288,12 +10288,12 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
         </div>
         <p class="mtg-intro">
             صدای اتاق را به‌صورت <b>پیوسته</b> ضبط کنید؛ صداهای دور و ضعیف با تقویت بهره و فشرده‌ساز بهتر شنیده می‌شوند.
-            هم‌زمان صوت به <b>متن</b> تبدیل می‌شود: موتور <b>محلی Whisper</b> داخل همین مرورگر اجرا می‌شود و پس از بارگذاری اولیه (حدود ۸۰ مگابایت از خود برنامه) <b>به اینترنت نیازی ندارد</b>. فایل صوتی و متن در آرشیو همین دستگاه می‌مانند و می‌توانید متن نهایی را ویرایش و به <b>PDF</b> تبدیل کنید.
+            هم‌زمان صوت به <b>متن</b> تبدیل می‌شود: موتور <b>محلی Whisper</b> داخل همین مرورگر اجرا می‌شود و پس از بارگذاری اولیه (بار اول حدود ۴۲ مگابایت روی گوشی با مدل سبک Tiny یا ۸۰ مگابایت روی رایانه با مدل Base، از خود برنامه) <b>به اینترنت نیازی ندارد</b>. فایل صوتی و متن در آرشیو همین دستگاه می‌مانند و می‌توانید متن نهایی را ویرایش و به <b>PDF</b> تبدیل کنید.
         </p>
         <label class="mtg-label" for="mtgTitleInput">عنوان جلسه</label>
         <input id="mtgTitleInput" type="text" maxlength="120" autocomplete="off" placeholder="مثلاً جلسهٔ هفتگی هیئت‌مدیره…" oninput="mtgOnMetaInput()">
         <div class="mtg-opts">
-            <label class="mtg-opt"><input type="checkbox" id="mtgSttToggle" checked> تبدیل آنی صدا به متن (موتور محلی)</label>
+            <label class="mtg-opt"><input type="checkbox" id="mtgSttToggle" checked onchange="mtgSttToggleChanged()"> تبدیل آنی صدا به متن (موتور محلی)</label>
             <label class="mtg-opt">زبان تشخیص:
                 <select id="mtgSttLang" title="زبان گفتار برای موتور محلی Whisper" onchange="mtgSttLangChanged()">
                     <option value="fa" selected>فارسی</option>
@@ -10349,7 +10349,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
             </div>
         </div>
         <div id="mtgArchiveList" class="mtg-list" aria-live="polite"></div>
-        <div class="mtg-foot">🔒 صدا و متن فقط در حافظهٔ همین مرورگر (IndexedDB) ذخیره می‌شوند و به سرور فرستاده نمی‌شوند. پاک‌کردن داده‌های سایت، آرشیو را هم پاک می‌کند؛ برای نگهداری بلندمدت از دکمهٔ «دانلود» استفاده کنید. تشخیص صوت با موتور محلی Whisper (مدل whisper-base) داخل همین مرورگر انجام می‌شود؛ بار اول حدود ۸۰ مگابایت از خود برنامه بارگذاری می‌شود و بعد از آن بدون اینترنت هم کار می‌کند. کیفیت متن به وضوح صدا و قدرت دستگاه بستگی دارد؛ متن هر ۴ تا ۷ ثانیه یک‌بار اضافه می‌شود و در پایان، بخش باقی‌مانده هم پردازش می‌گردد. اگر موتور محلی در دسترس نباشد، تشخیص با سرویس گفتار مرورگر (در صورت پشتیبانی و اتصال اینترنت) امتحان می‌شود. PDF ساخته‌شده تصویری و غیرقابل جستجوی متنی است.</div>
+        <div class="mtg-foot">🔒 صدا و متن فقط در حافظهٔ همین مرورگر (IndexedDB) ذخیره می‌شوند و به سرور فرستاده نمی‌شوند. پاک‌کردن داده‌های سایت، آرشیو را هم پاک می‌کند؛ برای نگهداری بلندمدت از دکمهٔ «دانلود» استفاده کنید. تشخیص صوت با موتور محلی Whisper داخل همین مرورگر انجام می‌شود؛ روی گوشی مدل سبک whisper-tiny (حدود ۴۲ مگابایت) و روی رایانه مدل whisper-base (حدود ۸۰ مگابایت) بار اول از خود برنامه بارگذاری می‌شود و بعد از آن بدون اینترنت هم کار می‌کند. کیفیت متن به وضوح صدا و قدرت دستگاه بستگی دارد؛ متن هر ۴ تا ۷ ثانیه یک‌بار اضافه می‌شود و در پایان، بخش باقی‌مانده هم پردازش می‌گردد. اگر موتور محلی در دسترس نباشد، تشخیص با سرویس گفتار مرورگر (در صورت پشتیبانی و اتصال اینترنت) امتحان می‌شود. PDF ساخته‌شده تصویری و غیرقابل جستجوی متنی است.</div>
     </div>
 </div>
 
@@ -15010,6 +15010,51 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   بارگذاری شوند (deployهای قبلی news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
 // ════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.145-2026-12-28 (رفع دو باگ گزارش‌شدهٔ کاربر روی گوشی: «تایپ هیچ کلمه‌ای» و «دانلود صدا تنها درست است ویدیو با صدا خراب است»)
+// ۱) ضبط جلسه — تشخیص گفتار محلی روی گوشی (رفع «هیچ کلمه‌ای تایپ نمی‌شود»):
+//   الف) مدل سبک whisper-tiny q8 (encoder ~۱۰MB + decoder ~۳۱MB + توکنایزر؛ کل ~۴۲MB) در
+//   vendor/whisper/models/whisper-tiny اضافه شد و روی گوشی/دستگاه کم‌حافظه (UA موبایل یا
+//   deviceMemory≤۴ یا هسته≤۴) به‌جای whisper-base انتخاب می‌شود؛ روی رایانه همان whisper-base
+//   (~۸۰MB) می‌ماند. اگر پوشهٔ tiny روی میزبان موجود نباشد، کارگر خودکار whisper-base را بار
+//   می‌کند و مدل واقعی را در پیام ready/نشان می‌دهد.
+//   ب) Worker/مدل با باز شدن پنل جلسه در پس‌زمینه پیش‌بارگذاری می‌شود و بین جلسه‌های همان صفحه
+//   زنده می‌ماند (terminate نمی‌شود) تا شروع ضبط معطل بارگذاری نباشد. چک‌باکس تبدیل آنی
+//   onchange گرفت و وضعیت بارگذاری/آماده‌بودن در نشان و یادداشت پنل دیده می‌شود.
+//   ج) ریشهٔ «هیچ متنی»: در v289.144 اگر کاربر پیش از آماده‌شدن مدل «توقف» را می‌زد، تمام صف و
+//   Worker دور ریخته می‌شد (failCode=local-not-ready). اکنون صدای قطعه‌بندی‌شده از لحظهٔ اول در
+//   صف می‌ماند، بارگذاری ادامه می‌یابد و پس از ready (حتی پس از توقف) پردازش و به کادر متن
+//   اضافه می‌شود؛ mtgFinalizeStoppedAudio تا ۹۰ ثانیه (و سقف صف ۳ دقیقه) منتظر می‌ماند تا متن
+//   بخش پایانی در transcript ذخیره شود. ادغام صف تا ~۲۶ ثانیه است و در سرریز، قدیمی‌ترها با
+//   شمارندهٔ dropped کنار گذاشته می‌شوند (صف از کنترل خارج نمی‌شود).
+//   د) پایداری مسیر صدا در اندروید: اگر AudioWorklet تا ۴ ثانیه هیچ بلوکی نداد خودکار
+//   ScriptProcessor(4096) جایگزین می‌شود (با اطلاع در یادداشت)؛ اگر آن هم تا ۹ ثانیه بلوکی
+//   نداد خطای روشن + جایگزین Web Speech؛ watchdog هر ۲ ثانیه ctx معلق را resume می‌کند؛
+//   سقف «بدون پیشرفت» بارگذاری ۹۰ ثانیه شد. در پایان، اگر متنی تولید نشد، یادداشت علت همراه با
+//   تشخیص [مدل، آماده، تعداد بلوک صوتی دریافتی، تعداد بخش‌های پردازش‌شده] نمایش داده می‌شود.
+// ۲) دانلودر — ویدیوی یوتیوب با صدا (رفع «ویدیو با صدا خراب است»):
+//   الف) ریشهٔ قطعی سازگاری: mediabunny ۱٫۶۶٫۸ جدول ctts را همیشه نسخهٔ ۱ با آفست‌های منفی
+//   (B-frame) و بدون edit list می‌نویسد؛ AOSP اندروید ۵/۶ نسخهٔ غیرصفر ctts را «خراب» می‌داند و
+//   برخی پخش‌کننده‌ها آفست منفی/نبود elst را درست تفسیر نمی‌کنند. تابع sdlPatchMp4Compat بدون
+//   تغییر دادهٔ رسانه: ctts را به نسخهٔ ۰ نامنفی تبدیل می‌کند، اختلاف را با edts/elst
+//   (media_time=shift) جبران می‌کند، cslg را به‌روز و stco/co64 را اصلاح می‌کند
+//   (اعتبارسنجی با ffmpeg 7.1 و مقایسهٔ ساختاری با خروجی مرجع ffmpeg انجام شد).
+//   ب) در حالت ویدیو فقط ویدیوی H.264 (avc1) و صدای AAC (mp4a) انتخاب می‌شود؛ VP9/AV1/Opus
+//   دیگر داخل MP4 ترکیبی قرار نمی‌گیرد. نگاشت SDL_YT_VIDEO_ITAGS فقط itagهای H.264
+//   (۱۳۷/۱۳۶/۱۳۵/۱۳۴/۱۳۳/۱۶۰) را دارد؛ اگر کیفیت انتخابی H.264 نبود نزدیک‌ترین کیفیت H.264
+//   (یا پیش‌روندهٔ H.264+AAC) با یادداشت صادقانه در وضعیت/نتیجه انتخاب می‌شود و اگر هیچ
+//   H.264/AAC نبود خطای روشن با پیشنهاد «فقط صوت» برمی‌گردد. sdlMuxYouTube پیش و پس از ترکیب
+//   کدک‌ها (avc/aac)، وجود هر دو ترک، مدت معتبر و هم‌خوانی مدت‌ها (اختلاف ≤۳٪ یا ۳ ثانیه) را
+//   بررسی می‌کند.
+//   ج) پس از بستن پنل، Blob URL تا ۱۰ دقیقه (به‌جای ۶۰ ثانیه) آزاد نمی‌شود تا ذخیرهٔ فایل‌های
+//   حجیم روی گوشی‌های کند قطع نشود.
+//   ⚠️ صادقانه: مسیر یوتیوب همچنان به یک نمونهٔ عمومی Invidious (yt.chocolatemoo53.com) وابسته
+//   است و پخش واقعی روی گوشی اندروید در این محیط قابل تست نبود؛ تست‌ها روی Chrome دسکتاپ،
+//   ffmpeg 7.1 و MediaInfo انجام شده‌اند. yadavar_db/IDB_VERSION=2، manifest.json و Edge
+//   Functionها دست‌نخورده‌اند. علاوه بر HTML/sw.js/version.txt، پوشهٔ vendor/whisper (شامل
+//   models/whisper-tiny جدید) باید روی میزبان وب بارگذاری شود (deployهای معلق news
+//   v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
+// ════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.144-2026-12-28 (الزام کاربر — ۲۰۲۶-۱۲-۲۸): «هیچ کدام کار نمی‌کند / تایپ
 //   هیچ کلمه‌ای / دانلود را بدون وابستگی به سرورها با کتابخانه‌ها بنویس با کیفیت‌های انتخابی»
 // ۱) ضبط جلسه — موتور محلی تشخیص گفتار (Whisper) به‌جای تکیه بر Web Speech:
@@ -15061,7 +15106,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   vendor/ (whisper و mediabunny.min.js) هم باید روی میزبان وب بارگذاری شود (deployهای معلق
 //   news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.144-2026-12-28-local-stt-library-downloader';
+const APP_VERSION = 'v289.145-2026-12-28-mobile-stt-compat-mp4';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -39811,14 +39856,16 @@ const SDL_DEFAULT_ENDPOINTS = ['https://rue-cobalt.xenon.zone/', 'https://cobalt
 // 🔧 v289.144: مسیر کتابخانه‌ای یوتیوب — نمونهٔ Invidious با CORS باز (API + مسیر محلی /videoplayback)
 //   تست زندهٔ ۲۰۲۶-۱۲-۲۸: از میان نمونه‌های بررسی‌شده فقط این نمونه پاسخ داد؛ بقیه ۴۰۳/۵۰۲/تایم‌اوت بودند.
 const SDL_INVIDIOUS_BASES = ['https://yt.chocolatemoo53.com'];
-// نگاشت کیفیت انتخابی → itagهای ویدیوی فقط-تصویر (اولویت AVC برای سازگاری MP4؛ سپس VP9/AV1)
+// نگاشت کیفیت انتخابی → itagهای ویدیوی فقط-تصویر H.264 (AVC)
+// 🔧 v289.145: در حالت ویدیو فقط H.264 انتخاب می‌شود تا MP4 ترکیبی روی گوشی‌ها/پخش‌کننده‌ها سالم باز شود؛
+// VP9/AV1 داخل MP4 روی برخی اندرویدها و پخش‌کننده‌ها پخش نمی‌شود (صوت M4A/AAC با itag 140/139).
 const SDL_YT_VIDEO_ITAGS = {
-    '1080': ['137', '248', '399'],
-    '720': ['136', '247', '398'],
-    '480': ['135', '244', '397'],
-    '360': ['134', '243', '396'],
-    '240': ['133', '242', '395'],
-    '144': ['160', '278', '394']
+    '1080': ['137'],
+    '720': ['136'],
+    '480': ['135'],
+    '360': ['134'],
+    '240': ['133'],
+    '144': ['160']
 };
 // نگاشت کیفیت انتخابی صوت → ترتیب itagهای صوتی (M4A/AAC و Opus/WebM)
 const SDL_YT_AUDIO_ITAGS = {
@@ -39945,7 +39992,7 @@ function sdlTriggerSave(blob, filename) {
     setTimeout(function () { try { a.remove(); } catch (e) {} }, 1500);
     return true;
 }
-function sdlShowResult(filename, sizeBytes) {
+function sdlShowResult(filename, sizeBytes, note) {
     const box = sdlEl('sdlResult');
     if (!box) return;
     box.textContent = '';
@@ -39957,6 +40004,12 @@ function sdlShowResult(filename, sizeBytes) {
     f.textContent = filename + ' — ' + sdlFmtMB(sizeBytes) + ' مگابایت';
     box.appendChild(t);
     box.appendChild(f);
+    if (note) {
+        const n = document.createElement('div');
+        n.className = 'sdl-result-file';
+        n.textContent = 'ℹ️ ' + note;
+        box.appendChild(n);
+    }
     if (_sdlLastBlobUrl) {
         const l = document.createElement('a');
         l.href = _sdlLastBlobUrl;
@@ -40106,7 +40159,7 @@ function closeSocialDownloader() {
     if (!ov || !ov.classList.contains('active')) return; // idempotent
     sdlAbortInternal();
     ov.classList.remove('active');
-    sdlDropLastBlobUrl(60000);
+    sdlDropLastBlobUrl(600000);
     const box = sdlEl('sdlResult');
     if (box) { box.style.display = 'none'; box.textContent = ''; }
     closeModalByType('socialDownloader');
@@ -40319,7 +40372,16 @@ function sdlInvidiousMediaUrl(base, fmtUrl) {
     try { u.searchParams.set('local', 'true'); } catch (e) {}
     return String(base || '').replace(/\/+$/, '') + '/videoplayback?' + u.searchParams.toString();
 }
+function sdlInvIsAvc(f) {
+    return !!f && /^video\//i.test(String(f.type || '')) && /avc1/i.test(String(f.type || ''));
+}
+function sdlInvIsAac(f) {
+    return !!f && /^audio\//i.test(String(f.type || '')) && /mp4a/i.test(String(f.type || ''));
+}
 // انتخاب فرمت‌های ویدیو/صوت بر اساس کیفیت انتخابی کاربر
+// 🔧 v289.145: در حالت ویدیو فقط ویدیوی H.264 (avc1) و صدای AAC (mp4a) انتخاب می‌شود تا MP4 ترکیبی
+// روی گوشی‌ها/پخش‌کننده‌ها سالم پخش شود؛ اگر کیفیت انتخابی H.264 نداشت نزدیک‌ترین کیفیت H.264 با اطلاع
+// صادقانه به کاربر انتخاب می‌شود و در نبود H.264/AAC به‌جای ساخت MP4 ناسازگار، خطای روشن برگردانده می‌شود.
 function sdlYoutubePickFormats(data, mode, videoQ, audioQ) {
     const adaptive = sdlInvDedupeFormats(data && data.adaptiveFormats);
     const progressive = sdlInvDedupeFormats(data && data.formatStreams);
@@ -40349,34 +40411,51 @@ function sdlYoutubePickFormats(data, mode, videoQ, audioQ) {
             label: (isM4a ? 'M4A ' : 'Opus ') + (kb > 0 ? sdlFaDigits(kb) + 'kbps' : '')
         };
     }
+    const avcVideos = adaptiveVideos.filter(sdlInvIsAvc);
+    const aacAudios = adaptiveAudios.filter(sdlInvIsAac);
+    const pickAac = function () {
+        for (let i = 0; i < 2; i++) {
+            const f = sdlInvFindFormat(aacAudios, i === 0 ? '140' : '139');
+            if (f) return f;
+        }
+        return null;
+    };
     const reqQ = String(videoQ || '720');
     const wantH = Number(reqQ) || 720;
     const order = SDL_YT_VIDEO_ITAGS[reqQ] || SDL_YT_VIDEO_ITAGS['720'];
     let vf = null;
     let vfLabel = reqQ + 'p';
-    for (let i = 0; i < order.length; i++) { vf = sdlInvFindFormat(adaptiveVideos, order[i]); if (vf) break; }
+    for (let i = 0; i < order.length; i++) { vf = sdlInvFindFormat(avcVideos, order[i]); if (vf) break; }
     if (!vf) {
-        // 🔧 v289.144: کیفیت دقیق انتخابی در این ویدیو موجود نبود → نزدیک‌ترین کیفیت ویدیوی adaptive
-        // (اول پایین‌ترها از بیشترین ارتفاع ≤ انتخابی، سپس کمترین ارتفاع بالاتر از انتخابی) تا به‌جای
-        // افتادن به فرمت پیش‌روندهٔ کم‌کیفیت، نزدیک‌ترین کیفیت واقعی موجود دریافت شود.
+        // 🔧 v289.144/145: کیفیت دقیق انتخابی با H.264 موجود نبود → نزدیک‌ترین کیفیت H.264
+        // (اول پایین‌ترها از بیشترین ارتفاع ≤ انتخابی، سپس کمترین ارتفاع بالاتر از انتخابی)
         const heights = Object.keys(SDL_YT_VIDEO_ITAGS).map(Number).sort(function (a, b) { return a - b; });
         const cand = heights.filter(function (h) { return h <= wantH; }).sort(function (a, b) { return b - a; })
             .concat(heights.filter(function (h) { return h > wantH; }).sort(function (a, b) { return a - b; }));
         for (let i = 0; i < cand.length && !vf; i++) {
             const ord = SDL_YT_VIDEO_ITAGS[String(cand[i])] || [];
             for (let j = 0; j < ord.length; j++) {
-                const hit = sdlInvFindFormat(adaptiveVideos, ord[j]);
+                const hit = sdlInvFindFormat(avcVideos, ord[j]);
                 if (hit) { vf = hit; vfLabel = String(hit.qualityLabel || (cand[i] + 'p')); break; }
             }
         }
     }
     if (vf) {
-        const af = pickAud('140');
-        if (!af) return { ok: false, msg: 'فرمت ویدیوی انتخابی پیدا شد ولی فایل صوتی مجزایی برای چسباندن موجود نیست؛ حالت صوت تنها را امتحان کنید' };
-        return { ok: true, kind: 'mux', video: vf, audio: af, ext: '.mp4', mime: 'video/mp4', label: String(vf.qualityLabel || vfLabel) };
+        const af = pickAac();
+        if (!af) {
+            // صدای AAC موجود نیست؛ به‌جای چسباندن Opus/WebM داخل MP4، فرمت پیش‌روندهٔ H.264+AAC امتحان می‌شود
+            vf = null;
+        } else {
+            const chosenH = sdlInvFormatHeight(vf) || 0;
+            let note = '';
+            if (chosenH && wantH && chosenH !== wantH) {
+                note = 'کیفیت ' + sdlFaDigits(wantH) + 'p با کدک H.264 در این ویدیو موجود نبود؛ کیفیت ' + sdlFaDigits(chosenH) + 'p (H.264) دریافت شد.';
+            }
+            return { ok: true, kind: 'mux', video: vf, audio: af, ext: '.mp4', mime: 'video/mp4', label: String(vf.qualityLabel || vfLabel), note: note };
+        }
     }
-    // اگر هیچ ویدیوی adaptive نبود، فرمت پیش‌رونده (ویدیو+صدا یک‌جا) را با نزدیک‌ترین کیفیت ≤ انتخابی بگیر
-    const progs = progressive.filter(function (f) { return /^video\//i.test(String(f.type || '')); })
+    // اگر هیچ ترکیب adaptive با H.264+AAC نبود، فرمت پیش‌روندهٔ MP4 (ویدیو H.264+صدای AAC یک‌جا)
+    const progs = progressive.filter(function (f) { return sdlInvIsAvc(f); })
         .sort(function (a, b) { return sdlInvFormatHeight(b) - sdlInvFormatHeight(a); });
     let pf = null;
     for (let i = 0; i < progs.length; i++) {
@@ -40384,9 +40463,17 @@ function sdlYoutubePickFormats(data, mode, videoQ, audioQ) {
         if (h && h <= wantH) { pf = progs[i]; break; }
     }
     if (!pf) pf = progs[progs.length - 1] || null;
-    if (pf) return { ok: true, kind: 'progressive', video: pf, ext: '.mp4', mime: 'video/mp4', label: String(pf.qualityLabel || pf.quality || '') };
-    return { ok: false, msg: 'برای این ویدیو فرمت ویدیویی قابل دانلودی پیدا نشد (شاید ویدیو زنده، خصوصی یا محدود باشد)' };
+    if (pf) {
+        const ph = sdlInvFormatHeight(pf);
+        let pnote = '';
+        if (ph && wantH && ph !== wantH) {
+            pnote = 'کیفیت ' + sdlFaDigits(wantH) + 'p با کدک H.264 در این ویدیو موجود نبود؛ کیفیت ' + sdlFaDigits(ph) + 'p (H.264+AAC یک‌جا) دریافت شد.';
+        }
+        return { ok: true, kind: 'progressive', video: pf, ext: '.mp4', mime: 'video/mp4', label: String(pf.qualityLabel || pf.quality || ''), note: pnote };
+    }
+    return { ok: false, msg: 'برای این ویدیو فرمت ویدیوی H.264/AAC قابل دانلودی پیدا نشد (شاید ویدیو زنده/خصوصی است یا فقط VP9/AV1 دارد)؛ لطفاً حالت «فقط صوت» را امتحان کنید' };
 }
+
 // دریافت اطلاعات ویدیو از نمونه‌های Invidious (اولین نمونهٔ موفق)
 async function sdlFetchInvidiousInfo(id, runCtrl, runId) {
     const errs = [];
@@ -40493,7 +40580,199 @@ async function sdlFetchYouTubeTrack(base, fmt, label, runCtrl, runId, onProgress
     if (!received) { const e = new Error('empty'); e.sdlFail = 'فایل ' + label + ' خالی بود'; throw e; }
     return new Blob(parts, { type: ct });
 }
-// ترکیب ویدیوی بی‌صدا + صدای مجزا به MP4 با mediabunny (کپی پکت‌ها، بدون رمزگذاری مجدد)
+// 🔧 v289.145: وصلهٔ سازگاری MP4 برای پخش روی همهٔ اندرویدها/پخش‌کننده‌ها
+// ریشهٔ مشکل: mediabunny (۱٫۶۶٫۸) جدول ctts را همیشه با نسخهٔ ۱ و آفست‌های منفی وقتی (B-frame) می‌نویسد
+// و edit list (elst) نمی‌سازد. اندروید ۵/۶ (AOSP MPEG4Extractor) نسخهٔ غیرصفر ctts را «فایل خراب»
+// می‌داند و برخی پخش‌کننده‌های قدیمی هم آفست منفی/نبود elst را درست تفسیر نمی‌کنند.
+// این تابع بدون تغییر در داده‌های رسانه: ctts را به نسخهٔ ۰ (آفست‌های نامنفی) تبدیل می‌کند، اختلاف را با
+// یک جعبهٔ edts/elst (media_time = shift) جبران می‌کند، cslg را به‌روزرسانی و آفست‌های stco/co64 را اصلاح می‌کند.
+function sdlPatchMp4Compat(input) {
+    const src = input instanceof Uint8Array ? input : new Uint8Array(input);
+    const rdU32 = function (u8, p) { return ((u8[p] << 24) | (u8[p + 1] << 16) | (u8[p + 2] << 8) | u8[p + 3]) >>> 0; };
+    const rdI32 = function (u8, p) { return (u8[p] << 24) | (u8[p + 1] << 16) | (u8[p + 2] << 8) | u8[p + 3]; };
+    const wrU32 = function (u8, p, v) { u8[p] = (v >>> 24) & 255; u8[p + 1] = (v >>> 16) & 255; u8[p + 2] = (v >>> 8) & 255; u8[p + 3] = v & 255; };
+    const wrI32 = function (u8, p, v) { wrU32(u8, p, v >>> 0); };
+    const rdU64 = function (u8, p) { return Number((BigInt(rdU32(u8, p)) << 32n) | BigInt(rdU32(u8, p + 4))); };
+    const wrU64 = function (u8, p, v) { const b = BigInt(v); wrU32(u8, p, Number((b >> 32n) & 0xffffffffn)); wrU32(u8, p + 4, Number(b & 0xffffffffn)); };
+    const fourcc = function (u8, p) { return String.fromCharCode(u8[p], u8[p + 1], u8[p + 2], u8[p + 3]); };
+    const boxes = function (u8, start, end) {
+        const out = [];
+        let p = start;
+        while (p + 8 <= end) {
+            let size = rdU32(u8, p), hdr = 8;
+            const type = fourcc(u8, p + 4);
+            if (size === 1) { if (p + 16 > end) break; size = rdU64(u8, p + 8); hdr = 16; }
+            else if (size === 0) size = end - p;
+            if (size < hdr || p + size > end) break;
+            out.push({ type: type, start: p, ds: p + hdr, end: p + size, size: size, hdr: hdr });
+            p += size;
+        }
+        return out;
+    };
+    const child = function (u8, parent, type) {
+        if (!parent) return null;
+        const list = boxes(u8, parent.ds, parent.end);
+        for (let i = 0; i < list.length; i++) if (list[i].type === type) return list[i];
+        return null;
+    };
+    const children = function (u8, parent, type) {
+        if (!parent) return [];
+        return boxes(u8, parent.ds, parent.end).filter(function (b) { return b.type === type; });
+    };
+    // جعبهٔ edts/elst نسخهٔ ۰: segment_duration (مقیاس فیلم) + media_time (مقیاس رسانه) + rate 1.0
+    const makeEdts = function (duration, mediaTime) {
+        const edts = new Uint8Array(36);
+        wrU32(edts, 0, 36); edts[4] = 0x65; edts[5] = 0x64; edts[6] = 0x74; edts[7] = 0x73; // edts
+        wrU32(edts, 8, 28); edts[12] = 0x65; edts[13] = 0x6c; edts[14] = 0x73; edts[15] = 0x74; // elst
+        wrU32(edts, 16, 0); // version 0, flags 0
+        wrU32(edts, 20, 1); // entry_count
+        wrU32(edts, 24, duration >>> 0);
+        wrI32(edts, 28, mediaTime);
+        edts[32] = 0; edts[33] = 1; edts[34] = 0; edts[35] = 0;
+        return edts;
+    };
+
+    const top = boxes(src, 0, src.length);
+    let moov = null;
+    for (let i = 0; i < top.length; i++) if (top[i].type === 'moov') moov = top[i];
+    if (!moov) return { bytes: src, changed: 0, delta: 0 };
+    const mvhd = child(src, moov, 'mvhd');
+    let movieTimescale = 0;
+    if (mvhd) {
+        const v = src[mvhd.ds];
+        movieTimescale = v === 1 ? rdU32(src, mvhd.ds + 20) : rdU32(src, mvhd.ds + 12);
+    }
+    const traks = children(src, moov, 'trak');
+    const insertions = [];
+    const patches = [];
+    for (let ti = 0; ti < traks.length; ti++) {
+        const trak = traks[ti];
+        const tkhd = child(src, trak, 'tkhd');
+        const mdia = child(src, trak, 'mdia');
+        const mdhd = child(src, mdia, 'mdhd');
+        const minf = child(src, mdia, 'minf');
+        const stbl = child(src, minf, 'stbl');
+        if (!tkhd || !stbl) continue;
+        const tkhdV = src[tkhd.ds];
+        const tkhdDur = tkhdV === 1 ? rdU64(src, tkhd.ds + 28) : rdU32(src, tkhd.ds + 20);
+        let mediaTimescale = 0, mdhdDur = 0;
+        if (mdhd) {
+            const mv = src[mdhd.ds];
+            mediaTimescale = mv === 1 ? rdU32(src, mdhd.ds + 20) : rdU32(src, mdhd.ds + 12);
+            mdhdDur = mv === 1 ? rdU64(src, mdhd.ds + 24) : rdU32(src, mdhd.ds + 16);
+        }
+        const ctts = child(src, stbl, 'ctts');
+        if (!ctts) continue;
+        const cttsV = src[ctts.ds];
+        if (cttsV !== 1) continue; // فقط ctts نسخهٔ ۱ (خروجی mediabunny) نیاز به تبدیل دارد
+        const n = rdU32(src, ctts.ds + 4);
+        if (n <= 0 || ctts.ds + 8 + n * 8 > ctts.end) continue;
+        let minOff = 0;
+        for (let i = 0; i < n; i++) {
+            const off = rdI32(src, ctts.ds + 8 + i * 8 + 4);
+            if (i === 0 || off < minOff) minOff = off;
+        }
+        const shift = minOff < 0 ? -minOff : 0;
+        if (shift > 0) {
+            let segDur = tkhdDur;
+            if (!segDur && mdhdDur && mediaTimescale && movieTimescale) segDur = Math.round(mdhdDur * movieTimescale / mediaTimescale);
+            if (segDur <= 0) segDur = 0xffffffff;
+            if (segDur > 0xffffffff) segDur = 0xffffffff;
+            insertions.push({ pos: tkhd.end, bytes: makeEdts(segDur, shift), trakStart: trak.start, trakSize: trak.size });
+        }
+        const cslg = child(src, stbl, 'cslg');
+        let cslgFields = null;
+        if (cslg && src[cslg.ds] === 0 && cslg.size >= 32) {
+            cslgFields = [rdI32(src, cslg.ds + 4), rdI32(src, cslg.ds + 8), rdI32(src, cslg.ds + 12), rdI32(src, cslg.ds + 16), rdI32(src, cslg.ds + 20)];
+        }
+        patches.push({ ctts: ctts, n: n, shift: shift, cslg: cslg, cslgFields: cslgFields });
+    }
+    if (!patches.length) return { bytes: src, changed: 0, delta: 0 };
+    insertions.sort(function (a, b) { return a.pos - b.pos; });
+    let totalInserted = 0;
+    for (let i = 0; i < insertions.length; i++) totalInserted += insertions[i].bytes.length;
+    const mapPos = function (oldPos) {
+        let d = 0;
+        for (let i = 0; i < insertions.length; i++) if (insertions[i].pos <= oldPos) d += insertions[i].bytes.length;
+        return oldPos + d;
+    };
+    const out = new Uint8Array(src.length + totalInserted);
+    let sPos = 0, dPos = 0;
+    for (let i = 0; i < insertions.length; i++) {
+        const ins = insertions[i];
+        out.set(src.subarray(sPos, ins.pos), dPos); dPos += ins.pos - sPos;
+        out.set(ins.bytes, dPos); dPos += ins.bytes.length;
+        sPos = ins.pos;
+    }
+    out.set(src.subarray(sPos), dPos);
+    // اندازهٔ moov و trakهای وصله‌شده
+    const moovSizeNew = moov.size + totalInserted;
+    if (moov.hdr === 8) wrU32(out, moov.start, moovSizeNew); else wrU64(out, moov.start + 8, moovSizeNew);
+    for (let i = 0; i < insertions.length; i++) {
+        const ins = insertions[i];
+        const nStart = mapPos(ins.trakStart);
+        const hdr = rdU32(src, ins.trakStart) === 1 ? 16 : 8;
+        if (hdr === 8) wrU32(out, nStart, ins.trakSize + ins.bytes.length); else wrU64(out, nStart + 8, ins.trakSize + ins.bytes.length);
+    }
+    // ctts → نسخهٔ ۰ با آفست‌های نامنفی، cslg و stco/co64 همهٔ ترک‌ها
+    for (let ti = 0; ti < traks.length; ti++) {
+        const trak = traks[ti];
+        const mdia = child(src, trak, 'mdia');
+        const minf = child(src, mdia, 'minf');
+        const stbl = child(src, minf, 'stbl');
+        if (!stbl) continue;
+        const ctts = child(src, stbl, 'ctts');
+        if (ctts) {
+            const pat = patches.find(function (x) { return x.ctts.start === ctts.start; });
+            if (pat) {
+                const nds = mapPos(ctts.ds);
+                out[nds] = 0; out[nds + 1] = 0; out[nds + 2] = 0; out[nds + 3] = 0;
+                for (let i = 0; i < pat.n; i++) {
+                    const oldP = ctts.ds + 8 + i * 8;
+                    const newP = mapPos(oldP);
+                    const cnt = rdU32(src, oldP);
+                    let newOff = rdI32(src, oldP + 4) + pat.shift;
+                    if (newOff < 0) newOff = 0;
+                    wrU32(out, newP, cnt);
+                    wrU32(out, newP + 4, newOff >>> 0);
+                }
+            }
+        }
+        const cslg = child(src, stbl, 'cslg');
+        if (cslg) {
+            const pat = patches.find(function (x) { return x.cslg && x.cslg.start === cslg.start; });
+            if (pat && pat.cslgFields) {
+                const nds = mapPos(cslg.ds);
+                const f = pat.cslgFields;
+                const sh = pat.shift;
+                const vals = [0, 0, Math.max(0, f[2] + sh), f[3] + sh, f[4] + sh];
+                for (let k = 0; k < 5; k++) wrI32(out, nds + 4 + k * 4, vals[k]);
+            }
+        }
+        const stblKids = boxes(src, stbl.ds, stbl.end);
+        for (let bi = 0; bi < stblKids.length; bi++) {
+            const b = stblKids[bi];
+            if (b.type !== 'stco' && b.type !== 'co64') continue;
+            const n = rdU32(src, b.ds + 4);
+            const step = b.type === 'stco' ? 4 : 8;
+            if (b.ds + 8 + n * step > b.end) continue;
+            for (let i = 0; i < n; i++) {
+                const oldP = b.ds + 8 + i * step;
+                const newP = mapPos(oldP);
+                const oldVal = b.type === 'stco' ? rdU32(src, oldP) : rdU64(src, oldP);
+                let add = 0;
+                for (let k = 0; k < insertions.length; k++) if (insertions[k].pos <= oldVal) add += insertions[k].bytes.length;
+                const newVal = oldVal + add;
+                if (b.type === 'stco') wrU32(out, newP, newVal >>> 0); else wrU64(out, newP, newVal);
+            }
+        }
+    }
+    return { bytes: out, changed: patches.length, delta: totalInserted };
+}
+
+// ترکیب ویدیوی H.264 بی‌صدا + صدای AAC مجزا به MP4 با mediabunny (کپی پکت‌ها، بدون رمزگذاری مجدد)
+// 🔧 v289.145: فقط avc (H.264) + aac (AAC) پذیرفته می‌شود، خروجی با وصلهٔ ctts v0 + elst سازگار با
+// اندرویدهای قدیمی می‌شود و اعتبارسنجی خروجی کدک/ابعاد/مدت هر دو ترک را بررسی می‌کند.
 async function sdlMuxYouTube(videoBlob, audioBlob, runCtrl, runId) {
     if (runCtrl.signal.aborted || runId !== _sdlRunSeq) { const e = new Error('cancelled'); e.sdlCancelled = true; throw e; }
     let mb;
@@ -40507,6 +40786,15 @@ async function sdlMuxYouTube(videoBlob, audioBlob, runCtrl, runId) {
         if (!(await vin.canRead()) || !(await ain.canRead())) {
             const err = new Error('input'); err.sdlFail = 'فایل‌های دریافتی ویدیو/صدا برای ترکیب معتبر نبودند'; throw err;
         }
+        const vt0 = await vin.getPrimaryVideoTrack();
+        const at0 = await ain.getPrimaryAudioTrack();
+        if (!vt0 || !at0) { const err = new Error('tracks'); err.sdlFail = 'ترک ویدیو یا صدا در فایل‌های دریافتی پیدا نشد'; throw err; }
+        // 🔧 v289.145: MP4 ترکیبی فقط با H.264 + AAC ساخته می‌شود تا روی پخش‌کننده‌های اندروید/گالری باز شود
+        if (vt0.codec !== 'avc' || at0.codec !== 'aac') {
+            const err = new Error('codec');
+            err.sdlFail = 'فقط ترکیب ویدیوی H.264 و صدای AAC در MP4 پشتیبانی می‌شود (کدک دریافتی: ' + String(vt0.codec || '?') + '/' + String(at0.codec || '?') + ')؛ لطفاً دوباره تلاش کنید یا حالت فقط صوت را امتحان کنید';
+            throw err;
+        }
         const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
         const vc = await Conversion.init({ input: vin, output, composable: true, audio: { discard: true } });
         const ac = await Conversion.init({ input: ain, output, composable: true, video: { discard: true } });
@@ -40516,22 +40804,35 @@ async function sdlMuxYouTube(videoBlob, audioBlob, runCtrl, runId) {
         await output.start();
         await Promise.all([vc.execute(), ac.execute()]);
         await output.finalize();
-        const buf = output.target.buffer;
-        if (!buf || !buf.byteLength) { const err = new Error('out'); err.sdlFail = 'خروجی ترکیب ویدیو و صدا خالی بود'; throw err; }
-        const outBlob = new Blob([buf], { type: 'video/mp4' });
-        // اعتبارسنجی واقعی خروجی: هم ترک ویدیو و هم ترک صدا با مدت معتبر
+        const rawBuf = output.target.buffer;
+        if (!rawBuf || !rawBuf.byteLength) { const err = new Error('out'); err.sdlFail = 'خروجی ترکیب ویدیو و صدا خالی بود'; throw err; }
+        // 🔧 v289.145: سازگاری با اندروید ۵/۶ و پخش‌کننده‌های سخت‌گیر (ctts v1 منفی → ctts v0 + elst)
+        let outBytes;
+        try { outBytes = sdlPatchMp4Compat(new Uint8Array(rawBuf)).bytes; }
+        catch (ePatch) { outBytes = new Uint8Array(rawBuf); }
+        const outBlob = new Blob([outBytes], { type: 'video/mp4' });
+        // اعتبارسنجی واقعی خروجی نهایی: کدک H.264/AAC، وجود هر دو ترک، مدت معتبر و هم‌خوانی مدت‌ها
         const chk = new Input({ formats: ALL_FORMATS, source: new BlobSource(outBlob) });
         const okRead = await chk.canRead();
         const vt = await chk.getPrimaryVideoTrack();
         const at = await chk.getPrimaryAudioTrack();
         const dur = await chk.computeDuration();
-        if (!okRead || !vt || !at || !(dur > 0)) { const err = new Error('verify'); err.sdlFail = 'فایل MP4 ساخته‌شده اعتبارسنجی نشد'; throw err; }
+        if (!okRead || !vt || !at || vt.codec !== 'avc' || at.codec !== 'aac' || !(dur > 0)) {
+            const err = new Error('verify'); err.sdlFail = 'فایل MP4 ساخته‌شده اعتبارسنجی نشد'; throw err;
+        }
+        const vdur = await vt.computeDuration();
+        const adur = await at.computeDuration();
+        const maxDur = Math.max(Number(vdur) || 0, Number(adur) || 0);
+        if (!(vdur > 0) || !(adur > 0) || Math.abs(vdur - adur) > Math.max(3, maxDur * 0.03)) {
+            const err = new Error('verify-dur'); err.sdlFail = 'مدت ترک ویدیو و صدای فایل ساخته‌شده هم‌خوان نبود؛ ترکیب متوقف شد'; throw err;
+        }
         return outBlob;
     } catch (e) {
         if (e && e.sdlFail) throw e;
         const err = new Error('mux'); err.sdlFail = 'ترکیب ویدیو و صدا در مرورگر ناموفق بود: ' + ((e && e.message) || 'خطای ناشناخته'); throw err;
     }
 }
+
 // اجرای کامل مسیر کتابخانه‌ای یوتیوب (اطلاعات → دانلود ترک‌ها → ترکیب → اعتبارسنجی)
 async function sdlRunYouTube(base, info, ytId, mode, videoQ, audioQ, runCtrl, runId) {
     const pick = sdlYoutubePickFormats(info, mode, videoQ, audioQ);
@@ -40584,7 +40885,7 @@ async function sdlRunYouTube(base, info, ytId, mode, videoQ, audioQ, runCtrl, ru
             });
             if (aborted()) return { cancelled: true };
             if (!(await sdlBlobLooksValid(blob, 'video'))) return { ok: false, msg: 'فایل ویدیوی دریافتی از Invidious معتبر نبود' };
-            return { ok: true, blob: blob, filename: title + ' - ' + pick.label, ext: '.mp4', via: 'youtube-local' };
+            return { ok: true, blob: blob, filename: title + ' - ' + pick.label, ext: '.mp4', note: pick.note || '', via: 'youtube-local' };
         }
         // حالت ترکیبی: ویدیوی بی‌صدا + صدای مجزا
         const vTotal = Number(pick.video.clen) || 0;
@@ -40617,7 +40918,7 @@ async function sdlRunYouTube(base, info, ytId, mode, videoQ, audioQ, runCtrl, ru
         const outBlob = await sdlMuxYouTube(vb, ab, runCtrl, runId);
         if (aborted()) return { cancelled: true };
         if (!(await sdlBlobLooksValid(outBlob, 'video'))) return { ok: false, msg: 'فایل MP4 ساخته‌شده معتبر نبود' };
-        return { ok: true, blob: outBlob, filename: title + ' - ' + pick.label, ext: '.mp4', via: 'youtube-local' };
+        return { ok: true, blob: outBlob, filename: title + ' - ' + pick.label, ext: '.mp4', note: pick.note || '', via: 'youtube-local' };
     } catch (e) {
         if (isCancel(e)) return { cancelled: true };
         return { ok: false, msg: (e && e.sdlFail) ? e.sdlFail : ('خطا در مسیر کتابخانه‌ای یوتیوب: ' + ((e && e.message) || 'خطای ناشناخته')) };
@@ -40627,12 +40928,13 @@ async function sdlRunYouTube(base, info, ytId, mode, videoQ, audioQ, runCtrl, ru
 function sdlCompleteDownload(r, mode) {
     const filename = sdlSanitizeFilename(r.filename, mode, r.ext || '');
     const saved = sdlTriggerSave(r.blob, filename);
+    const noteTxt = r.note ? (' ℹ️ ' + r.note) : '';
     if (saved) {
-        sdlSetStatus('✅ دانلود کامل شد (' + sdlFmtMB(r.blob.size) + ' مگابایت). ذخیره در مرورگر آغاز شد.', 'sdl-ok');
+        sdlSetStatus('✅ دانلود کامل شد (' + sdlFmtMB(r.blob.size) + ' مگابایت). ذخیره در مرورگر آغاز شد.' + noteTxt, 'sdl-ok');
     } else {
-        sdlSetStatus('⚠️ فایل دریافت شد (' + sdlFmtMB(r.blob.size) + ' مگابایت) ولی مرورگر نتوانست ذخیره را آغاز کند؛ از لینک زیر استفاده کنید.', 'sdl-err');
+        sdlSetStatus('⚠️ فایل دریافت شد (' + sdlFmtMB(r.blob.size) + ' مگابایت) ولی مرورگر نتوانست ذخیره را آغاز کند؛ از لینک زیر استفاده کنید.' + noteTxt, 'sdl-err');
     }
-    sdlShowResult(filename, r.blob.size);
+    sdlShowResult(filename, r.blob.size, r.note || '');
 }
 
 async function sdlPostResolve(ep, payload, attemptCtrl, runCtrl, mode) {
@@ -55182,6 +55484,8 @@ function openMeetingRecorder() {
     trackModalOpen('meetingRecorder');
     mtgResetUiForFreshOpen();
     mtgRefreshArchive();
+    // 🔧 v289.145: بارگذاری مدل محلی در پس‌زمینه با باز شدن پنل جلسه (پیش از زدن «شروع ضبط»)
+    setTimeout(function () { try { mtgSttPreload(); } catch (e) {} }, 80);
     setTimeout(function () {
         try {
             const inp = mtgEl('mtgTitleInput');
@@ -55523,8 +55827,15 @@ async function mtgFinalizeStoppedAudio() {
     // 🔧 v289.144: اگر موتور محلی در حال پردازش آخرین بخش‌های صدا است، پیش از ذخیرهٔ متن منتظر بمان
     // تا متنِ بخش پایانی (که هنگام stopping اضافه می‌شود) هم در transcript ذخیره شود.
     if (pending && _mtgLocal && _mtgLocal.drainPromise) {
-        try { if (pending.epoch === _mtgFormEpoch) mtgSetStatus('در حال پایان ضبط؛ پردازش آخرین بخش صدا با موتور محلی…', ''); } catch (e) {}
-        try { await mtgLocalDrain(35000); } catch (e) {}
+        try {
+            const Lnow = _mtgLocal;
+            const stTxt = (Lnow && !Lnow.ready)
+                ? 'در حال پایان ضبط؛ آماده‌سازی موتور محلی و پردازش صدا (بار اول ممکن است تا حدود یک دقیقه طول بکشد)…'
+                : 'در حال پایان ضبط؛ پردازش آخرین بخش صدا با موتور محلی…';
+            if (pending.epoch === _mtgFormEpoch) mtgSetStatus(stTxt, '');
+        } catch (e) {}
+        // 🔧 v289.145: فرصت بیشتر برای پردازش آخرین بخش‌ها/آماده‌شدن مدل (سقف انتظار ۹۰ ثانیه؛ سقف صف ۳ دقیقه)
+        try { await mtgLocalDrain(90000); } catch (e) {}
         try { const taNow = mtgEl('mtgFinalText'); if (taNow) pending.transcript = taNow.value || ''; } catch (e) {}
     }
     const rec = _mtgRecorder;
@@ -55592,7 +55903,12 @@ async function mtgFinalizeStoppedAudio() {
                     mtgSRNote('⚠️ ' + _mtgSR.lastFail + ' (ضبط صوت سالم است.)', 'warn');
                 } else if (!hasTranscript && !_mtgSR.gotResult) {
                     mtgSetBadge('تشخیص صوت: بدون متن', 'warn');
-                    mtgSRNote('⚠️ تشخیص صوت در این جلسه متنی تولید نکرد. اگر صدای اتاق واضح بود، مطمئن شوید موتور محلی کامل بارگذاری شده و کمی طولانی‌تر (حداقل ۷ تا ۱۰ ثانیه) ضبط کنید؛ در صورت پشتیبانی‌نبودن موتور محلی، اتصال اینترنت برای سرویس تشخیص مرورگر لازم است. ضبط صوت سالم ذخیره شده است.', 'warn');
+                    let diag = '';
+                    try {
+                        const Ld = _mtgLocal;
+                        if (Ld) diag = ' [مدل: ' + (Ld.model || '?') + '، آماده: ' + (Ld.ready ? 'بله' : 'خیر') + '، بلوک صوتی دریافتی: ' + (Ld.pcmBlocks || 0) + '، بخش‌های پردازش‌شده: ' + (Ld.produced || 0) + ']';
+                    } catch (e) {}
+                    mtgSRNote('⚠️ تشخیص صوت در این جلسه متنی تولید نکرد. اگر صدای اتاق واضح بود، مطمئن شوید موتور محلی کامل بارگذاری شده و کمی طولانی‌تر (حداقل ۷ تا ۱۰ ثانیه) ضبط کنید؛ در صورت پشتیبانی‌نبودن موتور محلی، اتصال اینترنت برای سرویس تشخیص مرورگر لازم است. ضبط صوت سالم ذخیره شده است.' + diag, 'warn');
                 } else {
                     mtgSetBadge('تشخیص صوت: پایان یافت', 'off');
                     mtgSRNote('', '');
@@ -55631,12 +55947,20 @@ function mtgPersistDone(meta, pending) {
 //   (خروجی بهره/فشرده‌ساز یا استریم خام) به تشخیص داده می‌شود تا میکروفون دوم باز نشود.
 //   در مرورگرهای قدیمی‌تر که آرگومان را نمی‌پذیرند، rec.start() بدون آرگومان تلاش می‌شود
 //   و علت واقعی خطا در #mtgSttNote و نشان وضعیت نگه داشته می‌شود (پنهان نمی‌شود).
-// ─── 🔧 v289.144: موتور محلی تشخیص گفتار Whisper (کاملاً داخل مرورگر) ──────
-//   مسیر اصلی در v289.144: صدای زنده از همان ترک ضبط (mtgSRTrack) با AudioWorklet
-//   (یا ScriptProcessor جایگزین) گرفته می‌شود، به 16kHz تک‌کاناله تبدیل می‌گردد، در
-//   قطعه‌های ۳٫۶ تا ۶٫۵ ثانیه‌ای با برش در سکوت تقسیم می‌شود و در Worker محلی
-//   (vendor/whisper/stt-worker.js + whisper-base q8 + onnxruntime-web محلی) به متن
-//   تبدیل می‌شود. هیچ سرور/CDN خارجی در مسیر نیست؛ Web Speech فقط جایگزین اضطراری است.
+// ─── 🔧 v289.144/145: موتور محلی تشخیص گفتار Whisper (کاملاً داخل مرورگر) ──────
+//   مسیر اصلی: صدای زنده از همان ترک ضبط (mtgSRTrack) با AudioWorklet (یا ScriptProcessor جایگزین)
+//   گرفته می‌شود، به 16kHz تک‌کاناله تبدیل می‌گردد، در قطعه‌های ۳٫۶ تا ۶٫۵ ثانیه‌ای با برش در سکوت
+//   تقسیم می‌شود و در Worker محلی (vendor/whisper/stt-worker.js + whisper-tiny روی گوشی یا whisper-base
+//   روی رایانه + onnxruntime-web محلی) به متن تبدیل می‌شود. هیچ سرور/CDN خارجی در مسیر نیست؛
+//   Web Speech فقط جایگزین اضطراری است.
+// 🔧 v289.145 (رفع «هیچ کلمه‌ای تایپ نمی‌شود» روی گوشی):
+//   ۱) مدل سبک whisper-tiny q8 (~۴۲MB) روی گوشی/دستگاه کم‌حافظه و whisper-base (~۸۰MB) روی رایانه؛
+//      اگر tiny روی میزبان نبود کارگر خودکار Base را بار می‌کند.
+//   ۲) Worker/مدل با باز شدن پنل جلسه در پس‌زمینه پیش‌بارگذاری می‌شود و بین جلسه‌ها زنده می‌ماند.
+//   ۳) صدای ضبط‌شده از همان لحظهٔ اول در صف می‌ماند و پس از آماده‌شدن مدل (حتی بعد از توقف) پردازش
+//      می‌شود؛ دیگر با توقف زودهنگام دور ریخته نمی‌شود.
+//   ۴) اگر AudioWorklet در گوشی هیچ بلوکی نداد، خودکار ScriptProcessor جایگزین می‌شود؛ نبود PCM،
+//      توقف طولانی بارگذاری و خطاها با پیام روشن و تشخیص در یادداشت پنل گزارش می‌شوند.
 const MTG_STT_LANG_KEY = 'yadavar_mtg_stt_lang_v1';
 function mtgSttLangLoad() {
     try {
@@ -55653,6 +55977,22 @@ function mtgSttLang() {
 function mtgSttLangChanged() {
     try { localStorage.setItem(MTG_STT_LANG_KEY, mtgSttLang()); } catch (e) {}
 }
+// 🔧 v289.145: مدل سبک whisper-tiny روی گوشی/دستگاه کم‌حافظه (بار اول ~۴۲MB، حدود ۳ برابر سریع‌تر)
+// و whisper-base روی رایانه. اگر مدل سبک روی میزبان موجود نباشد، کارگر خودکار به whisper-base برمی‌گردد.
+function mtgSttModelInfo(id) {
+    if (id === 'whisper-tiny') return { id: 'whisper-tiny', label: 'Tiny (سبک)', mb: '۴۲' };
+    return { id: 'whisper-base', label: 'Base (دقیق)', mb: '۸۰' };
+}
+function mtgLocalPickModel() {
+    try {
+        const ua = String(navigator.userAgent || '');
+        const mobile = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|Opera Mini/i.test(ua);
+        const mem = Number(navigator.deviceMemory || 0);
+        const cores = Number(navigator.hardwareConcurrency || 0);
+        if (mobile || (mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) return 'whisper-tiny';
+    } catch (e) {}
+    return 'whisper-base';
+}
 function mtgLocalSupported() {
     try {
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -55667,36 +56007,178 @@ function mtgRms(arr, start, len) {
     for (let i = start; i < end; i++) { const v = arr[i]; s += v * v; }
     return Math.sqrt(s / n);
 }
+// ─── کارگر مشترک و پیش‌بارگذاری مدل (v289.145) ─────────────────────────
+// مدل یک‌بار در Worker ماژول بارگذاری می‌شود و بین جلسه‌های ضبط همان صفحه مشترک می‌ماند؛
+// باز کردن پنل جلسه، بارگذاری را در پس‌زمینه آغاز می‌کند تا با زدن «شروع ضبط» معطل نمانیم.
+let _mtgSttW = {
+    w: null, model: '', actualModel: '', ready: false, loading: false, booted: false, failed: '',
+    progressPct: 0, loadStartedAt: 0, lastProgressAt: 0, currentL: null, tick: null
+};
+function mtgSttWorkerReset() {
+    const W = _mtgSttW;
+    const cur = W.currentL;
+    W.currentL = null;
+    try { if (W.w) { W.w.onmessage = null; W.w.onerror = null; W.w.terminate(); } } catch (e) {}
+    W.w = null; W.model = ''; W.actualModel = ''; W.ready = false; W.loading = false; W.booted = false;
+    W.progressPct = 0; W.loadStartedAt = 0; W.lastProgressAt = 0; W.failed = '';
+    if (cur) cur.worker = null;
+}
+function mtgSttWorkerEnsure(model) {
+    const W = _mtgSttW;
+    const id = model || mtgLocalPickModel();
+    if (W.w && W.model === id) return W;
+    if (W.w && W.model !== id) mtgSttWorkerReset();
+    if (typeof Worker === 'undefined') throw new Error('no Worker');
+    const w = new Worker(new URL('vendor/whisper/stt-worker.js', document.baseURI).href, { type: 'module' });
+    W.w = w; W.model = id; W.ready = false; W.loading = true; W.booted = false; W.failed = '';
+    W.progressPct = 0; W.loadStartedAt = Date.now(); W.lastProgressAt = Date.now();
+    w.onmessage = function (ev) { mtgSttWorkerOnMessage(W, w, (ev && ev.data) || {}); };
+    w.onerror = function (ev) {
+        if (W.w !== w) return;
+        const msg = 'بارگذاری موتور محلی ناموفق بود' + ((ev && ev.message) ? ': ' + String(ev.message).slice(0, 100) : '');
+        const L = W.currentL;
+        if (L && _mtgLocal === L) { mtgLocalFail(L, msg, { resetWorker: true }); return; }
+        mtgSttWorkerReset();
+        W.failed = msg;
+        if (_mtgRecState === 'idle') mtgSttPreloadUi(msg);
+    };
+    try { w.postMessage({ type: 'load', model: id }); }
+    catch (e) { mtgSttWorkerReset(); throw e; }
+    if (!W.tick) W.tick = setInterval(mtgSttPreloadTick, 5000);
+    return W;
+}
+function mtgSttWorkerOnMessage(W, w, m) {
+    if (W.w !== w) return;
+    const L = W.currentL;
+    if (m.type === 'boot') { W.booted = true; W.lastProgressAt = Date.now(); return; }
+    if (m.type === 'progress') {
+        W.lastProgressAt = Date.now();
+        const tot = Number(m.total) || 0, ld = Number(m.loaded) || 0;
+        if (tot > 0) W.progressPct = Math.min(99, Math.floor(ld / tot * 100));
+        if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
+        else if (_mtgRecState === 'idle' && !_mtgSessionId) mtgSttPreloadUi('');
+        return;
+    }
+    if (m.type === 'ready') {
+        W.ready = true; W.loading = false; W.lastProgressAt = Date.now();
+        // مدل واقعیِ بارگذاری‌شده ممکن است پس از جایگزینی خودکار Tiny→Base متفاوت باشد
+        if (m.model) W.actualModel = String(m.model);
+        W.progressPct = 100;
+        if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
+        else if (_mtgRecState === 'idle' && !_mtgSessionId) mtgSttPreloadUi('');
+        return;
+    }
+    if (m.type === 'error' && m.stage === 'load') {
+        const msg = 'بارگذاری موتور محلی ناموفق بود' + (m.message ? ': ' + String(m.message).slice(0, 120) : '');
+        mtgSttWorkerReset();
+        W.failed = msg;
+        if (L && _mtgLocal === L) {
+            if (L.stopping || L.cancelled) {
+                L.cancelled = true; L.ready = false;
+                if (!_mtgSR.gotResult && !_mtgSR.lastFail) { _mtgSR.lastFail = msg; _mtgSR.failCode = 'local-fail'; }
+                mtgLocalCheckDone(L);
+            } else {
+                mtgLocalOnWorker(L, m);
+            }
+        } else if (_mtgRecState === 'idle' && !_mtgSessionId) {
+            mtgSttPreloadUi(msg);
+        }
+        return;
+    }
+    if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
+}
+function mtgSttPreloadTick() {
+    const W = _mtgSttW;
+    if (W.w && W.loading && !W.currentL && Date.now() - W.lastProgressAt > 90000) {
+        const msg = 'بارگذاری موتور محلی بیش از ۹۰ ثانیه بدون پیشرفت ماند';
+        mtgSttWorkerReset();
+        W.failed = msg;
+        if (_mtgRecState === 'idle' && !_mtgSessionId) mtgSttPreloadUi(msg);
+        return;
+    }
+    // 🔧 v289.145: اگر جلسه‌ای ذخیره شده (_mtgSessionId)، به‌روزرسانی پس‌زمینه یادداشت/نشان نتیجهٔ همان جلسه را بازنویسی نکند
+    if (W.w && W.ready && !W.currentL && _mtgRecState === 'idle' && !_mtgSessionId) {
+        const ov = mtgEl('meetingRecorderOverlay');
+        if (ov && ov.classList.contains('active')) mtgSttPreloadUi('');
+    }
+}
+function mtgSttPreloadUi(errMsg) {
+    if (_mtgRecState !== 'idle') return;
+    const ov = mtgEl('meetingRecorderOverlay');
+    if (!ov || !ov.classList.contains('active')) return;
+    const toggle = mtgEl('mtgSttToggle');
+    if (toggle && !toggle.checked) { mtgSetBadge('تشخیص صوت: غیرفعال', 'off'); mtgSRNote('', ''); return; }
+    const W = _mtgSttW;
+    if (errMsg) {
+        mtgSetBadge('موتور محلی آماده نشد ⚠️', 'warn');
+        mtgSRNote('⚠️ ' + errMsg + '؛ با شروع ضبط، تشخیص با سرویس گفتار مرورگر (در صورت پشتیبانی و اتصال اینترنت) امتحان می‌شود. اتصال و بارگذاری پوشهٔ vendor/whisper (از جمله models/whisper-tiny) را بررسی کنید.', 'warn');
+        return;
+    }
+    if (W.ready) {
+        const info = mtgSttModelInfo(W.actualModel || W.model || mtgLocalPickModel());
+        mtgSetBadge('موتور محلی آماده است', 'on');
+        mtgSRNote('✅ موتور تشخیص صوت محلی Whisper (' + info.label + ') آماده است؛ با شروع ضبط، متن هر ۴ تا ۷ ثانیه یک‌بار اضافه می‌شود و بدون اینترنت کار می‌کند.', '');
+    } else if (W.w && (W.loading || W.currentL)) {
+        const info = mtgSttModelInfo(W.model || mtgLocalPickModel());
+        const pct = W.progressPct || 0;
+        mtgSetBadge('آماده‌سازی موتور محلی… ' + toPersianDigits(pct) + '٪', 'on');
+        mtgSRNote('⏳ موتور تشخیص صوت محلی Whisper (' + info.label + ') در حال بارگذاری در پس‌زمینه است (بار اول حدود ' + info.mb + ' مگابایت از خود برنامه؛ پس از آن در حافظهٔ مرورگر می‌ماند). با شروع ضبط هم می‌توانید صحبت کنید؛ اگر دیر شد، متن پس از توقف هم کامل می‌شود.', '');
+    }
+}
+function mtgSttPreload() {
+    try {
+        if (!mtgLocalSupported() || _mtgRecState !== 'idle') return;
+        const toggle = mtgEl('mtgSttToggle');
+        if (toggle && !toggle.checked) return;
+        const model = mtgLocalPickModel();
+        const W = _mtgSttW;
+        if (W.w && W.model === model && !W.failed) { mtgSttPreloadUi(''); return; }
+        mtgSttWorkerEnsure(model);
+        mtgSttPreloadUi('');
+    } catch (e) { mtgSttPreloadUi('ساخت موتور محلی در این مرورگر ممکن نشد'); }
+}
+function mtgSttToggleChanged() {
+    if (_mtgRecState !== 'idle') return;
+    const toggle = mtgEl('mtgSttToggle');
+    if (toggle && toggle.checked) mtgSttPreload();
+    else { mtgSetBadge('تشخیص صوت: غیرفعال', 'off'); mtgSRNote('', ''); }
+}
 function mtgLocalCreate(lang) {
     return {
-        token: _mtgSR.token, lang: lang || 'fa', active: true, stopping: false, ready: false,
+        token: _mtgSR.token, lang: lang || 'fa', model: mtgLocalPickModel(), active: true, stopping: false, ready: false,
         failed: false, cancelled: false, drainDone: false, drainPromise: null, drainResolve: null, drainTimer: null,
         worker: null, ctx: null, inputRate: 16000, source: null, node: null, legacy: null, tapClosed: false, lastTapErr: '',
+        tapSwitched: false, onBlock: null, pcmBlocks: 0, pcmSamples: 0, lastPcmAt: 0,
         resampPos: 0, resampPrev: 0, resampHas: false,
         buf: new Float32Array(16000 * 8), bufLen: 0,
-        queue: [], busy: false, curId: 0, curDur: 0, seq: 0,
+        queue: [], busy: false, curId: 0, curDur: 0, seq: 0, dropped: 0,
         prog: {}, progressPct: 0, lastText: '', runErrors: 0, produced: 0,
         watchdog: null, startedAt: Date.now(), warnedSlow: false
     };
 }
 function mtgLocalStart() {
+    const model = mtgLocalPickModel();
     const L = mtgLocalCreate(mtgSttLang());
+    L.model = model;
     _mtgLocal = L;
     _mtgSR.engine = 'local';
-    mtgSetBadge('آماده‌سازی موتور متن محلی…', 'on');
-    mtgSRNote('⏳ موتور تشخیص صوت محلی (Whisper) در حال بارگذاری است؛ بار اول حدود ۸۰ مگابایت از خود برنامه دریافت می‌شود و پس از آن در حافظهٔ مرورگر می‌ماند. ضبط صوت ادامه دارد.', '');
-    try {
-        if (typeof Worker === 'undefined') throw new Error('no Worker');
-        L.worker = new Worker(new URL('vendor/whisper/stt-worker.js', document.baseURI).href, { type: 'module' });
-    } catch (e) { mtgLocalFail(L, 'ساخت موتور محلی در این مرورگر ممکن نشد'); return; }
-    L.worker.onmessage = function (ev) { mtgLocalOnWorker(L, (ev && ev.data) || {}); };
-    L.worker.onerror = function (ev) {
-        if (_mtgLocal === L && !L.cancelled && !L.stopping) mtgLocalFail(L, 'بارگذاری موتور محلی ناموفق بود' + ((ev && ev.message) ? ': ' + String(ev.message).slice(0, 100) : ''));
-    };
-    try { L.worker.postMessage({ type: 'load', model: 'whisper-base' }); }
-    catch (e) { mtgLocalFail(L, 'ارسال به موتور محلی ناموفق بود'); return; }
+    let W;
+    try { W = mtgSttWorkerEnsure(model); }
+    catch (e) { mtgLocalFail(L, 'ساخت موتور محلی در این مرورگر ممکن نشد'); return; }
+    W.currentL = L;
+    L.worker = W.w;
+    if (W.ready && W.actualModel) L.model = W.actualModel;
+    const info = mtgSttModelInfo(L.model);
+    if (W.ready) {
+        L.ready = true;
+        mtgSetBadge('در حال شنیدن (محلی)…', 'on');
+        mtgSRNote('✅ موتور محلی Whisper (' + info.label + ') فعال است (بدون اینترنت؛ زبان: ' + (L.lang === 'en' ? 'English' : 'فارسی') + '). متن هر ۴ تا ۷ ثانیه یک‌بار به کادر اضافه می‌شود.', '');
+    } else {
+        mtgSetBadge('آماده‌سازی موتور متن محلی…', 'on');
+        mtgSRNote('⏳ موتور تشخیص صوت محلی Whisper (' + info.label + ') در حال بارگذاری است؛ بار اول حدود ' + info.mb + ' مگابایت از خود برنامه دریافت می‌شود و پس از آن در حافظهٔ مرورگر می‌ماند. ضبط صوت ادامه دارد و اگر پیش از آماده‌شدن متوقف کنید، متن پس از آماده‌شدن مدل کامل می‌شود.', '');
+    }
     if (!mtgLocalTapStart(L)) { mtgLocalFail(L, L.lastTapErr || 'دریافت صدای زنده برای موتور محلی ممکن نشد'); return; }
-    L.watchdog = setInterval(function () { mtgLocalWatchdog(L); }, 5000);
+    L.watchdog = setInterval(function () { mtgLocalWatchdog(L); }, 2000);
 }
 function mtgLocalTapStart(L) {
     try {
@@ -55713,6 +56195,7 @@ function mtgLocalTapStart(L) {
         const src = ctx.createMediaStreamSource(stream);
         L.source = src;
         const onBlock = function (f32) { mtgLocalOnPcm(L, f32, L.inputRate); };
+        L.onBlock = onBlock;
         if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
             const workletUrl = new URL('vendor/whisper/stt-worklet.js', document.baseURI).href;
             ctx.audioWorklet.addModule(workletUrl).then(function () {
@@ -55754,6 +56237,7 @@ function mtgLocalTapLegacy(L, src, onBlock) {
 function mtgLocalOnPcm(L, f32, rate) {
     if (!L || L !== _mtgLocal || L.tapClosed || !L.active || L.cancelled) return;
     if (!f32 || !f32.length) return;
+    L.pcmBlocks++; L.pcmSamples += f32.length; L.lastPcmAt = Date.now();
     let out = f32;
     const r = Number(rate) || 16000;
     if (Math.abs(r - 16000) > 1) {
@@ -55812,25 +56296,32 @@ function mtgLocalEnqueue(L, chunk) {
     if (dur < 0.45) return; // قطعهٔ خیلی کوتاه معمولاً سکوت/نویز است و Whisper روی آن توهم می‌زند
     if (mtgRms(chunk, 0, chunk.length) < 0.0012) return; // سکوت تقریباً کامل
     L.queue.push(chunk);
-    // اگر پردازش از ضبط عقب افتاد، دو قطعهٔ قدیمی را (تا سقف ~۱۳ ثانیه) ادغام کن تا صف مهار شود
+    // 🔧 v289.145: اگر پردازش از ضبط عقب افتاد، دو قطعهٔ قدیمی را (تا سقف ~۲۶ ثانیه، کمتر از ۳۰ ثانیهٔ Whisper)
+    // ادغام کن؛ اگر هر دو بزرگ بودند قدیمی‌تر کنار گذاشته می‌شود تا صف از کنترل خارج نشود.
     while (L.queue.length > 4) {
         const a = L.queue.shift(), b = L.queue.shift();
-        if (a.length + b.length <= 16000 * 13) {
+        if (a.length + b.length <= 16000 * 26) {
             const m = new Float32Array(a.length + b.length); m.set(a, 0); m.set(b, a.length); L.queue.unshift(m);
-        } else { L.queue.unshift(a, b); break; }
+        } else {
+            L.queue.unshift(b);
+            L.dropped = (L.dropped || 0) + 1;
+        }
     }
     mtgLocalPump(L);
 }
 function mtgLocalPump(L) {
     if (!L || L.cancelled || L.busy || !L.ready || !L.queue.length || !L.worker) return;
+    if (_mtgSttW.currentL !== L || _mtgSttW.w !== L.worker) return;
     const chunk = L.queue.shift();
     const id = ++L.seq;
     L.busy = true; L.curId = id; L.curDur = chunk.length / 16000;
+    const runModel = _mtgSttW.actualModel || _mtgSttW.model || L.model;
     try {
-        L.worker.postMessage({ type: 'run', id: id, model: 'whisper-base', audio: chunk, language: L.lang }, [chunk.buffer]);
+        L.worker.postMessage({ type: 'run', id: id, model: runModel, audio: chunk, language: L.lang }, [chunk.buffer]);
     } catch (e) {
         L.busy = false;
         if (_mtgLocal === L && L.active) mtgLocalFail(L, 'ارسال صدا به موتور محلی ناموفق بود');
+        else if (_mtgLocal === L && L.stopping) { L.cancelled = true; mtgLocalCheckDone(L); }
     }
 }
 function mtgLocalCleanText(raw, lang) {
@@ -55859,12 +56350,17 @@ function mtgLocalAccept(L, text) {
         mtgSetBadge('در حال شنیدن و نوشتن (محلی)…', 'on');
     }
 }
+function mtgLocalDetach(L) {
+    if (!L) return;
+    if (_mtgSttW.currentL === L) _mtgSttW.currentL = null;
+    L.worker = null;
+}
 function mtgLocalFinishDrain(L) {
     if (!L || L.drainDone) return;
     L.drainDone = true;
     if (L.drainTimer) { clearTimeout(L.drainTimer); L.drainTimer = null; }
-    try { if (L.worker) L.worker.terminate(); } catch (e) {}
-    L.worker = null;
+    // 🔧 v289.145: کارگر مشترک و مدل بارگذاری‌شده terminate نمی‌شوند تا جلسهٔ بعدی فوری شروع شود
+    mtgLocalDetach(L);
     const r = L.drainResolve; L.drainResolve = null;
     if (r) r();
 }
@@ -55881,7 +56377,7 @@ function mtgLocalOnWorker(L, m) {
     if (!L || L !== _mtgLocal) return;
     if (m.type === 'boot') return;
     if (m.type === 'progress') {
-        if (L.cancelled || L.stopping || L.ready) return;
+        if (L.cancelled || L.ready) return;
         const file = String(m.file || 'file');
         const tot = Number(m.total) || 0, ld = Number(m.loaded) || 0;
         L.prog[file] = { loaded: ld, total: tot };
@@ -55889,19 +56385,35 @@ function mtgLocalOnWorker(L, m) {
         for (const k in L.prog) { sumL += L.prog[k].loaded; sumT += L.prog[k].total; }
         const pct = sumT > 0 ? Math.min(99, Math.floor(sumL / sumT * 100)) : 0;
         L.progressPct = pct;
-        if (L.token === _mtgSR.token && L.active) {
-            mtgSetBadge('بارگذاری موتور محلی… ' + toPersianDigits(pct) + '٪', 'on');
-            mtgSRNote('⏳ بارگذاری موتور تشخیص صوت محلی Whisper: ' + toPersianDigits(pct) + '٪ (بار اول حدود ۸۰ مگابایت از خود برنامه؛ پس از آن در حافظهٔ مرورگر می‌ماند). ضبط صوت ادامه دارد.', '');
+        if (L.token === _mtgSR.token || L.stopping) {
+            if (L.stopping) {
+                mtgSRNote('⏳ در حال آماده‌سازی موتور محلی برای پردازش متن ذخیره‌شده… ' + toPersianDigits(pct) + '٪', '');
+            } else if (L.active) {
+                mtgSetBadge('بارگذاری موتور محلی… ' + toPersianDigits(pct) + '٪', 'on');
+                mtgSRNote('⏳ بارگذاری موتور تشخیص صوت محلی Whisper (' + (L.model === 'whisper-tiny' ? 'Tiny' : 'Base') + '): ' + toPersianDigits(pct) + '٪ (بار اول حدود ' + (L.model === 'whisper-tiny' ? '۴۲' : '۸۰') + ' مگابایت از خود برنامه؛ پس از آن در حافظهٔ مرورگر می‌ماند). ضبط صوت ادامه دارد و اگر پیش از آماده‌شدن متوقف کنید، متن پس از آماده‌شدن کامل می‌شود.', '');
+            }
         }
         return;
     }
     if (m.type === 'ready') {
+        const pickedModel = L.model;
+        const actualModel = m.model ? String(m.model) : '';
         L.ready = true;
-        if (L.cancelled || L.stopping) return;
+        if (actualModel) L.model = actualModel;
+        if (L.cancelled) return;
+        const info = mtgSttModelInfo(L.model);
+        if (L.stopping) {
+            mtgSRNote('⏳ موتور محلی آماده شد؛ در حال پردازش بخش‌های باقی‌ماندهٔ صدا…', '');
+            mtgLocalPump(L);
+            mtgLocalCheckDone(L);
+            return;
+        }
         if (L.token !== _mtgSR.token || !_mtgSR.active) return;
         mtgShowInterim('');
         mtgSetBadge('در حال شنیدن (محلی)…', 'on');
-        mtgSRNote('✅ موتور محلی Whisper فعال است (بدون اینترنت؛ زبان: ' + (L.lang === 'en' ? 'English' : 'فارسی') + '). متن هر ۴ تا ۷ ثانیه یک‌بار به کادر اضافه می‌شود.', '');
+        let fallbackNote = '';
+        if (actualModel && actualModel !== pickedModel) fallbackNote = ' (مدل سبک در دسترس نبود؛ مدل Base استفاده شد)';
+        mtgSRNote('✅ موتور محلی Whisper (' + info.label + ')' + fallbackNote + ' فعال است (بدون اینترنت؛ زبان: ' + (L.lang === 'en' ? 'English' : 'فارسی') + '). متن هر ۴ تا ۷ ثانیه یک‌بار به کادر اضافه می‌شود.', '');
         mtgLocalPump(L);
         if (L.busy) mtgShowInterim('در حال تبدیل گفتار به متن…');
         return;
@@ -55922,7 +56434,7 @@ function mtgLocalOnWorker(L, m) {
     }
     if (m.type === 'error') {
         if (m.stage === 'load') {
-            if (!L.cancelled && !L.stopping) mtgLocalFail(L, 'بارگذاری موتور محلی ناموفق بود' + (m.message ? ': ' + String(m.message).slice(0, 120) : ''));
+            if (!L.cancelled && !L.stopping) mtgLocalFail(L, 'بارگذاری موتور محلی ناموفق بود' + (m.message ? ': ' + String(m.message).slice(0, 120) : ''), { resetWorker: true });
             else { L.cancelled = true; L.ready = false; mtgLocalCheckDone(L); }
             return;
         }
@@ -55954,23 +56466,47 @@ function mtgLocalCloseTap(L) {
     L.ctx = null;
 }
 function mtgLocalWatchdog(L) {
-    if (!L || L !== _mtgLocal || L.cancelled || L.stopping) return;
+    if (!L || L !== _mtgLocal || L.cancelled) return;
     if (L.ctx && L.ctx.state === 'suspended' && L.ctx.resume) { try { const p = L.ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    if (L.active && !L.stopping && (L.node || L.legacy) && !L.pcmBlocks) {
+        const age = Date.now() - L.startedAt;
+        if (age > 3500 && L.node && !L.legacy && !L.tapSwitched) {
+            // 🔧 v289.145: اگر AudioWorklet در گوشی هیچ بلوکی نداد، خودکار به ScriptProcessor سوئیچ کن
+            L.tapSwitched = true;
+            try { L.node.port.onmessage = null; L.node.disconnect(); } catch (e) {}
+            L.node = null;
+            mtgLocalTapLegacy(L, L.source, L.onBlock);
+            if (L.legacy && _mtgRecState === 'recording') mtgSRNote('ℹ️ مسیر AudioWorklet صدایی نداد؛ مسیر جایگزین دریافت صدا فعال شد. ضبط و تشخیص ادامه دارد.', 'warn');
+        } else if (age > 9000 && L.legacy) {
+            mtgLocalFail(L, 'دریافت صدای زنده از میکروفون برای موتور محلی ممکن نشد');
+            return;
+        }
+    }
+    const W = _mtgSttW;
+    if (W.w && W.w === L.worker && W.currentL === L && !L.ready && W.loading && Date.now() - W.lastProgressAt > 90000) {
+        mtgLocalFail(L, 'بارگذاری موتور محلی بیش از ۹۰ ثانیه بدون پیشرفت ماند', { resetWorker: true });
+        return;
+    }
     if (!L.ready && !L.warnedSlow && Date.now() - L.startedAt > 120000 && _mtgRecState === 'recording') {
         L.warnedSlow = true;
         mtgSRNote('⚠️ بارگذاری موتور محلی بیش از ۲ دقیقه طول کشیده است؛ اتصال و حافظهٔ دستگاه را بررسی کنید. ضبط صوت ادامه دارد و متن را می‌توانید دستی وارد کنید.', 'warn');
     }
 }
 // خطای کشندهٔ موتور محلی: توقف تمیز + تلاش برای جایگزین Web Speech (در صورت پشتیبانی مرورگر)
-function mtgLocalFail(L, msg) {
+function mtgLocalFail(L, msg, opt) {
     if (!L || L !== _mtgLocal) return;
     const wasStopping = L.stopping;
     L.failed = true; L.cancelled = true; L.active = false; L.ready = false;
     mtgLocalCloseTap(L);
-    try { if (L.worker) L.worker.terminate(); } catch (e) {}
-    L.worker = null; L.busy = false; L.queue = [];
+    mtgLocalDetach(L);
+    if (opt && opt.resetWorker) mtgSttWorkerReset();
+    L.busy = false; L.queue = [];
     mtgLocalCheckDone(L);
-    if (wasStopping || _mtgRecState !== 'recording') return;
+    if (wasStopping) {
+        if (!_mtgSR.gotResult && !_mtgSR.lastFail) { _mtgSR.lastFail = msg; _mtgSR.failCode = 'local-fail'; }
+        return;
+    }
+    if (_mtgRecState !== 'recording') return;
     const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (Ctor && _mtgSR.active) {
         // جایگزین اضطراری با یادداشت صادقانه؛ علت اصلی پنهان نمی‌شود
@@ -55996,7 +56532,9 @@ function mtgLocalFail(L, msg) {
     mtgSRNote('⚠️ ' + msg + ' (ضبط صوت سالم است؛ متن را می‌توانید دستی وارد کنید.)', 'err');
     if (msg) { try { showToast(msg); } catch (e) {} }
 }
-// توقف موتور محلی: بستن شیر صدا، فرستادن باقی‌ماندهٔ بافر به Worker و برگرداندن Promise اتمام پردازش
+// توقف موتور محلی: بستن شیر صدا و فرستادن باقی‌ماندهٔ بافر به صف پردازش.
+// 🔧 v289.145: اگر مدل هنوز آماده نباشد، صدا دور ریخته نمی‌شود؛ بارگذاری ادامه می‌یابد و
+// صف پس از آماده‌شدن (حتی پس از ذخیرهٔ جلسه، در پس‌زمینه) پردازش می‌شود.
 function mtgLocalStop() {
     const L = _mtgLocal;
     if (!L) return null;
@@ -56004,21 +56542,8 @@ function mtgLocalStop() {
     L.stopping = true;
     L.active = false;
     mtgLocalCloseTap(L);
-    if (!L.ready) {
-        // هنوز مدل بار نشده؛ انتظار پس از توقف معنا ندارد
-        L.cancelled = true;
-        if (_mtgSR.engine === 'local' && _mtgSR.enabledThisRun && !_mtgSR.gotResult && !L.failed) {
-            _mtgSR.lastFail = 'موتور تشخیص محلی هنوز آماده نشده بود؛ بار اول بارگذاری مدل چند ثانیه طول می‌کشد — کمی دیرتر «توقف» را بزنید تا متن نوشته شود.';
-            _mtgSR.failCode = 'local-not-ready';
-        }
-        try { if (L.worker) L.worker.terminate(); } catch (e) {}
-        L.worker = null; L.queue = []; L.busy = false;
-        L.drainDone = true;
-        L.drainPromise = Promise.resolve();
-        return L.drainPromise;
-    }
     try {
-        if (L.bufLen > 0) {
+        if (!L.cancelled && L.bufLen > 0) {
             const rem = L.buf.slice(0, L.bufLen);
             L.bufLen = 0;
             mtgLocalEnqueue(L, rem);
@@ -56027,18 +56552,18 @@ function mtgLocalStop() {
     L.drainPromise = new Promise(function (resolve) {
         L.drainResolve = resolve;
         L.drainTimer = setTimeout(function () {
-            // سقف زمانی: اگر پردازش آخرین بخش‌ها بیش از حد طول کشید، ذخیرهٔ جلسه متوقف نشود
-            if (!_mtgSR.gotResult && !_mtgSR.lastFail) _mtgSR.lastFail = 'پردازش آخرین بخش صدا در زمان مقرر تمام نشد.';
+            if (!_mtgSR.gotResult && !_mtgSR.lastFail) {
+                _mtgSR.lastFail = 'پردازش آخرین بخش‌های صدا در زمان مقرر (۳ دقیقه) تمام نشد.';
+                _mtgSR.failCode = 'local-timeout';
+            }
             L.cancelled = true; L.busy = false; L.queue = [];
-            try { if (L.worker) L.worker.terminate(); } catch (e) {}
-            L.worker = null;
             mtgLocalFinishDrain(L);
-        }, 35000);
+        }, 180000);
         mtgLocalCheckDone(L);
     });
     return L.drainPromise;
 }
-// انتظار برای اتمام پردازش آخرین بخش‌ها (با سقف زمانی) — در mtgFinalizeStoppedAudio استفاده می‌شود
+// انتظار برای اتمام پردازش آخرین بخش‌ها (با سقف زمانی) — در پس‌زمینهٔ ذخیرهٔ جلسه استفاده می‌شود
 function mtgLocalDrain(maxMs) {
     const L = _mtgLocal;
     if (!L || !L.drainPromise) return Promise.resolve();
@@ -56050,13 +56575,17 @@ function mtgLocalDrain(maxMs) {
         const t = setTimeout(function () {
             if (L.drainDone) { fin(); return; }
             L.cancelled = true; L.busy = false; L.queue = [];
-            if (!_mtgSR.gotResult && !_mtgSR.lastFail) _mtgSR.lastFail = 'پردازش آخرین بخش صدا در زمان مقرر تمام نشد.';
+            if (!_mtgSR.gotResult && !_mtgSR.lastFail) {
+                _mtgSR.lastFail = 'پردازش آخرین بخش‌ها در زمان مقرر تمام نشد.';
+                _mtgSR.failCode = 'local-timeout';
+            }
             mtgLocalFinishDrain(L);
             fin();
         }, maxMs);
         p.then(fin, fin);
     });
 }
+
 function mtgSRSupported() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
 function mtgSRDetach(rec) {
     try { rec.onstart = null; rec.onresult = null; rec.onerror = null; rec.onend = null; rec.onspeechstart = null; rec.onspeechend = null; rec.onsoundstart = null; rec.onaudiostart = null; rec.onnomatch = null; } catch (e) {}
