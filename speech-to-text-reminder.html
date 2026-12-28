@@ -8782,6 +8782,9 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 .mtg-badge.on { background: #e8f5e9; color: #1b5e20; border-color: #c8e6c9; }
 .mtg-badge.warn { background: #fff8e1; color: #8d6e63; border-color: #ffe0b2; }
 .mtg-badge.err { background: #ffebee; color: #b71c1c; border-color: #ffcdd2; }
+.mtg-stt-note { font-size: 11px; line-height: 1.7; border-radius: 9px; padding: 6px 9px; margin: -4px 0 9px; background: #fff8e1; color: #6d4c41; border: 1px solid #ffe0b2; }
+.mtg-stt-note.err { background: #ffebee; color: #b71c1c; border-color: #ffcdd2; }
+.mtg-stt-note.warn { background: #fff8e1; color: #795548; border-color: #ffe0b2; }
 .mtg-interim { min-height: 20px; font-size: 12px; line-height: 1.8; color: #1976D2; font-style: italic; padding: 2px 4px; word-break: break-word; }
 .mtg-text { width: 100%; box-sizing: border-box; min-height: 118px; max-height: 220px; resize: vertical; padding: 9px 10px; border: 1.5px solid #dbe4ee; border-radius: 11px; background: #fbfdff; font-family: inherit; font-size: 13px; line-height: 1.9; color: #1f2933; }
 .mtg-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 9px 0 12px; }
@@ -10262,6 +10265,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
                 </select>
             </label>
         </div>
+        <div id="mtgSttNote" class="mtg-stt-note" role="status" aria-live="polite" style="display:none;"></div>
         <div class="mtg-controls">
             <button type="button" class="btn btn-primary" id="mtgStartBtn" onclick="mtgStartRecording()">● شروع ضبط</button>
             <button type="button" class="btn btn-danger" id="mtgStopBtn" onclick="mtgStopRecording()" disabled>■ توقف و ذخیره</button>
@@ -10301,7 +10305,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
             </div>
         </div>
         <div id="mtgArchiveList" class="mtg-list" aria-live="polite"></div>
-        <div class="mtg-foot">🔒 صدا و متن فقط در حافظهٔ همین مرورگر (IndexedDB) ذخیره می‌شوند و به سرور فرستاده نمی‌شوند. پاک‌کردن داده‌های سایت، آرشیو را هم پاک می‌کند؛ برای نگهداری بلندمدت از دکمهٔ «دانلود» استفاده کنید. تشخیص صوت فارسی در Chrome/Edge و با اینترنت کار می‌کند. PDF ساخته‌شده تصویری و غیرقابل جستجوی متنی است.</div>
+        <div class="mtg-foot">🔒 صدا و متن فقط در حافظهٔ همین مرورگر (IndexedDB) ذخیره می‌شوند و به سرور فرستاده نمی‌شوند. پاک‌کردن داده‌های سایت، آرشیو را هم پاک می‌کند؛ برای نگهداری بلندمدت از دکمهٔ «دانلود» استفاده کنید. تشخیص صوت فارسی در Chrome/Edge جدید (نسخهٔ ۱۳۵ به بالا توصیه می‌شود) و با اینترنت کار می‌کند؛ صوت تشخیص از همان مسیر ضبط گرفته می‌شود و اگر قطع شد علت آن زیر گزینهٔ تبدیل آنی نمایش داده می‌شود. PDF ساخته‌شده تصویری و غیرقابل جستجوی متنی است.</div>
     </div>
 </div>
 
@@ -14877,6 +14881,44 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   قبلی news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
 // ════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.143-2026-12-28 (رفع باگ گزارش کاربر — ۲۰۲۶-۱۲-۲۸): «در لحظه هیچ چیز
+//   تایپ نمی‌کند» در ضبط جلسه روی گوشی + خطای دانلود یوتیوب در دانلودر شبکه‌های اجتماعی
+// ۱) تشخیص آنی صوت جلسه (رفع متن خالی روی گوشی): ریشهٔ محتمل، باز شدن هم‌زمان میکروفون
+//   توسط getUserMedia/MediaRecorder و SpeechRecognition.start() بدون ترک بود؛ در
+//   Android/Chrome این هم‌زمانی باعث abort خاموش/audio-capture و متن خالی می‌شود.
+//   از Chrome 135+ متد SpeechRecognition.start(audioTrack) ترک صوتی می‌پذیرد؛ حالا
+//   mtgSRTrack() ترک زندهٔ همان ضبط (اولویت خروجی بهره/فشرده‌ساز MediaStreamDestination،
+//   سپس استریم خام) را برمی‌گرداند و mtgSRLaunch با rec.start(track) همان ترک را به
+//   تشخیص می‌دهد تا میکروفون دومی باز نشود. هر چرخهٔ تازه (onend/watchdog/خطا) همان
+//   ترک جاری را می‌گیرد. اگر مرورگر آرگومان ترک را نپذیرد (TypeError)، یک‌بار به
+//   rec.start() بدون آرگومان برمی‌گردد (noTrackArg) تا مرورگرهای قدیمی هم کار کنند.
+// ۲) تشخیص و نمایش صادقانهٔ وضعیت: _mtgSR حالا trackMode/enabledThisRun/gotResult/
+//   lastFail/failCode/captureFails/cycles دارد؛ کادر #mtgSttNote زیر گزینهٔ تبدیل آنی
+//   علت واقعی (عدم پشتیبانی، خطای شبکه، میکروفون/هم‌زمانی، عدم اجازه/سرویس، نبود متن)
+//   را حین ضبط و پس از توقف نگه می‌دارد. خطای audio-capture دو بار غیرمرگبار با ترک
+//   تازه تکرار و سپس با پیام روشن متوقف می‌شود؛ خطای network با backoff و یادداشت
+//   ادامه می‌دهد و با رسیدن اولین نتیجه پاک می‌شود. پس از توقف دیگر نشان «غیرفعال»
+//   جای علت خطا را نمی‌گیرد: نشان «متوقف شد ⚠️»/«بدون نتیجه ⚠️»/«بدون متن»/«پایان یافت»
+//   نمایش داده می‌شود و اگر متن خالی باشد پیام ذخیره هم صادقانه به نبود متن اشاره می‌کند.
+// ۳) دانلودر شبکه‌های اجتماعی (خطای یوتیوب): sdlClassifyError حالا error.api.youtube.login
+//   (رد شدن سرور عمومی توسط یوتیوب به‌عنوان ربات/بدون ورود) را از auth.jwt/turnstile و
+//   auth.key و از «محدودیت محتوای ویدیو» جدا می‌کند؛ پیام نهایی برای youtube-login
+//   توضیح می‌دهد محدودیت از سمت یوتیوب روی سرورهای عمومی است و برای یوتیوب سرور
+//   اختصاصی مجاز با کوکی/توکن یا سرویس میزبان‌دار لازم است. سرورهای پیش‌فرض و هیچ
+//   Edge Function/SQL تغییر نکرده‌اند (تست زندهٔ ۲۰۲۶-۱۲-۲۸: هر دو سرور پیش‌فرض
+//   error.api.youtube.login دادند و ۲۳ سرور عمومی دیگر error.api.auth.jwt.missing).
+// ۴) محدودیت صادقانه: تست روی گوشی واقعی کاربر در این محیط ممکن نیست؛ در Chrome 159
+//   دسکتاپ با میکروفون ساختگی تأیید شد که rec.start(track) با ترک خروجی WebAudio
+//   هم‌زمان با MediaRecorder نتیجهٔ متنی می‌دهد. مرورگرهای قدیمی‌تر از ۱۳۵ ممکن است
+//   همچنان دچار محدودیت هم‌زمانی شوند؛ در آن صورت یادداشت علت را نشان می‌دهد و ضبط
+//   صوت سالم می‌ماند. دانلود یوتیوب از سرورهای عمومی رایگان cobalt در حال حاضر از سمت
+//   سرور مسدود است و با تغییر کلاینت قابل تضمین نیست.
+// ۵) بدون تغییر در yadavar_db/IDB_VERSION سرویس‌ورکر، Edge Functionها/SQL، manifest.json
+//   (۱۲۹۹ بایت) و قابلیت‌های v289.131..v289.142؛ نیازی به redeploy هیچ Edge Function نیست؛
+//   فقط HTML، sw.js و version.txt روی میزبان وب بارگذاری شوند (deployهای معلق news
+//   v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
+// ════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.142-2026-12-28 (الزام کاربر — ۲۰۲۶-۱۲-۲۸): «یک منو به اطلاعات و سرگرمی
 //   اضافه کن با امکان ضبط جلسات پیوسته بدون هنگ کردن از صداهای در اتاق که دور هم
 //   ممکن است باشد و ضعیف و تشخیص صوت و تبدیل به متن آنی و نگهداری از فایل صوتی و
@@ -14923,7 +14965,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی میزبان وب
 //   بارگذاری شوند (deployهای قبلی news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.142-2026-12-28-add-meeting-recorder';
+const APP_VERSION = 'v289.143-2026-12-28-fix-meeting-stt-track';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -39660,6 +39702,12 @@ function closeProductSearchPanel() {
 //    ⚠️ محدودیت صادقانه: سرورهای عمومی جامعه‌محورند و ممکن است گاهی شلوغ/خارج از
 //    دسترس باشند یا سرویس مقصد (مثلاً یوتیوب) دسترسی سرور را محدود کند؛ کاربر
 //    می‌تواند سرور cobalt اختصاصی خود را وارد کند. محتوا باید مجاز/دارای حق دانلود باشد.
+//    🔧 v289.143 (تست زندهٔ ۲۰۲۶-۱۲-۲۸): هر دو سرور پیش‌فرض برای لینک یوتیوب کاربر
+//    error.api.youtube.login برگرداندند (یوتیوب IP سرورهای عمومی را به‌عنوان ربات/
+//    بدون ورود رد می‌کند) و ۲۳ سرور عمومی فهرست cobalt.directory خطای
+//    error.api.auth.jwt.missing (نیاز به Turnstile/نشست) دادند؛ بنابراین دانلود
+//    یوتیوب از سرورهای عمومی رایگان از سمت سرور ممکن نیست و برنامه فقط خطا را
+//    صادقانه و دقیق توضیح می‌دهد (بدون ادعای دانلود موفق).
 // ════════════════════════════════════════════════════════════════════
 const SDL_CUSTOM_KEY = 'yadavar_sdl_custom_v1';
 // سرورهای عمومی CORS-friendly که در تست ۲۰۲۶-۱۲-۲۷ بدون Turnstile پاسخ دادند
@@ -39996,22 +40044,35 @@ function sdlIsHttpUrl(u) {
 }
 function sdlClassifyError(code, httpStatus) {
     const c = String(code || '');
+    // 🔧 v289.143: خطاهای یوتیوب/احراز هویت سرور واسط دیگر با «محدودیت محتوا» اشتباه نشوند
+    if (/youtube\.login/i.test(c)) {
+        return { ok: false, prio: 3, tag: 'youtube-login', msg: 'یوتیوب سرور واسط عمومی را به‌عنوان ربات/بدون ورود رد کرد (error.api.youtube.login)؛ این محدودیت از سمت یوتیوب روی سرورهای عمومی است، نه خرابی لینک شما' };
+    }
+    if (/auth\.(jwt|turnstile)|jwt\.(missing|invalid)|turnstile/i.test(c)) {
+        return { ok: false, prio: 1, tag: 'server-auth', msg: 'این سرور واسط برای استفادهٔ برنامه به تأیید مرورگر/نشست (Turnstile/JWT) نیاز دارد و در دسترس نیست؛ سرور جایگزین یا سرور اختصاصی لازم است' };
+    }
+    if (/auth\.(key|api_key)|api_key/i.test(c)) {
+        return { ok: false, prio: 1, tag: 'server-key', msg: 'سرور واسط به کلید API معتبر نیاز دارد یا کلید ارسالی پذیرفته نشد' };
+    }
     if (/^error\.api\.link\.(invalid|unsupported|missing)/.test(c)) {
         return { ok: false, prio: 3, msg: 'لینک نامعتبر است یا این سرویس پشتیبانی نمی‌شود' };
     }
     if (/too_long/.test(c)) return { ok: false, prio: 3, msg: 'ویدیو طولانی‌تر از حد مجاز سرور واسط است' };
     if (/content\.(video_only|audio_only)/.test(c)) return { ok: false, prio: 3, msg: 'این محتوا در حالت انتخاب‌شده قابل دریافت نیست؛ حالت دیگر را امتحان کنید' };
+    if (/content\.(video\.)?(unavailable|private|removed|age|region|geo)|video\.(unavailable|private)/i.test(c)) {
+        return { ok: false, prio: 3, msg: 'این ویدیو در دسترس نیست یا محدودیت منطقه‌ای/سنی/خصوصی دارد' };
+    }
     if (/youtube\.|instagram\.|tiktok\.|twitter\.|x\.com|reddit\.|facebook\./.test(c)) {
         return { ok: false, prio: 3, msg: 'سرویس مقصد اجازهٔ دریافت این ویدیو را نداد (مثلاً محدودیت منطقه‌ای/سنی، حذف‌شدن ویدیو یا نیاز به ورود)' };
     }
-    if (/rate_limit|rate\.limit/.test(c) || httpStatus === 429) {
+    if (/rate_limit|rate\.limit|rate_exceeded/.test(c) || httpStatus === 429) {
         return { ok: false, prio: 2, msg: 'تعداد درخواست‌ها به سرور واسط زیاد بود (محدودیت موقت)؛ کمی بعد دوباره امتحان کنید' };
     }
     if (/fetch\.(empty|fail|rate|critical)/.test(c)) {
         return { ok: false, prio: 3, msg: 'سرویس مقصد محتوای این لینک را در اختیار سرور واسط نگذاشت (شاید ویدیو حذف/خصوصی است یا دسترسی سرور محدود شده)' };
     }
     if (/auth|turnstile|jwt|login|cookie/i.test(c)) {
-        return { ok: false, prio: 1, msg: 'سرور واسط برای این درخواست به تأیید/ورود نیاز دارد' };
+        return { ok: false, prio: 1, tag: 'server-auth', msg: 'سرور واسط برای این درخواست به تأیید/ورود نیاز دارد' };
     }
     if (/service\.(disabled|unsupported)|unsupported/.test(c)) {
         return { ok: false, prio: 3, msg: 'این سرویس روی سرور واسط غیرفعال یا پشتیبانی‌نشده است' };
@@ -40208,7 +40269,7 @@ async function sdlStartDownload() {
     let best = null;
     const remember = function (m) {
         if (!m || !m.msg) return;
-        if (!best || (m.prio || 0) > best.prio) best = { prio: m.prio || 0, msg: m.msg };
+        if (!best || (m.prio || 0) > best.prio) best = { prio: m.prio || 0, msg: m.msg, tag: m.tag || '' };
     };
     let finished = false;
     for (let i = 0; i < endpoints.length; i++) {
@@ -40237,7 +40298,13 @@ async function sdlStartDownload() {
     if (!finished) {
         const base = best ? best.msg : 'هیچ‌کدام از سرورهای واسط موفق نشدند';
         sdlSetProgress(null, false);
-        sdlSetStatus('❌ ' + base + '. ممکن است سرورهای عمومی موقتاً شلوغ یا محدود شده باشند؛ چند دقیقه بعد دوباره امتحان کنید یا در بخش «سرور واسط اختصاصی» یک سرور cobalt دیگر بگذارید.', 'sdl-err');
+        let tail = '. ممکن است سرورهای عمومی موقتاً شلوغ یا محدود شده باشند؛ چند دقیقه بعد دوباره امتحان کنید یا در بخش «سرور واسط اختصاصی» یک سرور cobalt دیگر بگذارید.';
+        if (best && best.tag === 'youtube-login') {
+            tail = '. سرورهای عمومی رایگان cobalt اکنون از سمت یوتیوب محدود شده‌اند (نیاز سرور به ورود/کوکی یا توکن)؛ برای یوتیوب باید در بخش «سرور واسط اختصاصی» یک سرور cobalt شخصیِ مجاز با کوکی/توکن یوتیوب یا سرویس میزبان‌دار دارای کلید بگذارید. دانلود از سایر شبکه‌ها یا امتحان دوباره بعداً ممکن است کار کند.';
+        } else if (best && (best.tag === 'server-auth' || best.tag === 'server-key')) {
+            tail = '. سرورهای عمومی اعلام‌شده ممکن است پشت محافظ Turnstile/کلید باشند؛ سرور cobalt اختصاصی خودتان یا سرور جایگزین سازگار را در بخش «سرور واسط اختصاصی» وارد کنید.';
+        }
+        sdlSetStatus('❌ ' + base + tail, 'sdl-err');
     }
     if (_sdlAbort === runCtrl) _sdlAbort = null;
     sdlSetBusy(false);
@@ -54389,7 +54456,9 @@ let _mtgDelArm = null;
 let _mtgPdfBusy = false;
 let _mtgArchiveSeq = 0;
 let _mtgViewer = null;                // {id, kind, url, blob, name, title}
-let _mtgSR = { active: false, rec: null, watchdog: null, restartTimer: null, lastEventAt: 0, cycleStart: 0, fatal: false, interim: '', backoff: 0, netFails: 0, token: 0 };
+// 🔧 v289.143: trackMode ('track' = ارسال ترک صوتی ضبط به start(track)، 'mic' = میکروفون مستقیم)،
+//   enabledThisRun/gotResult/lastFail/captureFails برای نگهداشت علت واقعی قطع تشخیص پس از توقف
+let _mtgSR = { active: false, rec: null, watchdog: null, restartTimer: null, lastEventAt: 0, cycleStart: 0, fatal: false, interim: '', backoff: 0, netFails: 0, token: 0, trackMode: '', enabledThisRun: false, gotResult: false, lastFail: '', failCode: '', captureFails: 0, cycles: 0, noTrackArg: false };
 
 // ─── قالب‌بندی اعداد/زمان/حجم/نام فایل ───────────────────────────────
 function mtgFormatClock(sec) {
@@ -54459,6 +54528,15 @@ function mtgSetBadge(text, cls) {
     if (!el) return;
     el.textContent = text || '';
     el.className = 'mtg-badge' + (cls ? ' ' + cls : '');
+}
+// 🔧 v289.143: یادداشت پایدار تشخیص صوت (علت قطع/خطا) — فقط با textContent
+function mtgSRNote(text, cls) {
+    const el = mtgEl('mtgSttNote');
+    if (!el) return;
+    if (!text) { el.textContent = ''; el.style.display = 'none'; el.className = 'mtg-stt-note'; return; }
+    el.textContent = text;
+    el.style.display = '';
+    el.className = 'mtg-stt-note' + (cls ? ' ' + cls : '');
 }
 function mtgUpdateButtons(state) {
     const start = mtgEl('mtgStartBtn'), stop = mtgEl('mtgStopBtn'), dot = mtgEl('mtgRecDot');
@@ -54540,6 +54618,9 @@ function mtgResetUiForFreshOpen() {
     if (bar) { bar.style.width = '0%'; bar.classList.remove('hot'); }
     const timer = mtgEl('mtgTimer');
     if (timer) timer.textContent = mtgFormatClock(0);
+    _mtgSR.lastFail = ''; _mtgSR.failCode = ''; _mtgSR.gotResult = false; _mtgSR.enabledThisRun = false;
+    _mtgSR.trackMode = ''; _mtgSR.captureFails = 0; _mtgSR.noTrackArg = false;
+    mtgSRNote('', '');
     mtgSetBadge('تشخیص صوت: غیرفعال', 'off');
     mtgSetStatus('آماده است؛ برای شروع ضبط، دکمهٔ «شروع ضبط» را بزنید.', '');
     mtgUpdateButtons(_mtgRecState);
@@ -54601,6 +54682,9 @@ async function mtgStartRecording() {
     mtgUpdateButtons('starting');
     mtgCloseViewer();
     mtgSetStatus('در حال دریافت اجازهٔ میکروفون…', '');
+    _mtgSR.enabledThisRun = false; _mtgSR.lastFail = ''; _mtgSR.failCode = ''; _mtgSR.gotResult = false;
+    _mtgSR.captureFails = 0; _mtgSR.trackMode = ''; _mtgSR.noTrackArg = false;
+    mtgSRNote('', '');
     const sttWanted = !!(mtgEl('mtgSttToggle') && mtgEl('mtgSttToggle').checked);
     const gainVal = parseFloat((mtgEl('mtgGainSelect') && mtgEl('mtgGainSelect').value) || '2') || 2;
     let rawStream = null;
@@ -54737,6 +54821,10 @@ async function mtgStartRecording() {
     mtgSetStatus('🔴 در حال ضبط پیوسته… صدا و متن ذخیره می‌شوند. ضبط را متوقف نکنید تا جلسه کامل ثبت شود.', 'rec');
     if (sttWanted) mtgSRStart();
     else {
+        _mtgSR.enabledThisRun = false;
+        _mtgSR.lastFail = '';
+        _mtgSR.fatal = false;
+        mtgSRNote('', '');
         mtgSetBadge('خاموش (فقط ضبط صوت)', 'off');
         mtgSetStatus('🔴 در حال ضبط پیوستهٔ صدا… تبدیل آنی به متن خاموش است؛ متن را می‌توانید دستی وارد کنید.', 'rec');
     }
@@ -54886,12 +54974,33 @@ async function mtgFinalizeStoppedAudio() {
         if (savedMeta && pending.epoch === _mtgFormEpoch) {
             _mtgSessionId = savedMeta.id;
             _mtgLastDuration = savedMeta.durationSec || pending.durationSec || 0;
+            const hasTranscript = !!(pending.transcript && String(pending.transcript).trim());
+            // 🔧 v289.143: متن واقعی ذخیره‌شده گزارش می‌شود و علت خالی‌بودن متن خودکار پنهان نمی‌شود
             if (audioBlob) {
-                mtgSetStatus('✅ جلسه ذخیره شد: صوت (' + mtgFormatBytes(audioBlob.size) + ') و متن در آرشیو نگهداری شد. اکنون می‌توانید متن نهایی را ویرایش و به PDF تبدیل کنید.', 'ok');
+                mtgSetStatus('✅ جلسه ذخیره شد: صوت (' + mtgFormatBytes(audioBlob.size) + ')' + (hasTranscript ? ' و متن' : '') + ' در آرشیو نگهداری شد. اکنون می‌توانید متن نهایی را ویرایش و به PDF تبدیل کنید.', 'ok');
             } else {
                 mtgSetStatus('⚠️ متن جلسه ذخیره شد، اما فایل صوتی خالی بود (ممکن است میکروفون در دسترس نبوده یا ضبط بسیار کوتاه بوده باشد).', 'warn');
             }
-            mtgSetBadge('تشخیص صوت: غیرفعال', 'off');
+            if (_mtgSR.enabledThisRun) {
+                if (_mtgSR.fatal && _mtgSR.lastFail) {
+                    mtgSetBadge('تشخیص صوت: متوقف شد ⚠️', 'err');
+                    mtgSRNote('⚠️ ' + _mtgSR.lastFail + ' (ضبط صوت سالم است.)', 'err');
+                } else if (!hasTranscript && _mtgSR.lastFail) {
+                    mtgSetBadge('تشخیص صوت: بدون نتیجه ⚠️', 'warn');
+                    mtgSRNote('⚠️ ' + _mtgSR.lastFail + ' (ضبط صوت سالم است.)', 'warn');
+                } else if (!hasTranscript && !_mtgSR.gotResult) {
+                    mtgSetBadge('تشخیص صوت: بدون متن', 'warn');
+                    mtgSRNote('⚠️ تشخیص صوت در این جلسه متنی تولید نکرد. اگر صدای اتاق واضح بود، اتصال به سرویس تشخیص صوت (اینترنت/VPN) و به‌روزبودن Chrome/Edge را بررسی کنید و دوباره امتحان کنید. ضبط صوت سالم ذخیره شده است.', 'warn');
+                } else {
+                    mtgSetBadge('تشخیص صوت: پایان یافت', 'off');
+                    mtgSRNote('', '');
+                }
+                if (!hasTranscript) {
+                    try { const cur = mtgEl('mtgStatus'); if (cur) cur.textContent += ' ⚠️ متن خودکاری نوشته نشد؛ جزئیات در کادر زیر گزینهٔ تبدیل آنی آمده است.'; } catch (e) {}
+                }
+            } else {
+                mtgSetBadge('تشخیص صوت: غیرفعال', 'off');
+            }
         }
     } else {
         mtgStopTracks();
@@ -54912,16 +55021,56 @@ function mtgPersistDone(meta, pending) {
 }
 
 // ─── تشخیص پیوستهٔ صوت (Web Speech API) با راه‌اندازی مجدد خودکار ─────
+// 🔧 v289.143 (رفع باگ «در لحظه هیچ چیز تایپ نمی‌کند» روی گوشی):
+//   ریشه: در v289.142 تشخیص صوت بدون ترک صوتی (rec.start()) اجرا می‌شد و هم‌زمان با
+//   getUserMedia/MediaRecorder میکروفون را جداگانه باز می‌کرد؛ در Android/Chrome این
+//   هم‌زمانی باعث abort خاموش/audio-capture و متن خالی می‌شد. از Chrome 135+ متد
+//   SpeechRecognition.start(audioTrack) ترک صوتی را می‌پذیرد؛ حالا همان ترک زندهٔ ضبط
+//   (خروجی بهره/فشرده‌ساز یا استریم خام) به تشخیص داده می‌شود تا میکروفون دوم باز نشود.
+//   در مرورگرهای قدیمی‌تر که آرگومان را نمی‌پذیرند، rec.start() بدون آرگومان تلاش می‌شود
+//   و علت واقعی خطا در #mtgSttNote و نشان وضعیت نگه داشته می‌شود (پنهان نمی‌شود).
 function mtgSRSupported() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
 function mtgSRDetach(rec) {
     try { rec.onstart = null; rec.onresult = null; rec.onerror = null; rec.onend = null; rec.onspeechstart = null; rec.onspeechend = null; rec.onsoundstart = null; rec.onaudiostart = null; rec.onnomatch = null; } catch (e) {}
 }
+// ترک صوتی زندهٔ همین ضبط (اولویت: خروجی بهره/فشرده‌ساز که در حال ضبط است؛ سپس استریم خام)
+function mtgSRTrack() {
+    try {
+        if (_mtgRecStream && _mtgRecStream.getAudioTracks) {
+            const ts = _mtgRecStream.getAudioTracks();
+            for (let i = 0; i < ts.length; i++) {
+                if (ts[i] && ts[i].readyState === 'live' && ts[i].enabled !== false) return ts[i];
+            }
+        }
+    } catch (e) {}
+    try {
+        if (_mtgRawStream && _mtgRawStream.getAudioTracks) {
+            const ts = _mtgRawStream.getAudioTracks();
+            for (let i = 0; i < ts.length; i++) {
+                if (ts[i] && ts[i].readyState === 'live' && ts[i].enabled !== false) return ts[i];
+            }
+        }
+    } catch (e) {}
+    return null;
+}
 function mtgSRStart() {
     if (_mtgSR.active) return;
+    _mtgSR.enabledThisRun = true;
+    _mtgSR.lastFail = '';
+    _mtgSR.failCode = '';
+    _mtgSR.gotResult = false;
+    _mtgSR.captureFails = 0;
+    _mtgSR.trackMode = '';
+    _mtgSR.cycles = 0;
+    _mtgSR.noTrackArg = false;
     const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Ctor) {
         _mtgSR.active = false;
+        _mtgSR.fatal = true;
+        _mtgSR.lastFail = 'تشخیص خودکار صوت در این مرورگر پشتیبانی نمی‌شود؛ ضبط صوت ادامه دارد و متن را می‌توانید دستی وارد کنید.';
+        _mtgSR.failCode = 'unsupported';
         mtgSetBadge('در این مرورگر پشتیبانی نمی‌شود', 'warn');
+        mtgSRNote('⚠️ ' + _mtgSR.lastFail, 'warn');
         mtgSetStatus('🔴 ضبط صوت ادامه دارد؛ اما تشخیص خودکار صوت در این مرورگر پشتیبانی نمی‌شود. متن را می‌توانید دستی وارد کنید.', 'rec');
         return;
     }
@@ -54934,6 +55083,7 @@ function mtgSRStart() {
     _mtgSR.token++;
     if (_mtgSR.watchdog) clearInterval(_mtgSR.watchdog);
     _mtgSR.watchdog = setInterval(mtgSRWatchdog, 5000);
+    mtgSRNote('', '');
     mtgSetBadge('در حال شنیدن…', 'on');
     mtgSRLaunch();
 }
@@ -54949,7 +55099,7 @@ function mtgSRQueueRestart(delay) {
 function mtgSRLaunch() {
     if (!_mtgSR.active || _mtgSR.fatal || _mtgRecState !== 'recording') return;
     const Ctor = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!Ctor) { mtgSRFail('تشخیص صوت در این مرورگر پشتیبانی نمی‌شود.'); return; }
+    if (!Ctor) { mtgSRFail('تشخیص صوت در این مرورگر پشتیبانی نمی‌شود.', 'unsupported'); return; }
     // اگر نمونهٔ قبلی مانده، کاملاً جدا و متوقف شود تا شنوندهٔ همپوشان ایجاد نشود
     if (_mtgSR.rec) {
         const old = _mtgSR.rec;
@@ -54958,7 +55108,7 @@ function mtgSRLaunch() {
         try { old.abort(); } catch (e) {}
     }
     let rec = null;
-    try { rec = new Ctor(); } catch (e) { mtgSRFail('ساخت تشخیص‌دهندهٔ صوت ناموفق بود.'); return; }
+    try { rec = new Ctor(); } catch (e) { mtgSRFail('ساخت تشخیص‌دهندهٔ صوت ناموفق بود.', 'ctor'); return; }
     rec.lang = 'fa-IR';
     rec.continuous = true;
     rec.interimResults = true;
@@ -54967,6 +55117,7 @@ function mtgSRLaunch() {
     _mtgSR.rec = rec;
     _mtgSR.cycleStart = Date.now();
     _mtgSR.lastEventAt = Date.now();
+    _mtgSR.cycles++;
     rec.onstart = function () {
         if (token !== _mtgSR.token) return;
         _mtgSR.lastEventAt = Date.now();
@@ -54974,14 +55125,21 @@ function mtgSRLaunch() {
     };
     rec.onaudiostart = function () { if (token === _mtgSR.token) _mtgSR.lastEventAt = Date.now(); };
     rec.onsoundstart = function () { if (token === _mtgSR.token) _mtgSR.lastEventAt = Date.now(); };
-    rec.onspeechstart = function () { if (token === _mtgSR.token) _mtgSR.lastEventAt = Date.now(); };
+    rec.onspeechstart = function () {
+        if (token !== _mtgSR.token) return;
+        _mtgSR.lastEventAt = Date.now();
+        // اگر سرور تشخیص به صدای ضبط‌شده پاسخ داد، هشدار قبلی شبکه/میکروفون منقضی است
+        _mtgSR.captureFails = 0;
+    };
     rec.onspeechend = function () { if (token === _mtgSR.token) _mtgSR.lastEventAt = Date.now(); };
     rec.onnomatch = function () { if (token === _mtgSR.token) _mtgSR.lastEventAt = Date.now(); };
     rec.onresult = function (ev) {
         if (token !== _mtgSR.token || _mtgRecState !== 'recording') return;
         _mtgSR.lastEventAt = Date.now();
         _mtgSR.netFails = 0;
+        _mtgSR.captureFails = 0;
         let interim = '';
+        let gotText = false;
         try {
             const res = ev.results || [];
             const start = (typeof ev.resultIndex === 'number') ? ev.resultIndex : 0;
@@ -54989,10 +55147,17 @@ function mtgSRLaunch() {
                 const r = res[i];
                 if (!r) continue;
                 const t = (r[0] && r[0].transcript) ? String(r[0].transcript) : '';
+                if (t.trim()) gotText = true;
                 if (r.isFinal) mtgAppendFinal(t);
                 else interim += t + ' ';
             }
         } catch (e) {}
+        if (gotText) {
+            _mtgSR.gotResult = true;
+            _mtgSR.lastFail = '';
+            _mtgSR.failCode = '';
+            mtgSRNote('', '');
+        }
         _mtgSR.interim = interim.trim();
         mtgShowInterim(_mtgSR.interim);
         if (_mtgSR.interim) mtgSetBadge('در حال شنیدن و نوشتن…', 'on');
@@ -55003,15 +55168,28 @@ function mtgSRLaunch() {
         _mtgSR.lastEventAt = Date.now();
         const code = (ev && ev.error) ? String(ev.error) : '';
         if (code === 'not-allowed' || code === 'service-not-allowed') {
-            mtgSRFail('اجازهٔ تشخیص صوت داده نشد یا سرویس تشخیص در دسترس نیست؛ ضبط صوت ادامه دارد.');
+            mtgSRFail('اجازهٔ تشخیص صوت داده نشد یا سرویس تشخیص در دسترس نیست؛ ضبط صوت ادامه دارد. اگر VPN/فیلترشکن فعال است اتصال به سرویس تشخیص را بررسی کنید یا Chrome/Edge را به‌روز کنید.', code);
         } else if (code === 'audio-capture') {
-            mtgSRFail('میکروفون برای تشخیص صوت در دسترس نیست؛ ضبط صوت ادامه دارد.');
+            _mtgSR.captureFails = (_mtgSR.captureFails || 0) + 1;
+            if (_mtgSR.captureFails <= 2) {
+                // دو تلاش اول: شاید ترک تازه/چرخهٔ تازه مشکل را حل کند
+                _mtgSR.backoff = 350;
+                _mtgSR.lastFail = 'میکروفون برای تشخیص صوت در دسترس نیست؛ در حال تلاش دوباره…';
+                _mtgSR.failCode = code;
+                mtgSetBadge('تلاش دوباره برای تشخیص…', 'warn');
+                mtgSRNote('⚠️ ' + _mtgSR.lastFail + ' ضبط صوت ادامه دارد.', 'warn');
+            } else {
+                mtgSRFail('میکروفون برای تشخیص صوت در دسترس نیست (احتمالاً مرورگر اجازهٔ هم‌زمانی ضبط و تشخیص را نداد یا نسخهٔ مرورگر قدیمی است)؛ ضبط صوت ادامه دارد. Chrome/Edge جدید را امتحان کنید.', code);
+            }
         } else if (code === 'network') {
             _mtgSR.netFails = (_mtgSR.netFails || 0) + 1;
             _mtgSR.backoff = Math.min(5000, 400 * _mtgSR.netFails);
+            _mtgSR.lastFail = 'خطای شبکه در تشخیص صوت (دسترسی به سرویس تشخیص برقرار نشد)؛ در حال تلاش دوباره…';
+            _mtgSR.failCode = code;
             mtgSetBadge('خطای شبکه؛ تلاش دوباره…', 'warn');
+            mtgSRNote('⚠️ ' + _mtgSR.lastFail + ' ضبط صوت ادامه دارد.', 'warn');
         } else if (code === 'language-not-supported') {
-            mtgSRFail('زبان فارسی برای تشخیص صوت در این مرورگر پشتیبانی نمی‌شود؛ ضبط صوت ادامه دارد.');
+            mtgSRFail('زبان فارسی برای تشخیص صوت در این مرورگر پشتیبانی نمی‌شود؛ ضبط صوت ادامه دارد.', code);
         } else if (code === 'no-speech' || code === 'aborted' || code === 'bad-grammar') {
             // غیرمرگبار؛ با onend چرخهٔ تازه شروع می‌شود
         } else {
@@ -55025,7 +55203,7 @@ function mtgSRLaunch() {
         if (_mtgSR.active && !_mtgSR.fatal && _mtgRecState === 'recording') {
             const d = _mtgSR.backoff || 180;
             _mtgSR.backoff = 0;
-            if (!navigator.onLine && navigator.onLine === false) {
+            if (navigator.onLine === false) {
                 mtgSetBadge('اینترنت قطع است؛ تشخیص صوت در انتظار اتصال…', 'warn');
                 mtgSRQueueRestart(1500);
             } else {
@@ -55034,7 +55212,25 @@ function mtgSRLaunch() {
         }
     };
     try {
-        rec.start();
+        const trk = _mtgSR.noTrackArg ? null : mtgSRTrack();
+        try {
+            // 🔧 v289.143: مسیر اصلی — همان ترک در حال ضبط به تشخیص داده می‌شود (بدون باز کردن میکروفون دوم)
+            if (trk) rec.start(trk);
+            else rec.start();
+            _mtgSR.trackMode = trk ? 'track' : 'mic';
+        } catch (eStart) {
+            if (trk && eStart && (eStart.name === 'TypeError' || /argument|parameter|overload/i.test(String(eStart.message || '')))) {
+                // مرورگر آرگومان ترک را نپذیرفت؛ برای چرخه‌های بعد مثل قبل بدون آرگومان تلاش کن
+                _mtgSR.noTrackArg = true;
+                _mtgSR.trackMode = 'mic';
+                if (_mtgSR.rec === rec) _mtgSR.rec = null;
+                mtgSRDetach(rec);
+                try { rec.abort(); } catch (e0) {}
+                mtgSRQueueRestart(250);
+                return;
+            }
+            throw eStart;
+        }
     } catch (e) {
         if (_mtgSR.rec === rec) _mtgSR.rec = null;
         mtgSRDetach(rec);
@@ -55062,9 +55258,11 @@ function mtgSRWatchdog() {
         mtgSRQueueRestart(100);
     }
 }
-function mtgSRFail(msg) {
+function mtgSRFail(msg, code) {
     _mtgSR.fatal = true;
     _mtgSR.active = false;
+    _mtgSR.lastFail = msg || 'خطای تشخیص صوت';
+    _mtgSR.failCode = code || 'fatal';
     if (_mtgSR.watchdog) { clearInterval(_mtgSR.watchdog); _mtgSR.watchdog = null; }
     if (_mtgSR.restartTimer) { clearTimeout(_mtgSR.restartTimer); _mtgSR.restartTimer = null; }
     const rec = _mtgSR.rec;
@@ -55073,7 +55271,8 @@ function mtgSRFail(msg) {
     _mtgSR.token++;
     _mtgSR.interim = '';
     mtgShowInterim('');
-    mtgSetBadge('متوقف شد', 'err');
+    mtgSetBadge('تشخیص صوت: متوقف شد ⚠️', 'err');
+    mtgSRNote('⚠️ ' + _mtgSR.lastFail, 'err');
     if (msg) { try { showToast(msg); } catch (e) {} }
 }
 function mtgSRStop() {
