@@ -15024,6 +15024,37 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی میزبان وب
 //   بارگذاری شوند (deployهای قبلی news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.149-2027-01-01 (الزام کاربر: «از این مدل در جاهای دیگر برنامه که تبدیل صوت به متن داریم و فقط از موتور آنلاین گوگل استفاده می‌شد استفاده کن» — موتور محلی آفلاین TinyASR در همهٔ میکروفون‌های تبدیل صوت به متن)
+// ۱) مشکل: تا v289.148 موتور محلی TinyASR فقط در پنل «ضبط جلسه» به کار می‌رفت و چهار میکروفون دیگر
+//   برنامه (ضبط تسک/یادآور، یادداشت‌ها، شرح سند حسابداری و متن رکورد حسابداری) همچنان فقط از
+//   Web Speech API مرورگر (سرویس آنلاین گوگل) استفاده می‌کردند؛ بدون اینترنت کار نمی‌کردند و با
+//   خطای network قطع می‌شدند.
+// ۲) راه‌حل: موتور مشترک «locStt» اضافه شد که همان کارگر/مدل و همان حافظهٔ دائمی IndexedDB پنل جلسه
+//   (yadavar_tinyasr_db، دارایی‌های تأییدشده با اندازه/sha256) را به کار می‌گیرد، میکروفون را با
+//   getUserMedia باز می‌کند، صدا را با AudioWorklet (یا ScriptProcessor جایگزین) به ۱۶kHz تک‌کاناله
+//   می‌آورد، در قطعه‌های ۳٫۶ تا ۶٫۵ ثانیه‌ای با برش در سکوت می‌بُرد، در صف می‌گذارد و در کارگر مشترک
+//   به متن تبدیل می‌کند؛ اگر کاربر در حین شنیدن دستی تایپ/ویرایش کند متن او حفظ می‌شود و تبدیل
+//   اعداد/شماره موبایل (addNumericAfterWords) مثل قبل روی عبارت تازه اعمال می‌شود.
+// ۳) میکروفون‌های مهاجرت‌کرده: (الف) ضبط تسک/یادآور در فرم یادآور (startRecording/stopRecording) با
+//   نمایش وضعیت «آماده‌سازی/در حال شنیدن/در حال تبدیل» در #interimText؛ (ب) میکروفون صفحهٔ یادداشت
+//   (toggleNotesRecording) با انتظار برای اتمام تبدیل آخرین بخش‌های صف پیش از نهایی‌سازی متن و ذخیره،
+//   تا جملهٔ پایانی گم نشود؛ (پ) میکروفون شرح سند حسابداری (accDocStartRec/accDocStopRec)؛
+//   (ت) میکروفون متن رکورد حسابداری (accRecStartRec/accRecStopRec). همه در حالت آنلاین و آفلاین،
+//   پس از نخستین بارگذاری/ذخیرهٔ مدل، بدون اینترنت کار می‌کنند و دکمه/متن‌های راهنما صادقانه به
+//   موتور محلی TinyASR (آفلاین) اشاره می‌کنند.
+// ۴) Fallback: اگر مرورگر AudioContext/Worker/WASM/DecompressionStream یا getUserMedia نداشته باشد،
+//   همان مسیر قبلی Web Speech API (گوگل، نیازمند اینترنت) بدون تغییر حفظ شده است؛ متغیرهای تست
+//   G1/G2 که mtgLocalSupported را false می‌کنند همچنان مسیر Web Speech را می‌بینند. خطای میکروفون
+//   (اجازه/نبود دستگاه) با پیام فارسی روشن و توقف تمیز UI گزارش می‌شود؛ پیام‌های کارگر هم به نشست
+//   محلی عمومی (onWorker) مسیر داده می‌شوند بدون تغییر در منطق جلسه.
+// ۵) سرویس‌ورکر: CACHE_NAME → yadavar-cache-v289149؛ APP_SHELL همچنان فقط leaflet، عبور هم‌مبدأ
+//   /vendor/ و پاک‌سازی کش‌ها دست‌نخورده؛ IDB_VERSION=2 در sw.js و 3 در HTML، yadavar_db/
+//   yadavar_meeting_db/yadavar_tinyasr_db و vendor/tinyasr/stt-worker.js دست‌نخورده‌اند.
+// ۶) بدون تغییر در Edge Functionها/SQL/manifest.json (۱۲۹۹ بایت) و قابلیت‌های v289.131..v289.148؛
+//   نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی میزبان وب بارگذاری
+//   شوند (deployهای معلق news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
+// ════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.148-2027-01-01 (الزام کاربر: «من ذخیره سازی دایمی میخواهم و آفلاین» — ذخیرهٔ دائمی و آفلاین موتور TinyASR)
 // ۱) مشکل: تا v289.147 دارایی‌های TinyASR (~۳۲MB) فقط در RAM همان Worker و کش HTTP مرورگر بودند؛ سرویس‌ورکر طبق
 //   قاعدهٔ ۳۱ درخواست‌های /vendor/ را عبور می‌دهد و کش نمی‌کند، پس پس از بستن تب/کشتن مرورگر یا reload بدون اینترنت،
@@ -15201,7 +15232,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   vendor/ (whisper و mediabunny.min.js) هم باید روی میزبان وب بارگذاری شود (deployهای معلق
 //   news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.148-2027-01-01-tinyasr-offline-cache';
+const APP_VERSION = 'v289.149-2027-01-01-tinyasr-all-stt';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -18319,11 +18350,15 @@ let taskRecActive = false;
 let taskRecAccum = '';
 let taskRecIndices = null;
 let taskRecObj = null;
+let taskLocSess = null;   // 🔧 v289.149: نشست موتور محلی TinyASR برای ضبط تسک
+let taskLocGen = 0;       // 🔧 v289.149: نسل نشست محلی تسک (جلوگیری از نوشتن نتیجهٔ کهنه در فرم جدید)
 let taskLastInterim = '';   // 🔧 v243: آخرین interim برای تعهد در onend
 let taskRecLastWritten = null;   // 🔧 R (v265): آخرین نوشتار موتور — برای تشخیص تایپ دستی کاربر
 
 function isSpeechSupported() {
-    return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+    // 🔧 v289.149: موتور محلی TinyASR (آفلاین) هم پشتیبانی‌شده محسوب می‌شود
+    return !!(window.SpeechRecognition || window.webkitSpeechRecognition) ||
+        (typeof locSttSupported === 'function' && locSttSupported());
 }
 
 // ════════════════════════════════════════════════════════════════════
@@ -18509,8 +18544,10 @@ function startRecording() {
         showToast('مرورگر شما از تبدیل صوت به متن پشتیبانی نمی‌کند. لطفاً از Chrome یا Edge استفاده کنید.');
         return;
     }
-    // 🔧 v166: اگر آفلاین است → فرم تایپ دستی نمایش بده (رفتار ثابت)
-    if (!navigator.onLine) {
+    // 🔧 v289.149: موتور محلی TinyASR اولویت دارد و آفلاین کار می‌کند؛ فقط اگر موتور محلی پشتیبانی نشود
+    // رفتار قدیمی «آفلاین = تایپ دستی» اجرا می‌شود.
+    const locOk = (typeof locSttSupported === 'function' && locSttSupported());
+    if (!navigator.onLine && !locOk) {
         document.getElementById('modalOverlay').classList.add('active');
         document.getElementById('formSection').style.display = 'block';
         const isEditing = !!editTaskId;
@@ -18521,7 +18558,7 @@ function startRecording() {
         document.getElementById('saveBtn').style.display = '';
         if (!document.getElementById('itemDeadline').value) setQuickDeadline(1);
         else updateDeadlineDisplay(document.getElementById('itemDeadline').value);
-        showToast('اینترنت در دسترس نیست. ضبط صوت کار نمی‌کند. متن را تایپ کنید.');
+        showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم در این مرورگر پشتیبانی نمی‌شود. متن را تایپ کنید.');
         setTimeout(() => document.getElementById('itemText').focus(), 100);
         return;
     }
@@ -18541,7 +18578,58 @@ function startRecording() {
     document.getElementById('addBtn').classList.add('recording');
     const fab2 = document.getElementById('floatingAddBtn');
     if (fab2) fab2.classList.add('recording');
-    // 🔧 v244 (BA-155): نمونهٔ تازه + watchdog
+    // 🔧 v289.149: مسیر اصلی — موتور محلی TinyASR داخل مرورگر (آفلاین، حافظهٔ دائمی IndexedDB)
+    const myTaskLocGen = ++taskLocGen;
+    if (locOk) {
+        if (taskRecWatchdogTimer) { clearInterval(taskRecWatchdogTimer); taskRecWatchdogTimer = null; }
+        taskRecObj = null;
+        if (hintEl) hintEl.textContent = '⏳ آماده‌سازی موتور محلی TinyASR…';
+        taskLocSess = locSttStart({
+            id: 'task', lang: 'fa',
+            onReady: function () {
+                if (myTaskLocGen !== taskLocGen) return;
+                const h = document.getElementById('interimText');
+                if (h && isRecording) h.textContent = 'در حال شنیدن (محلی)…';
+            },
+            onProgress: function (pct) {
+                if (myTaskLocGen !== taskLocGen) return;
+                const h = document.getElementById('interimText');
+                if (h && isRecording) h.textContent = '⏳ آماده‌سازی موتور محلی TinyASR… ' + toPersianDigits(pct) + '٪';
+            },
+            onInterim: function (t) {
+                if (myTaskLocGen !== taskLocGen) return;
+                const h = document.getElementById('interimText');
+                if (h && isRecording) h.textContent = t || 'در حال شنیدن (محلی)…';
+            },
+            onFinal: function (text) {
+                if (myTaskLocGen !== taskLocGen) return;
+                locSttAppendField({
+                    fieldId: 'itemText',
+                    getAccum: function () { return taskRecAccum; },
+                    setAccum: function (v) { taskRecAccum = v; },
+                    getLastWritten: function () { return taskRecLastWritten; },
+                    setLastWritten: function (v) { taskRecLastWritten = v; }
+                }, text);
+                const h = document.getElementById('interimText');
+                if (h && isRecording) h.textContent = 'در حال شنیدن (محلی)…';
+            },
+            onFail: function (msg) {
+                if (myTaskLocGen !== taskLocGen) return;
+                taskLocSess = null;
+                if (isRecording) { try { stopRecording(); } catch (e) {} }
+                try { showToast('⚠️ ' + msg); } catch (e) {}
+            }
+        });
+        if (!taskLocSess) {
+            // سازگاری: اگر ساخت نشست محلی ممکن نشد و مرورگر Web Speech دارد، مسیر قبلی
+            taskRecObj = buildTaskSR();
+            taskRecLastEventAt = Date.now();
+            if (!taskRecWatchdogTimer) taskRecWatchdogTimer = setInterval(taskRecWatchdog, 5000);
+            taskSafeStart(0);
+        }
+        return;
+    }
+    // 🔧 v244 (BA-155): نمونهٔ تازه + watchdog (مسیر جایگزین Web Speech وقتی موتور محلی پشتیبانی نشود)
     taskRecObj = buildTaskSR();
     taskRecLastEventAt = Date.now();
     if (!taskRecWatchdogTimer) taskRecWatchdogTimer = setInterval(taskRecWatchdog, 5000);
@@ -18560,6 +18648,11 @@ function stopRecording() {
     if (micBtnStop) { micBtnStop.classList.remove('recording'); micBtnStop.textContent = '🎤'; micBtnStop.title = 'ضبط صوت'; }
     const hintStop = document.getElementById('interimText');
     if (hintStop) hintStop.style.display = 'none';
+    // 🔧 v289.149: بستن شیر میکروفون موتور محلی؛ باقی‌ماندهٔ صدا و صف همچنان به متن تبدیل و به فیلد اضافه می‌شود
+    if (taskLocSess) {
+        try { locSttStop(taskLocSess); } catch (e) {}
+        taskLocSess = null;
+    }
     if (taskRecObj) {
         try { taskRecObj.stop(); } catch(e) {}
         taskRecObj = null;
@@ -20181,6 +20274,8 @@ function startAdding(prefilledDeadline, prefilledText) {
         stopRecording();
         return;
     }
+    // 🔧 v289.149: باز کردن فرم جدید؛ نتیجهٔ دیرهنگام تخلیهٔ صف نشست محلی قبلی نباید در فرم تازه درج شود
+    try { taskLocGen++; } catch (e) {}
     document.getElementById('modalOverlay').classList.add('active');
     // 🔧 قفل اسکرول body — صفحه زیر مودال حرکت نکند
     lockBodyScroll();
@@ -20255,13 +20350,15 @@ function startAdding(prefilledDeadline, prefilledText) {
     // skip می‌کرد و مستقیم فرم تایپ می‌رفت. حالا فقط navigator.onLine (مثل
     // میک اصلی) — اگر مرورگر آنلاین بگوید، ضبط خودکار شروع می‌شود حتی اگر
     // هدر چشمک بزند. اگر واقعاً آفلاین باشد، فرم تایپ نمایش داده می‌شود.
-    if (!navigator.onLine) {
+    // 🔧 v289.149: اگر موتور محلی TinyASR پشتیبانی شود، آفلاین هم ضبط خودکار شروع می‌شود
+    const _startLocOk = (typeof locSttSupported === 'function' && locSttSupported());
+    if (!navigator.onLine && !_startLocOk) {
         document.getElementById('formSection').style.display = 'block';
         // 🔧 نمایش همهٔ دکمه‌ها در حالت آفلاین (میکروفون هم دیده شود — شاید آنلاین شد)
         document.getElementById('reRecordBtn').style.display = '';
         document.getElementById('saveBtn').style.display = '';
         if (!prefilledDeadline) setQuickDeadline(1);
-        showToast('اینترنت در دسترس نیست. متن را تایپ کنید یا ضبط را امتحان کنید.');
+        showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم پشتیبانی نمی‌شود. متن را تایپ کنید یا ضبط را امتحان کنید.');
         setTimeout(() => document.getElementById('itemText').focus(), 100);
         return;
     }
@@ -21965,6 +22062,20 @@ function srStopEverything() {
     try { if (typeof isRecording !== 'undefined' && isRecording) stopRecording(); } catch(e) {}
     try { if (typeof accDocRecActive !== 'undefined' && accDocRecActive) accDocStopRec(); } catch(e) {}
     try { if (typeof accRecRecActive !== 'undefined' && accRecRecActive) accRecStopRec(); } catch(e) {}
+    // 🔧 v289.149: بستن فرم/مودال، نتیجهٔ دیرهنگام تخلیهٔ صف موتور محلی را باطل می‌کند تا متن به فرم بعدی نشت نکند
+    try { if (typeof taskLocGen !== 'undefined') taskLocGen++; } catch(e) {}
+    try { if (typeof accDocLocGen !== 'undefined') accDocLocGen++; } catch(e) {}
+    try { if (typeof accRecLocGen !== 'undefined') accRecLocGen++; } catch(e) {}
+    try {
+        if (typeof _notesLocAbortForClose === 'function' && typeof _notesLocSess !== 'undefined' &&
+            (_notesLocSess || _notesLocDrainSess || _notesLocStopping)) {
+            const _hadNotesLoc = _notesLocAbortForClose();
+            if (_hadNotesLoc) {
+                try { _notesPersistFlush(true); } catch (e) {}
+                try { _notesLocFinishStop(); } catch (e) {}
+            }
+        }
+    } catch(e) {}
     try { if (typeof _notesRecording !== 'undefined' && _notesRecording && typeof toggleNotesRecording === 'function') toggleNotesRecording(); } catch(e) {}
 }
 function closeModalByType(type) {
@@ -42743,6 +42854,7 @@ function openAccDocForm(docId) {
     const d = db.docs.find(x => x.id === docId);
     if (!d) return;
     accDocFormCtx = docId;
+    try { accDocLocGen++; } catch (e) {}   // 🔧 v289.149: نتیجهٔ دیرهنگام سند قبلی باطل شود
     document.getElementById('accDocFormTitle').textContent = 'ویرایش سند';
     document.getElementById('accDocDesc').value = d.name || '';
     const p = toJalaliParts(new Date(d.date || d.createdAt));
@@ -42813,6 +42925,8 @@ let accDocRecActive = false;
 let accDocRecAccum = '';
 let accDocRecIndices = null;
 let accDocRecObj = null;
+let accDocLocSess = null;   // 🔧 v289.149: نشست موتور محلی TinyASR برای شرح سند
+let accDocLocGen = 0;       // 🔧 v289.149: نسل نشست محلی شرح سند (جلوگیری از درج در فرم سند بعدی)
 let accDocLastInterim = '';   // 🔧 v243: آخرین interim برای تعهد در onend
 let accDocRecLastWritten = null;   // 🔧 R (v265): برای جذب تایپ دستی — مثل تسک
 
@@ -42970,8 +43084,9 @@ function accDocStartRec() {
         showToast('مرورگر شما از تبدیل صوت به متن پشتیبانی نمی‌کند. لطفاً از Chrome یا Edge استفاده کنید.');
         return;
     }
-    if (!navigator.onLine) {
-        showToast('اینترنت در دسترس نیست — شرح سند را تایپ کنید');
+    const locOk = (typeof locSttSupported === 'function' && locSttSupported());
+    if (!navigator.onLine && !locOk) {
+        showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم پشتیبانی نمی‌شود — شرح سند را تایپ کنید');
         return;
     }
     // 🔧 v244 (الزام کاربر: «هیچوقت جملات قبل را پاک نکند»): seed از متن
@@ -42980,9 +43095,45 @@ function accDocStartRec() {
     if (accDocRecAccum && !accDocRecAccum.endsWith(' ')) accDocRecAccum += ' ';
     accDocRecIndices = new Set();
     accDocRecLastWritten = null;   // 🔧 R (v265)
-    accDocRecObj = buildAccDocSR();   // 🔧 v244: نمونهٔ تازه در هر شروع
     accDocRecActive = true;
-    document.getElementById('accDocMicBtn').classList.add('recording');
+    const docBtn = document.getElementById('accDocMicBtn');
+    if (docBtn) docBtn.classList.add('recording');
+    // 🔧 v289.149: مسیر اصلی — موتور محلی TinyASR داخل مرورگر (آفلاین)
+    const myAccDocLocGen = ++accDocLocGen;
+    if (locOk) {
+        accDocRecObj = null;
+        if (accDocWatchdogTimer) { clearInterval(accDocWatchdogTimer); accDocWatchdogTimer = null; }
+        showToast('ضبط شرح سند شروع شد — موتور محلی TinyASR (آفلاین)؛ صحبت کنید (دوباره 🎤 را بزنید تا پایان)');
+        accDocLocSess = locSttStart({
+            id: 'accDoc', lang: 'fa',
+            onReady: function () { if (myAccDocLocGen !== accDocLocGen) return; const b = document.getElementById('accDocMicBtn'); if (b && accDocRecActive) b.title = 'در حال شنیدن (محلی)…'; },
+            onProgress: function (pct) { if (myAccDocLocGen !== accDocLocGen) return; const b = document.getElementById('accDocMicBtn'); if (b && accDocRecActive) b.title = '⏳ آماده‌سازی موتور محلی TinyASR… ' + toPersianDigits(pct) + '٪'; },
+            onFinal: function (text) {
+                if (myAccDocLocGen !== accDocLocGen) return;
+                locSttAppendField({
+                    fieldId: 'accDocDesc',
+                    getAccum: function () { return accDocRecAccum; },
+                    setAccum: function (v) { accDocRecAccum = v; },
+                    getLastWritten: function () { return accDocRecLastWritten; },
+                    setLastWritten: function (v) { accDocRecLastWritten = v; }
+                }, text);
+            },
+            onFail: function (msg) {
+                if (myAccDocLocGen !== accDocLocGen) return;
+                accDocLocSess = null;
+                if (accDocRecActive) { try { accDocStopRec(); } catch (e) {} }
+                try { showToast('⚠️ ' + msg); } catch (e) {}
+            }
+        });
+        if (!accDocLocSess) {
+            accDocRecObj = buildAccDocSR();
+            accDocRecLastEventAt = Date.now();
+            if (!accDocWatchdogTimer) accDocWatchdogTimer = setInterval(accDocWatchdog, 5000);
+            accDocSafeStart(0);
+        }
+        return;
+    }
+    accDocRecObj = buildAccDocSR();   // 🔧 v244: نمونهٔ تازه در هر شروع
     showToast('ضبط شرح سند شروع شد — صحبت کنید (دوباره 🎤 را بزنید تا پایان)');
     // 🔧 v244: watchdog
     accDocRecLastEventAt = Date.now();
@@ -42995,7 +43146,11 @@ function accDocStopRec() {
     // 🔧 v244: توقف watchdog
     if (accDocWatchdogTimer) { clearInterval(accDocWatchdogTimer); accDocWatchdogTimer = null; }
     const btn = document.getElementById('accDocMicBtn');
-    if (btn) btn.classList.remove('recording');
+    if (btn) { btn.classList.remove('recording'); btn.title = 'ضبط صوتی شرح سند'; }
+    if (accDocLocSess) {
+        try { locSttStop(accDocLocSess); } catch (e) {}
+        accDocLocSess = null;
+    }
     if (accDocRecObj) {
         try { accDocRecObj.stop(); } catch(e) {}
         accDocRecObj = null;
@@ -43015,6 +43170,8 @@ let accRecRecIndices = null;
 let accRecLastInterim = '';
 let accRecRecLastWritten = null;   // 🔧 R (v265): برای جذب تایپ دستی — مثل تسک   // 🔧 v243: آخرین interim برای تعهد در onend
 let accRecRecObj = null;
+let accRecLocSess = null;   // 🔧 v289.149: نشست موتور محلی TinyASR برای متن رکورد
+let accRecLocGen = 0;       // 🔧 v289.149: نسل نشست محلی متن رکورد (جلوگیری از درج در فرم رکورد بعدی)
 
 function accRecToggleMic() {
     if (accRecRecActive) accRecStopRec();
@@ -43156,18 +43313,54 @@ function accRecStartRec() {
         showToast('مرورگر شما از تبدیل صوت به متن پشتیبانی نمی‌کند. لطفاً از Chrome یا Edge استفاده کنید.');
         return;
     }
-    if (!navigator.onLine) {
-        showToast('اینترنت در دسترس نیست — متن رکورد را تایپ کنید');
+    const locOk = (typeof locSttSupported === 'function' && locSttSupported());
+    if (!navigator.onLine && !locOk) {
+        showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم پشتیبانی نمی‌شود — متن رکورد را تایپ کنید');
         return;
     }
     accRecRecAccum = document.getElementById('accRecText').value || '';
     if (accRecRecAccum && !accRecRecAccum.endsWith(' ')) accRecRecAccum += ' ';
     accRecRecIndices = new Set();
     accRecRecLastWritten = null;   // 🔧 R (v265)
-    accRecRecObj = buildAccRecSR();   // 🔧 v244: نمونهٔ تازه در هر شروع
     accRecRecActive = true;
     const btn = document.getElementById('accRecMicBtn');
     if (btn) btn.classList.add('recording');
+    // 🔧 v289.149: مسیر اصلی — موتور محلی TinyASR داخل مرورگر (آفلاین)
+    const myAccRecLocGen = ++accRecLocGen;
+    if (locOk) {
+        accRecRecObj = null;
+        if (accRecWatchdogTimer) { clearInterval(accRecWatchdogTimer); accRecWatchdogTimer = null; }
+        showToast('ضبط متن رکورد شروع شد — موتور محلی TinyASR (آفلاین)؛ صحبت کنید (دوباره 🎤 را بزنید تا پایان)');
+        accRecLocSess = locSttStart({
+            id: 'accRec', lang: 'fa',
+            onReady: function () { if (myAccRecLocGen !== accRecLocGen) return; const b = document.getElementById('accRecMicBtn'); if (b && accRecRecActive) b.title = 'در حال شنیدن (محلی)…'; },
+            onProgress: function (pct) { if (myAccRecLocGen !== accRecLocGen) return; const b = document.getElementById('accRecMicBtn'); if (b && accRecRecActive) b.title = '⏳ آماده‌سازی موتور محلی TinyASR… ' + toPersianDigits(pct) + '٪'; },
+            onFinal: function (text) {
+                if (myAccRecLocGen !== accRecLocGen) return;
+                locSttAppendField({
+                    fieldId: 'accRecText',
+                    getAccum: function () { return accRecRecAccum; },
+                    setAccum: function (v) { accRecRecAccum = v; },
+                    getLastWritten: function () { return accRecRecLastWritten; },
+                    setLastWritten: function (v) { accRecRecLastWritten = v; }
+                }, text);
+            },
+            onFail: function (msg) {
+                if (myAccRecLocGen !== accRecLocGen) return;
+                accRecLocSess = null;
+                if (accRecRecActive) { try { accRecStopRec(); } catch (e) {} }
+                try { showToast('⚠️ ' + msg); } catch (e) {}
+            }
+        });
+        if (!accRecLocSess) {
+            accRecRecObj = buildAccRecSR();
+            accRecRecLastEventAt = Date.now();
+            if (!accRecWatchdogTimer) accRecWatchdogTimer = setInterval(accRecWatchdog, 5000);
+            accRecSafeStart(0);
+        }
+        return;
+    }
+    accRecRecObj = buildAccRecSR();   // 🔧 v244: نمونهٔ تازه در هر شروع
     showToast('ضبط متن رکورد شروع شد — صحبت کنید (دوباره 🎤 را بزنید تا پایان)');
     // 🔧 v244: watchdog
     accRecRecLastEventAt = Date.now();
@@ -43180,7 +43373,11 @@ function accRecStopRec() {
     // 🔧 v244: توقف watchdog
     if (accRecWatchdogTimer) { clearInterval(accRecWatchdogTimer); accRecWatchdogTimer = null; }
     const btn = document.getElementById('accRecMicBtn');
-    if (btn) btn.classList.remove('recording');
+    if (btn) { btn.classList.remove('recording'); btn.title = 'ضبط صوتی متن رکورد'; }
+    if (accRecLocSess) {
+        try { locSttStop(accRecLocSess); } catch (e) {}
+        accRecLocSess = null;
+    }
     if (accRecRecObj) {
         try { accRecRecObj.stop(); } catch(e) {}
         accRecRecObj = null;
@@ -43314,6 +43511,7 @@ function accOpenRecordForm(docId, kind, groupId, recordId) {
     if (typeof accRecStopRec === 'function') {
         try { accRecStopRec(); } catch(e) {}
     }
+    try { accRecLocGen++; } catch(e) {}   // 🔧 v289.149: نتیجهٔ دیرهنگام رکورد قبلی باطل شود
     accFormCtx = { docId: docId, section: kind, groupId: groupId, recordId: recordId || null };
     const rec = recordId ? db.records.find(r => r.id === recordId) : null;
 
@@ -52600,6 +52798,11 @@ function printContactReport() {
 const NOTES_KEY = 'yadavar_notes_v1';
 let _notesRecognition = null;
 let _notesRecording = false;
+let _notesLocSess = null;       // 🔧 v289.149: نشست موتور محلی TinyASR برای یادداشت
+let _notesLocStopping = false;  // در حال پردازش باقی‌ماندهٔ صدا پس از توقف محلی
+let _notesLocStopToken = null;
+let _notesLocDrainSess = null;  // 🔧 v289.149: نشست محلی در حال تخلیهٔ صف پس از توقف
+let _notesLocGen = 0;           // 🔧 v289.149: نسل نشست محلی یادداشت (جلوگیری از درج نتیجهٔ کهنه)
 let _notesTargetGroup = null;  // 🔧 گروه فعلی یادداشت (null = یادداشت عمومی)
 
 // 🔧 ساخت کلید localStorage برای یک گروه خاص
@@ -52634,6 +52837,15 @@ function openNotes(groupId, customTitle, keepCalendar) {
     } else {
         // یادداشت از قبل باز است: لایه‌های رویش بسته و جلو آورده می‌شود
         _closeAllOverlaysSilent('notes');
+    }
+    // 🔧 v289.149: اگر یادداشت با موتور محلی در حال ضبط/تخلیه است و صفحه برای گروه دیگری باز می‌شود،
+    // ابتدا ضبط را برای گروه قبلی همگام نهایی و ذخیره کن تا متن به گروه تازه نشت نکند.
+    if (_notesLocSess || _notesLocDrainSess || _notesLocStopping) {
+        try { _notesLocAbortForClose(); } catch (e) {}
+        _notesPersistFlush(true);
+        try { _notesLocFinishStop(); } catch (e) {}
+    } else if (_notesRecording && typeof toggleNotesRecording === 'function') {
+        try { toggleNotesRecording(); } catch (e) {}
     }
     _notesPersistFlush(false);   // M (v260): فقط تایمر معلق تایپ دستی → کلید گروه قبلی
     _notesTargetGroup = groupId || null;
@@ -52692,11 +52904,19 @@ function closeNotes() {
     // 🔧 v216: idempotent — اگر یادداشت باز نیست، پاپ نزن
     const ntOv = document.getElementById('notesOverlay');
     if (!ntOv || !ntOv.classList.contains('active')) return;
-    // ذخیره یادداشت‌ها برای گروه فعلی (M v260: flush همیشه هنگام بستن — مثل قبل)
-    _notesPersistFlush(true);
-    // توقف ضبط اگر فعال است
-    if (_notesRecording) {
-        toggleNotesRecording();
+    // 🔧 v289.149: اگر ضبط محلی یادداشت فعال یا در حال تخلیهٔ صف است، ابتدا همگام متوقف/نهایی شود
+    // تا نتیجهٔ دیرهنگام پس از بستن صفحه یا تعویض گروه در محتوای اشتباه درج نشود.
+    if (_notesLocSess || _notesLocDrainSess || _notesLocStopping) {
+        try { _notesLocAbortForClose(); } catch (e) {}
+        _notesPersistFlush(true);
+        try { _notesLocFinishStop(); } catch (e) {}
+    } else {
+        // ذخیره یادداشت‌ها برای گروه فعلی (M v260: flush همیشه هنگام بستن — مثل قبل)
+        _notesPersistFlush(true);
+        // توقف ضبط اگر فعال است
+        if (_notesRecording) {
+            toggleNotesRecording();
+        }
     }
     document.getElementById('notesOverlay').classList.remove('active');
     // 🔧 v216: ورودی تاریخچهٔ یادداشت هم پاپ شود (مگر در مسیر popstate)
@@ -53040,49 +53260,94 @@ document.addEventListener('selectionchange', function() {
     }
 });
 
+// 🔧 v289.149: بستن همگام یادداشت با موتور محلی — شیر میکروفون/صف لغو، interim معلق نهایی،
+// و نسل نشست باطل می‌شود تا هیچ onFinal دیرهنگامی پس از بستن/تعویض گروه چیزی درج نکند.
+function _notesLocAbortForClose() {
+    let had = false;
+    if (_notesLocSess) { had = true; try { locSttCancel(_notesLocSess); } catch (e) {} _notesLocSess = null; }
+    if (_notesLocDrainSess) { had = true; try { locSttCancel(_notesLocDrainSess); } catch (e) {} _notesLocDrainSess = null; }
+    if (_notesLocStopping) had = true;
+    _notesLocStopping = false;
+    _notesLocStopToken = null;
+    if (had) {
+        _notesLocGen++;
+        _notesRecording = false;
+        const b = document.getElementById('notesMicBtn');
+        if (b) { b.classList.remove('recording'); b.title = 'ضبط صوت'; }
+        _notesCommitPendingInterim();
+    }
+    return had;
+}
+
+function _notesLocFinishStop() {
+    if (_notesLocDrainSess) { try { locSttCancel(_notesLocDrainSess); } catch (e) {} _notesLocDrainSess = null; }
+    _notesLocStopping = false;
+    _notesLocStopToken = null;
+    // 🔧 v234: متن در حین ضبط به‌صورت زنده در محتوا نوشته شده (مثل تیتر
+    // اسناد حسابداری). در اینجا فقط کارهای پایانی را انجام می‌دهیم:
+    // interim معلق نهایی می‌شود، persist نهایی، ریست لنگر، بازگردانی اسکرول، و Toast.
+    _notesCommitPendingInterim();   // M (v260): حرفِ ناتمامِ interim از دست نرود
+    var content = document.getElementById('notesContent');
+    var notesBody = document.querySelector('.notes-body');
+    var savedScroll = notesBody ? notesBody.scrollTop : 0;
+    if (_notesAccumulatedText.trim() && content) {
+        // 🔧 persist نهایی — متن از قبل در DOM است، فقط localStorage را هم‌گام کن.
+        _notesPersistFlush(true);
+        showToast('یادداشت ثبت شد ✓');
+    }
+    // 🔧 ریست حالت لنگر برای ضبط بعدی
+    _notesAccumulatedText = '';
+    _notesLiveMode = 'dateEnd';
+    _notesLiveAnchorBefore = null;
+    _notesLiveCursorRange = null;
+    _notesLiveFirstPhrase = true;
+    // 🔧 بازگردانی اسکرول به محل قبلی — صفحه نپرد، میکروفون همان‌جا بماند
+    if (notesBody) notesBody.scrollTop = savedScroll;
+}
+
 function toggleNotesRecording() {
     if (_notesRecording) {
         // 🔧 توقف ضبط — کل متن جمع‌آوری‌شده را بنویس
         _notesRecording = false;
-        document.getElementById('notesMicBtn').classList.remove('recording');
+        const nbtn = document.getElementById('notesMicBtn');
+        if (nbtn) { nbtn.classList.remove('recording'); nbtn.title = 'ضبط صوت'; }
+        // 🔧 v289.149: در مسیر محلی ابتدا شیر میکروفون بسته می‌شود و تا اتمام تبدیل آخرین بخش‌های صف
+        // صبر می‌کنیم تا متن پایانی از دست نرود؛ بعد ریست/ذخیرهٔ نهایی مثل قبل انجام می‌شود.
+        if (_notesLocSess) {
+            const locS = _notesLocSess;
+            _notesLocSess = null;
+            const tk = {};
+            _notesLocStopToken = tk;
+            _notesLocStopping = true;
+            _notesLocDrainSess = locS;
+            let dp = null;
+            try { dp = locSttStop(locS); } catch (e) { dp = null; }
+            Promise.resolve(dp).then(function () {
+                if (_notesLocStopToken === tk && !_notesRecording) _notesLocFinishStop();
+            }, function () {
+                if (_notesLocStopToken === tk && !_notesRecording) _notesLocFinishStop();
+            });
+            return;
+        }
         if (_notesRecognition) {
             try { _notesRecognition.stop(); } catch(e) {}
         }
-        // 🔧 v234: متن در حین ضبط به‌صورت زنده در محتوا نوشته شده (مثل تیتر
-        // اسناد حسابداری). در اینجا فقط کارهای پایانی را انجام می‌دهیم:
-        // interim معلق نهایی می‌شود، persist نهایی، ریست لنگر، بازگردانی اسکرول، و Toast.
-        _notesCommitPendingInterim();   // M (v260): حرفِ ناتمامِ interim از دست نرود
-        var content = document.getElementById('notesContent');
-        var notesBody = document.querySelector('.notes-body');
-        var savedScroll = notesBody ? notesBody.scrollTop : 0;
-        if (_notesAccumulatedText.trim() && content) {
-            // 🔧 persist نهایی — متن از قبل در DOM است، فقط localStorage را هم‌گام کن.
-            _notesPersistFlush(true);
-            showToast('یادداشت ثبت شد ✓');
-        }
-        // 🔧 ریست حالت لنگر برای ضبط بعدی
-        _notesAccumulatedText = '';
-        _notesLiveMode = 'dateEnd';
-        _notesLiveAnchorBefore = null;
-        _notesLiveCursorRange = null;
-        _notesLiveFirstPhrase = true;
-        // 🔧 بازگردانی اسکرول به محل قبلی — صفحه نپرد، میکروفون همان‌جا بماند
-        if (notesBody) notesBody.scrollTop = savedScroll;
+        _notesLocFinishStop();
         return;
     }
     // شروع ضبط
-    if (!('webkitSpeechRecognition' in window) && !('SpeechRecognition' in window)) {
+    if (!isSpeechSupported()) {
         showToast('مرورگر از تشخیص صوت پشتیبانی نمی‌کند');
         return;
     }
-    // 🔧 v223: طبق درخواست کاربر — ضبط صوت از چشمک هدر مستقل شود.
-    // قبلاً !isReachable (fetch-based) چک می‌شد که با چشمک هدر قفل می‌کرد.
-    // حالا فقط navigator.onLine (مثل میک اصلی) — اگر مرورگر آنلاین بگوید،
-    // ضبط تلاش می‌کند حتی اگر هدر چشمک بزند.
-    if (!navigator.onLine) {
-        showToast('اینترنت در دسترس نیست. ضبط کار نمی‌کند.');
+    const locOk = (typeof locSttSupported === 'function' && locSttSupported());
+    if (!navigator.onLine && !locOk) {
+        showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم پشتیبانی نمی‌شود. ضبط کار نمی‌کند.');
         return;
     }
+    // 🔧 v289.149: اگر توقف محلی قبلی هنوز در حال اتمام بود، همان را نهایی کن تا لنگر جدید سالم شروع شود
+    if (_notesLocStopping) { _notesLocFinishStop(); }
+    const myNotesLocGen = ++_notesLocGen;
     // 🔧 v180: فریز کردن موقعیت کرسر برای درج در پایان ضبط
     // اگر کرسر در محتواست، یک کپی از آن می‌گیریم تا در پایان ضبط استفاده کنیم.
     // این حتی اگر کاربر در حین ضبط جای دیگری کلیک کند، موقعیت اصلی را حفظ می‌کند.
@@ -53097,9 +53362,51 @@ function toggleNotesRecording() {
     // 🔧 v234: محاسبهٔ لنگر برای نمایش زنده (قبل از شروع سیکل تشخیص صوت).
     // اگر روز جدید است، بلوک تاریخ اینجا ساخته می‌شود و لنگر بعد از آن.
     _notesComputeLiveAnchor();
-    _notesStartRecognitionCycle();
     _notesRecording = true;
-    document.getElementById('notesMicBtn').classList.add('recording');
+    const notesBtn = document.getElementById('notesMicBtn');
+    if (notesBtn) notesBtn.classList.add('recording');
+    // 🔧 v289.149: مسیر اصلی — موتور محلی TinyASR داخل مرورگر (آفلاین)
+    if (locOk) {
+        if (notesBtn) notesBtn.title = 'ضبط صوت';
+        showToast('ضبط شروع شد — موتور محلی TinyASR (آفلاین)؛ صحبت کنید (برای پایان دوباره میکروفون را بزنید)');
+        _notesLocSess = locSttStart({
+            id: 'notes', lang: 'fa',
+            onReady: function () { if (myNotesLocGen !== _notesLocGen) return; const b = document.getElementById('notesMicBtn'); if (b && _notesRecording) b.title = 'در حال شنیدن (محلی)…'; },
+            onProgress: function (pct) { if (myNotesLocGen !== _notesLocGen) return; const b = document.getElementById('notesMicBtn'); if (b && _notesRecording) b.title = '⏳ آماده‌سازی موتور محلی TinyASR… ' + toPersianDigits(pct) + '٪'; },
+            onFinal: function (text) {
+                if (myNotesLocGen !== _notesLocGen) return;
+                if (_notesRecording || _notesLocStopping) {
+                    _notesCommitInterim(text);
+                    _notesPersistFlush(true);
+                } else {
+                    _notesAccumulatedText += text + ' ';
+                }
+            },
+            onFail: function (msg) {
+                if (myNotesLocGen !== _notesLocGen) return;
+                _notesLocSess = null;
+                const wasStopping = _notesLocStopping;
+                _notesRecording = false;
+                const b = document.getElementById('notesMicBtn');
+                if (b) { b.classList.remove('recording'); b.title = 'ضبط صوت'; }
+                if (wasStopping) {
+                    try { _notesLocFinishStop(); } catch (e) {}
+                } else if (_notesAccumulatedText.trim()) {
+                    try { _notesPersistFlush(true); } catch (e) {}
+                }
+                try { showToast('⚠️ ' + msg); } catch (e) {}
+            }
+        });
+        if (_notesLocSess) return;
+        // سازگاری: اگر نشست محلی ساخته نشد، مسیر Web Speech (اگر پشتیبانی و آنلاین باشد)
+        if (!navigator.onLine) {
+            _notesRecording = false;
+            if (notesBtn) notesBtn.classList.remove('recording');
+            showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم آماده نشد.');
+            return;
+        }
+    }
+    _notesStartRecognitionCycle();
     showToast('ضبط شروع شد — صحبت کنید (کلمات لحظه‌ای نمایش داده می‌شوند، برای پایان دوباره میکروفون را بزنید)');
 }
 
@@ -56284,6 +56591,10 @@ async function mtgOfflineSave() {
     const btn = mtgEl('mtgOfflineSaveBtn');
     if (btn) btn.disabled = true;
     try {
+        if (typeof _locSttSess !== 'undefined' && _locSttSess && (_locSttSess.active || _locSttSess.stopping)) {
+            try { showToast('هنگام ضبط در سایر بخش‌ها، ذخیرهٔ آفلاین ممکن نیست؛ ابتدا ضبط را متوقف کنید'); } catch (e) {}
+            return;
+        }
         try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
         if (_mtgRecState !== 'idle') {
             try { showToast('هنگام ضبط، ذخیرهٔ آفلاین از پیش‌بارگذاری خودکار انجام می‌شود'); } catch (e) {}
@@ -56321,7 +56632,7 @@ async function mtgOfflineSave() {
     }
 }
 async function mtgOfflineClear() {
-    if (_mtgRecState !== 'idle') {
+    if (_mtgRecState !== 'idle' || (typeof _locSttSess !== 'undefined' && _locSttSess && (_locSttSess.active || _locSttSess.stopping))) {
         try { showToast('هنگام ضبط، پاک‌کردن ذخیرهٔ آفلاین ممکن نیست'); } catch (e) {}
         return;
     }
@@ -56363,6 +56674,8 @@ async function mtgSttWorkerFromCache(id) {
 }
 function mtgSttWorkerAttach(W, w, id, viaCache) {
     W.w = w; W.model = id; W.ready = false; W.loading = true; W.booted = false; W.failed = '';
+    // 🔧 v289.149: اگر نشست جاری روی کارگر قدیمی بود (مثلاً بوت مجدد از حافظهٔ آفلاین)، ارجاعش به کارگر تازه به‌روز شود
+    if (W.currentL) W.currentL.worker = w;
     W.progressPct = 0; W.loadStartedAt = Date.now(); W.lastProgressAt = Date.now();
     W.booting = true; W.viaCache = !!viaCache;
     w.onmessage = function (ev) { mtgSttWorkerOnMessage(W, w, (ev && ev.data) || {}); };
@@ -56378,6 +56691,8 @@ function mtgSttWorkerAttach(W, w, id, viaCache) {
         }
         const msg = 'بارگذاری موتور محلی ناموفق بود' + ((ev && ev.message) ? ': ' + String(ev.message).slice(0, 100) : '');
         const L = W.currentL;
+        // 🔧 v289.149: خطای بارگذاری کارگر برای نشست‌های محلی عمومی (تسک/یادداشت/حسابداری)
+        if (L && typeof L.onWorker === 'function') { try { L.onWorker({ type: 'error', stage: 'load', message: msg }); } catch (e) {} return; }
         if (L && _mtgLocal === L) { mtgLocalFail(L, msg, { resetWorker: true }); return; }
         mtgSttWorkerReset();
         W.failed = msg;
@@ -56398,6 +56713,8 @@ function mtgSttWorkerBootCached(W, id) {
         if (W !== _mtgSttW || W.model !== id) return;
         W.booting = false; W.loading = false;
         const L = W.currentL;
+        // 🔧 v289.149: خطای بوت از حافظهٔ آفلاین برای نشست‌های محلی عمومی (تسک/یادداشت/حسابداری)
+        if (L && typeof L.onWorker === 'function') { try { L.onWorker({ type: 'error', stage: 'load', message: msg }); } catch (e) {} return; }
         if (L && _mtgLocal === L) { mtgLocalFail(L, msg, { resetWorker: true }); return; }
         mtgSttWorkerReset();
         W.failed = msg;
@@ -56466,7 +56783,8 @@ function mtgSttWorkerOnMessage(W, w, m) {
         W.lastProgressAt = Date.now();
         const tot = Number(m.total) || 0, ld = Number(m.loaded) || 0;
         if (tot > 0) W.progressPct = Math.min(99, Math.floor(ld / tot * 100));
-        if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
+        if (L && typeof L.onWorker === 'function') { try { L.onWorker(m); } catch (e) {} }
+        else if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
         else if (_mtgRecState === 'idle' && !_mtgSessionId) mtgSttPreloadUi('');
         try { mtgOfflineUiRefreshSoon(); } catch (e) {}
         return;
@@ -56476,12 +56794,15 @@ function mtgSttWorkerOnMessage(W, w, m) {
         // 🔧 v289.147: مدل واقعیِ بارگذاری‌شده (tinyasr-en-fa) در W.actualModel نگه داشته می‌شود
         if (m.model) W.actualModel = String(m.model);
         W.progressPct = 100;
-        if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
+        if (L && typeof L.onWorker === 'function') { try { L.onWorker(m); } catch (e) {} }
+        else if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
         else if (_mtgRecState === 'idle' && !_mtgSessionId) mtgSttPreloadUi('');
         try { Promise.resolve(mtgOfflineUiRefresh()).catch(function () {}); } catch (e) {}
         return;
     }
     if (m.type === 'error' && m.stage === 'load') {
+        // 🔧 v289.149: نشست‌های محلی عمومی خطای بارگذاری را خودشان مدیریت می‌کنند
+        if (L && typeof L.onWorker === 'function') { try { L.onWorker(m); } catch (e) {} return; }
         const msg = 'بارگذاری موتور محلی ناموفق بود' + (m.message ? ': ' + String(m.message).slice(0, 120) : '');
         mtgSttWorkerReset();
         W.failed = msg;
@@ -56499,7 +56820,8 @@ function mtgSttWorkerOnMessage(W, w, m) {
         }
         return;
     }
-    if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
+    if (L && typeof L.onWorker === 'function') { try { L.onWorker(m); } catch (e) {} }
+    else if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
 }
 function mtgSttPreloadTick() {
     const W = _mtgSttW;
@@ -57017,6 +57339,467 @@ function mtgLocalDrain(maxMs) {
         }, maxMs);
         p.then(fin, fin);
     });
+}
+
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.149: موتور مشترک تشخیص گفتار محلی TinyASR برای همهٔ میکروفون‌های برنامه
+// (تسک، یادداشت، شرح سند و متن رکورد حسابداری) — همان کارگر/مدل و همان حافظهٔ دائمی
+// IndexedDB پنل جلسه (yadavar_tinyasr_db) را به کار می‌گیرد؛ میکروفون را با getUserMedia
+// باز می‌کند، صدا را با AudioWorklet/ ScriptProcessor به ۱۶kHz می‌آورد، قطعه‌بندی می‌کند و
+// در کارگر مشترک به متن تبدیل می‌کند. پیام‌های کارگر از طریق onWorker به نشست می‌رسند.
+// ════════════════════════════════════════════════════════════════════
+let _locSttSess = null;
+let _locSttSeqGlobal = 0;
+function locSttSupported() {
+    try {
+        return mtgLocalSupported() && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
+    } catch (e) { return false; }
+}
+function locSttErrText(err) {
+    const n = (err && err.name) || '';
+    if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError') return 'اجازهٔ دسترسی به میکروفون داده نشد. از تنظیمات مرورگر اجازه دهید و دوباره تلاش کنید.';
+    if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return 'میکروفونی روی دستگاه پیدا نشد.';
+    if (n === 'NotReadableError' || n === 'TrackStartError') return 'میکروفون در اختیار برنامهٔ دیگری است یا قابل خواندن نیست.';
+    if (n === 'OverconstrainedError') return 'تنظیمات میکروفون با دستگاه سازگار نیست.';
+    return 'خطا در شروع ضبط میکروفون: ' + ((err && err.message) || n || 'ناشناخته');
+}
+function locSttStart(opts) {
+    if (!locSttSupported()) return null;
+    if (_locSttSess) { try { locSttCancel(_locSttSess); } catch (e) {} }
+    const model = mtgLocalPickModel();
+    const L = {
+        __isLocStt: true, kind: 'loc', opts: opts || {}, token: ++_locSttSeqGlobal, lang: ((opts && opts.lang) === 'en') ? 'en' : 'fa',
+        model: model, active: true, stopping: false, ready: false, failed: false, cancelled: false,
+        drainDone: false, drainPromise: null, drainResolve: null, drainTimer: null,
+        worker: null, ctx: null, inputRate: 16000, source: null, node: null, legacy: null, stream: null,
+        tapClosed: false, lastTapErr: '', tapSwitched: false, onBlock: null,
+        pcmBlocks: 0, pcmSamples: 0, lastPcmAt: 0,
+        resampPos: 0, resampPrev: 0, resampHas: false,
+        buf: new Float32Array(16000 * 8), bufLen: 0,
+        queue: [], busy: false, curId: 0, curDur: 0, seq: 0, dropped: 0,
+        prog: {}, progressPct: 0, lastText: '', runErrors: 0, produced: 0,
+        watchdog: null, startedAt: Date.now(), warnedSlow: false, micStarted: false
+    };
+    // شناسهٔ اجرای یکتا بین نشست‌ها تا نتیجهٔ دیرهنگام نشست قبلی با نشست جدید قاطی نشود
+    L.seq = ++_locSttSeqGlobal * 1000;
+    _locSttSess = L;
+    L.onWorker = function (m) { locSttOnWorker(L, m); };
+    let W;
+    try { W = mtgSttWorkerEnsure(model); }
+    catch (e) {
+        // 🔧 v289.149: onFail باید بعد از برگشت locSttStart اجرا شود تا متغیر نشست در فراخوان
+        // (taskLocSess/_notesLocSess/...) با مقدار L بازنویسی نشود و onFail آن را null کند.
+        setTimeout(function () { locSttFail(L, 'ساخت موتور محلی در این مرورگر ممکن نشد'); }, 0);
+        return L;
+    }
+    W.currentL = L;
+    L.worker = W.w;
+    if (W.ready && W.actualModel) L.model = W.actualModel;
+    if (W.ready) L.ready = true;
+    L.watchdog = setInterval(function () { locSttWatchdog(L); }, 2000);
+    (async function () {
+        let stream = null;
+        try {
+            stream = await navigator.mediaDevices.getUserMedia({
+                audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true, channelCount: { ideal: 1 } },
+                video: false
+            });
+        } catch (err) {
+            if (L.cancelled || _locSttSess !== L) return;
+            locSttFail(L, locSttErrText(err));
+            return;
+        }
+        if (L.cancelled || L.stopping || _locSttSess !== L) {
+            try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+            return;
+        }
+        L.stream = stream;
+        L.micStarted = true;
+        try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            let ctx = null;
+            try { ctx = new AC({ sampleRate: 16000, latencyHint: 'interactive' }); } catch (e) { ctx = null; }
+            if (!ctx) ctx = new AC();
+            L.ctx = ctx;
+            L.inputRate = Number(ctx.sampleRate) || 48000;
+            if (ctx.state === 'suspended' && ctx.resume) { try { const p = ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+            const src = ctx.createMediaStreamSource(stream);
+            L.source = src;
+            const onBlock = function (f32) { locSttOnPcm(L, f32, L.inputRate); };
+            L.onBlock = onBlock;
+            if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
+                locSttWorkletStart(L, ctx, src, onBlock);
+            } else {
+                locSttTapLegacy(L, src, onBlock);
+            }
+        } catch (e) {
+            locSttFail(L, 'اتصال به میکروفون برای موتور محلی ناموفق بود');
+            return;
+        }
+        if (L.ready && !L.cancelled && !L.stopping && L.opts && typeof L.opts.onReady === 'function') {
+            try { L.opts.onReady(L); } catch (e) {}
+        }
+    })();
+    return L;
+}
+function locSttStopStream(L) {
+    if (!L) return;
+    try { if (L.stream && L.stream.getTracks) L.stream.getTracks().forEach(function (t) { try { t.stop(); } catch (e) {} }); } catch (e) {}
+    L.stream = null;
+}
+function locSttCloseTap(L) {
+    if (!L) return;
+    L.tapClosed = true;
+    if (L.watchdog) { try { clearInterval(L.watchdog); } catch (e) {} L.watchdog = null; }
+    try { if (L.node) { L.node.port.onmessage = null; L.node.disconnect(); } } catch (e) {}
+    try { if (L.legacy) { L.legacy.onaudioprocess = null; L.legacy.disconnect(); } } catch (e) {}
+    try { if (L.source) L.source.disconnect(); } catch (e) {}
+    L.node = null; L.legacy = null; L.source = null;
+    try { if (L.ctx && L.ctx.state !== 'closed') { const p = L.ctx.close(); if (p && p.catch) p.catch(function () {}); } } catch (e) {}
+    L.ctx = null;
+}
+function locSttCancel(L) {
+    if (!L) return;
+    L.cancelled = true; L.active = false; L.stopping = false;
+    if (L.watchdog) { try { clearInterval(L.watchdog); } catch (e) {} L.watchdog = null; }
+    locSttCloseTap(L);
+    locSttStopStream(L);
+    try { L.queue = []; L.busy = false; } catch (e) {}
+    locSttFinishDrain(L);
+    if (_locSttSess === L) _locSttSess = null;
+}
+function locSttWorkletStart(L, ctx, src, onBlock) {
+    const directUrl = new URL('vendor/tinyasr/stt-worklet.js', document.baseURI).href;
+    function useUrl(u, revoke) {
+        let p;
+        try { p = ctx.audioWorklet.addModule(u); } catch (e) { p = Promise.reject(e); }
+        return Promise.resolve(p).then(function () {
+            if (revoke) { try { URL.revokeObjectURL(u); } catch (e) {} }
+            if (_locSttSess !== L || L.tapClosed || L.stopping || L.cancelled) return;
+            try {
+                const node = new AudioWorkletNode(ctx, 'yadavar-stt-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
+                node.port.onmessage = function (ev) { if (_locSttSess === L && ev && ev.data) onBlock(ev.data); };
+                src.connect(node);
+                node.connect(ctx.destination);
+                L.node = node;
+            } catch (e) { locSttTapLegacy(L, src, onBlock); }
+        }, function (err) {
+            if (revoke) { try { URL.revokeObjectURL(u); } catch (e) {} }
+            throw err;
+        });
+    }
+    mtgTinyIdbGet(MTG_TINY_STORE, 'stt-worklet.js').then(function (rec) {
+        const bytes = rec ? mtgTinyBytes(rec.data) : null;
+        if (!bytes || !bytes.length || bytes.length > 500000) throw new Error('no-cached-worklet');
+        if (Number(rec.size) && bytes.length !== Number(rec.size)) throw new Error('bad-cached-worklet');
+        const blobUrl = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
+        return useUrl(blobUrl, true);
+    }).catch(function () {
+        return useUrl(directUrl, false);
+    }).catch(function () {
+        if (_locSttSess !== L || L.tapClosed || L.stopping || L.cancelled) return;
+        if (!L.node && !L.legacy) locSttTapLegacy(L, src, onBlock);
+    });
+}
+function locSttTapLegacy(L, src, onBlock) {
+    try {
+        if (!L || L !== _locSttSess || L.legacy || L.tapClosed || L.cancelled || L.stopping) return;
+        const node = L.ctx.createScriptProcessor(4096, 1, 1);
+        L.legacy = node;
+        node.onaudioprocess = function (ev) {
+            if (_locSttSess !== L || L.tapClosed) return;
+            try { onBlock(new Float32Array(ev.inputBuffer.getChannelData(0))); } catch (e) {}
+        };
+        src.connect(node);
+        node.connect(L.ctx.destination);
+    } catch (e) {
+        L.lastTapErr = 'راه‌اندازی مسیر جایگزین گرفتن صدا ناموفق بود';
+        if (_locSttSess === L && L.active) locSttFail(L, L.lastTapErr);
+    }
+}
+function locSttOnPcm(L, f32, rate) {
+    if (!L || L !== _locSttSess || L.tapClosed || !L.active || L.cancelled) return;
+    if (!f32 || !f32.length) return;
+    L.pcmBlocks++; L.pcmSamples += f32.length; L.lastPcmAt = Date.now();
+    let out = f32;
+    const r = Number(rate) || 16000;
+    if (Math.abs(r - 16000) > 1) {
+        const ratio = r / 16000;
+        const arr = [];
+        let pos = L.resampPos, prev = L.resampPrev, has = L.resampHas;
+        for (let i = 0; i < f32.length; i++) {
+            const cur = f32[i];
+            if (!has) { prev = cur; has = true; continue; }
+            while (pos <= 1) { arr.push(prev + (cur - prev) * pos); pos += ratio; }
+            pos -= 1; prev = cur;
+        }
+        L.resampPos = pos; L.resampPrev = prev; L.resampHas = has;
+        out = new Float32Array(arr);
+    }
+    if (!out.length) return;
+    if (L.bufLen + out.length > L.buf.length) {
+        const nb = new Float32Array(Math.max(L.buf.length * 2, L.bufLen + out.length + 16000));
+        nb.set(L.buf.subarray(0, L.bufLen), 0); L.buf = nb;
+    }
+    L.buf.set(out, L.bufLen);
+    L.bufLen += out.length;
+    locSttTryCut(L, false);
+}
+function locSttTryCut(L, force) {
+    if (!L || !L.bufLen) return;
+    const MIN = Math.floor(16000 * 3.6), MAX = Math.floor(16000 * 6.5), WIN = 960;
+    let cut = 0;
+    if (force) {
+        cut = L.bufLen;
+    } else if (L.bufLen < MIN) {
+        return;
+    } else if (L.bufLen >= MAX) {
+        let bestPos = MAX, bestRms = Infinity;
+        const lim = Math.min(L.bufLen, MAX + 16000);
+        for (let p = MIN; p + WIN <= lim; p += 480) {
+            const rr = mtgRms(L.buf, p, WIN);
+            if (rr < bestRms) { bestRms = rr; bestPos = p + (WIN >> 1); }
+        }
+        cut = (bestRms < 0.012) ? bestPos : MAX;
+    } else {
+        const s = L.bufLen - WIN;
+        if (s >= MIN && mtgRms(L.buf, s, WIN) < 0.004) cut = L.bufLen - (WIN >> 1);
+    }
+    if (!cut) return;
+    cut = Math.max(1, Math.min(cut, L.bufLen));
+    const chunk = L.buf.slice(0, cut);
+    L.buf.copyWithin(0, cut, L.bufLen);
+    L.bufLen -= cut;
+    locSttEnqueue(L, chunk);
+}
+function locSttEnqueue(L, chunk) {
+    if (!L || L.cancelled || !chunk || !chunk.length) return;
+    const dur = chunk.length / 16000;
+    if (dur < 0.45) return;
+    if (mtgRms(chunk, 0, chunk.length) < 0.0012) return;
+    L.queue.push(chunk);
+    while (L.queue.length > 4) {
+        const a = L.queue.shift(), b = L.queue.shift();
+        if (a.length + b.length <= 16000 * 26) {
+            const m = new Float32Array(a.length + b.length); m.set(a, 0); m.set(b, a.length); L.queue.unshift(m);
+        } else {
+            L.queue.unshift(b);
+            L.dropped = (L.dropped || 0) + 1;
+        }
+    }
+    locSttPump(L);
+}
+function locSttPump(L) {
+    if (!L || L.cancelled || L.busy || !L.ready || !L.queue.length || !L.worker) return;
+    if (_locSttSess !== L) return;
+    if (_mtgSttW.currentL !== L || _mtgSttW.w !== L.worker) return;
+    const chunk = L.queue.shift();
+    const id = ++L.seq;
+    L.busy = true; L.curId = id; L.curDur = chunk.length / 16000;
+    const runModel = _mtgSttW.actualModel || _mtgSttW.model || L.model;
+    try {
+        L.worker.postMessage({ type: 'run', id: id, model: runModel, audio: chunk, language: L.lang }, [chunk.buffer]);
+    } catch (e) {
+        L.busy = false;
+        if (_locSttSess === L && L.active) locSttFail(L, 'ارسال صدا به موتور محلی ناموفق بود');
+        else if (_locSttSess === L && L.stopping) { L.cancelled = true; locSttCheckDone(L); }
+    }
+}
+function locSttAccept(L, text) {
+    if (!L || !text) return;
+    if (L.lastText && text === L.lastText) return;
+    L.lastText = text;
+    L.produced++;
+    if (L.opts && typeof L.opts.onFinal === 'function') {
+        try { L.opts.onFinal(text); } catch (e) {}
+    }
+}
+function locSttFinishDrain(L) {
+    if (!L || L.drainDone) return;
+    L.drainDone = true;
+    if (L.drainTimer) { clearTimeout(L.drainTimer); L.drainTimer = null; }
+    if (_mtgSttW.currentL === L) _mtgSttW.currentL = null;
+    L.worker = null;
+    if (_locSttSess === L) _locSttSess = null;
+    const r = L.drainResolve; L.drainResolve = null;
+    if (r) r();
+}
+function locSttCheckDone(L) {
+    if (!L || L !== _locSttSess || !L.stopping) return;
+    if (!L.cancelled) {
+        if (!L.ready) return;
+        if (!L.busy && L.queue.length) { locSttPump(L); return; }
+        if (L.busy || L.queue.length) return;
+    }
+    locSttFinishDrain(L);
+}
+function locSttStop(L) {
+    if (!L || L !== _locSttSess) return Promise.resolve();
+    if (L.drainPromise) return L.drainPromise;
+    L.stopping = true;
+    L.active = false;
+    locSttCloseTap(L);
+    locSttStopStream(L);
+    try {
+        if (!L.cancelled && L.bufLen > 0) {
+            const rem = L.buf.slice(0, L.bufLen);
+            L.bufLen = 0;
+            locSttEnqueue(L, rem);
+        }
+    } catch (e) {}
+    L.drainPromise = new Promise(function (resolve) {
+        L.drainResolve = resolve;
+        L.drainTimer = setTimeout(function () {
+            L.cancelled = true; L.busy = false; L.queue = [];
+            locSttFinishDrain(L);
+        }, 180000);
+        locSttCheckDone(L);
+    });
+    return L.drainPromise;
+}
+function locSttFail(L, msg, opt) {
+    if (!L || _locSttSess !== L) return;
+    L.failed = true; L.cancelled = true; L.active = false; L.ready = false;
+    if (L.watchdog) { try { clearInterval(L.watchdog); } catch (e) {} L.watchdog = null; }
+    locSttCloseTap(L);
+    locSttStopStream(L);
+    if (_mtgSttW.currentL === L) _mtgSttW.currentL = null;
+    L.worker = null;
+    if (opt && opt.resetWorker) { try { mtgSttWorkerReset(); } catch (e) {} }
+    L.busy = false; L.queue = [];
+    locSttFinishDrain(L);
+    if (L.opts && typeof L.opts.onFail === 'function') {
+        try { L.opts.onFail(msg); } catch (e) {}
+    }
+}
+function locSttOnWorker(L, m) {
+    if (!L || L !== _locSttSess) return;
+    if (m.type === 'boot') return;
+    if (m.type === 'progress') {
+        if (L.cancelled || L.ready) return;
+        const file = String(m.file || 'file');
+        const tot = Number(m.total) || 0, ld = Number(m.loaded) || 0;
+        L.prog[file] = { loaded: ld, total: tot };
+        let sumL = 0, sumT = 0;
+        for (const k in L.prog) { sumL += L.prog[k].loaded; sumT += L.prog[k].total; }
+        const pct = sumT > 0 ? Math.min(99, Math.floor(sumL / sumT * 100)) : 0;
+        L.progressPct = pct;
+        if (!L.stopping && L.active && L.opts && typeof L.opts.onProgress === 'function') {
+            try { L.opts.onProgress(pct); } catch (e) {}
+        }
+        return;
+    }
+    if (m.type === 'ready') {
+        L.ready = true;
+        if (m.model) L.model = String(m.model);
+        if (L.cancelled) return;
+        if (L.stopping) {
+            locSttPump(L);
+            locSttCheckDone(L);
+            return;
+        }
+        if (L.opts && typeof L.opts.onReady === 'function') {
+            try { L.opts.onReady(L); } catch (e) {}
+        }
+        locSttPump(L);
+        if (L.busy && L.opts && typeof L.opts.onInterim === 'function') {
+            try { L.opts.onInterim('در حال تبدیل گفتار به متن…'); } catch (e) {}
+        }
+        return;
+    }
+    if (m.type === 'result') {
+        if (L.curId !== m.id) return;
+        L.busy = false;
+        const text = mtgLocalCleanText(m.text, L.lang);
+        if (text) locSttAccept(L, text);
+        if (!L.stopping) {
+            if (L.opts && typeof L.opts.onInterim === 'function') {
+                try { L.opts.onInterim(''); } catch (e) {}
+            }
+            locSttPump(L);
+            if (L.busy && L.opts && typeof L.opts.onInterim === 'function') {
+                try { L.opts.onInterim('در حال تبدیل گفتار به متن…'); } catch (e) {}
+            }
+        } else {
+            locSttCheckDone(L);
+        }
+        return;
+    }
+    if (m.type === 'error') {
+        if (m.stage === 'load') {
+            const emsg = 'بارگذاری موتور محلی ناموفق بود' + (m.message ? ': ' + String(m.message).slice(0, 160) : '');
+            if (!L.cancelled && !L.stopping) locSttFail(L, emsg, { resetWorker: true });
+            else {
+                L.cancelled = true; L.ready = false;
+                locSttFinishDrain(L);
+                if (L.opts && typeof L.opts.onFail === 'function') { try { L.opts.onFail(emsg); } catch (e) {} }
+            }
+            return;
+        }
+        if (L.curId === m.id) L.busy = false;
+        L.runErrors++;
+        if (!L.stopping && L.active) {
+            if (L.runErrors >= 2 && !L.produced) {
+                locSttFail(L, 'موتور محلی در پردازش صدا خطا داد' + (m.message ? ': ' + String(m.message).slice(0, 100) : ''));
+                return;
+            }
+            if (L.opts && typeof L.opts.onInterim === 'function') {
+                try { L.opts.onInterim(''); } catch (e) {}
+            }
+            locSttPump(L);
+        } else {
+            locSttCheckDone(L);
+        }
+        return;
+    }
+}
+function locSttWatchdog(L) {
+    if (!L || L !== _locSttSess || L.cancelled) return;
+    if (L.ctx && L.ctx.state === 'suspended' && L.ctx.resume) { try { const p = L.ctx.resume(); if (p && p.catch) p.catch(function () {}); } catch (e) {} }
+    if (L.active && !L.stopping && (L.node || L.legacy) && !L.pcmBlocks) {
+        const age = Date.now() - L.startedAt;
+        if (age > 3500 && L.node && !L.legacy && !L.tapSwitched) {
+            L.tapSwitched = true;
+            try { L.node.port.onmessage = null; L.node.disconnect(); } catch (e) {}
+            L.node = null;
+            locSttTapLegacy(L, L.source, L.onBlock);
+        } else if (age > 9000 && L.legacy) {
+            locSttFail(L, 'دریافت صدای زنده از میکروفون برای موتور محلی ممکن نشد');
+            return;
+        }
+    }
+    const W = _mtgSttW;
+    if (L.worker && W.w !== L.worker && W.currentL !== L) {
+        locSttFail(L, 'موتور محلی به‌طور غیرمنتظره بازنشانی شد');
+        return;
+    }
+    if (W.w && W.w === L.worker && W.currentL === L && !L.ready && W.loading && Date.now() - W.lastProgressAt > 90000) {
+        locSttFail(L, 'بارگذاری موتور محلی بیش از ۹۰ ثانیه بدون پیشرفت ماند', { resetWorker: true });
+        return;
+    }
+    if (!L.ready && !L.warnedSlow && Date.now() - L.startedAt > 120000 && L.active) {
+        L.warnedSlow = true;
+    }
+}
+// افزودن یک عبارت نهایی موتور محلی به فیلد منبع (تسک/شرح سند/متن رکورد) با حفظ تایپ دستی کاربر و تبدیل اعداد
+function locSttAppendField(o, rawText) {
+    try {
+        const txt = addNumericAfterWords(String(rawText || '').trim()).trim();
+        if (!txt) return;
+        const el = document.getElementById(o.fieldId);
+        if (!el) return;
+        if (o.getLastWritten() !== null && el.value !== o.getLastWritten()) {
+            o.setAccum(el.value);
+        }
+        let accum = o.getAccum() || '';
+        if (accum && !/[\s\n]$/.test(accum)) accum += ' ';
+        accum += txt + ' ';
+        o.setAccum(accum);
+        const nw = accum.trim();
+        o.setLastWritten(nw);
+        el.value = nw;
+        try { el.scrollTop = el.scrollHeight; } catch (e) {}
+    } catch (e) {}
 }
 
 function mtgSRSupported() { return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
