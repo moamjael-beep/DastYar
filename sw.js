@@ -94,8 +94,11 @@
 // 🔧 v289.142: bump — منوی «ضبط جلسه و پیاده‌سازی متن» در بخش «اطلاعات و سرگرمی» (ضبط پیوستهٔ صدای اتاق + تقویت صدای دور، تشخیص آنی صوت فارسی با راه‌اندازی مجدد خودکار، نگهداری صوت/متن در IndexedDB مستقل yadavar_meeting_db، ساخت PDF واقعی از متن، آرشیو و نمایش/باز کردن PDF و صوت آرشیوی؛ بدون تغییر در yadavar_db/IDB_VERSION=2 و بدون Edge Function جدید)
 // 🔧 v289.143: bump — رفع باگ «در لحظه هیچ چیز تایپ نمی‌کند» در تشخیص آنی صوت ضبط جلسه روی گوشی (ارسال ترک زندهٔ صوتی ضبط به SpeechRecognition.start(track) در Chrome 135+ با fallback به start() برای مرورگر قدیمی + یادداشت پایدار علت قطع/خطا زیر گزینهٔ تبدیل آنی و حفظ آن پس از توقف) + دسته‌بندی دقیق خطای یوتیوب در دانلودر شبکه‌های اجتماعی (error.api.youtube.login / auth.jwt / محدودیت محتوا) و پیام صادقانه؛ بدون تغییر Edge Function/SQL/manifest؛ فقط HTML/SW/version.txt بارگذاری شوند.
 // 🔧 v289.144: bump — (۱) تشخیص صوت ضبط جلسه با موتور محلی Whisper داخل مرورگر (vendor/whisper: transformers + onnxruntime-web + whisper-base q8؛ AudioWorklet از ترک زندهٔ ضبط + Worker + قطعه‌بندی ۳٫۶–۶٫۵ ثانیه‌ای؛ بدون اینترنت پس از بارگذاری اول، Web Speech فقط جایگزین اضطراری) و انتخابگر زبان فارسی/انگلیسی؛ (۲) دانلودر یوتیوب با کتابخانه‌ها و کیفیت انتخابی (ویدیو ۱۰۸۰p..۱۴۴p / صوت M4A ۱۲۸، M4A ۴۸، Opus ۱۶۰، Opus ۷۰): دریافت Range از مسیر محلی Invidious + ترکیب MP4 داخل مرورگر با mediabunny (vendor/mediabunny.min.js) بدون پردازش سروری؛ مسیر cobalt برای سایر شبکه‌ها حفظ شد. SW منابع vendor و درخواست‌های Invidious را دستکاری/کش نمی‌کند؛ بدون تغییر Edge Function/SQL/manifest؛ فقط HTML/SW/version.txt و پوشهٔ vendor بارگذاری شوند.
+// 🔧 v289.146: bump — آمادگی آپلود گیت‌هاب: سه فایل ONNX بزرگ‌تر از ۲۰MB در vendor/whisper/models به تکه‌های ≤ ۱۰MB + manifest <نام>.onnx.parts.json تقسیم شدند و stt-worker.js (پوشاندن env.fetch) تکه‌ها را جریانی بازسازی/کش می‌کند (بدون تغییر Edge Function/SQL/manifest؛ فقط HTML/SW/version.txt و پوشهٔ vendor با تکه‌ها و manifestها بارگذاری شوند).
 // 🔧 v289.145: bump — رفع دو باگ گوشی: (۱) تشخیص گفتار ضبط جلسه: مدل سبک whisper-tiny روی گوشی + پیش‌بارگذاری Worker با باز شدن پنل + نگه‌داشتن/پردازش صف پس از توقف (دیگر با توقف زودهنگام دور ریخته نمی‌شود) + جایگزینی خودکار AudioWorklet→ScriptProcessor و یادداشت تشخیص؛ (۲) ویدیوی یوتیوب با صدا: فقط H.264/AAC در MP4 ترکیبی + وصلهٔ ctts v0/elst برای سازگاری با اندروید ۵/۶ + اعتبارسنجی کدک/مدت‌ها + مهلت بیشتر Blob URL. بدون تغییر Edge Function/SQL/manifest؛ فقط HTML/SW/version.txt و پوشهٔ vendor (با models/whisper-tiny جدید) بارگذاری شوند.
-const CACHE_NAME = 'yadavar-cache-v289145';   // 🔧 v289.145: گوشی — whisper-tiny + پیش‌بارگذاری/صف STT + MP4 سازگار H.264/AAC (۲۰۲۶-۱۲-۲۸)
+// 🔧 v289.147: bump — جایگزینی Whisper با TinyASR (متن‌باز تلگرام، مدل دوزبانهٔ en-fa در vendor/tinyasr با تکه‌های ≤ ۵MB و manifest خودتوصیف) و حذف vendor/whisper برای رفع گیرکردن آپلود گیت‌هاب؛ SW دارایی‌های vendor/ را precache/کش نمی‌کند (بدون تغییر Edge Function/SQL/manifest؛ فقط HTML/SW/version.txt و پوشهٔ vendor بارگذاری شوند و vendor/whisper حذف شود).
+// 🔧 v289.148: bump — ذخیره‌سازی دائمی و آفلاین TinyASR در IndexedDB مستقل yadavar_tinyasr_db (بارگیری‌شده توسط خود کارگر vendor/tinyasr/stt-worker.js، خارج از کش SW) + دکمه/وضعیت آفلاین در پنل جلسه + fallback اجرای کارگر/ورک‌لت از حافظهٔ آفلاین؛ SW همچنان vendor/ را precache/کش نمی‌کند (بدون تغییر Edge Function/SQL/manifest؛ فقط HTML/SW/version.txt و vendor/tinyasr/stt-worker.js بارگذاری شوند).
+const CACHE_NAME = 'yadavar-cache-v289148';   // 🔧 v289.148: bump — حافظهٔ دائمی و آفلاین TinyASR (tinyasr-offline-cache)؛ کش قدیمی پاک می‌شود
 const IMG_CACHE_NAME = 'yadavar-img-cache-v1';   // 🔧 v289.122: کش زمان‌اجرای تصاویر (پوستر/عکس بازیکن)
 const SW_NET_TIMEOUT_MS = 5000;
 const SW_VERSION_TIMEOUT_MS = 3000;
@@ -526,7 +529,7 @@ self.addEventListener('fetch', (event) => {
   //   yt-comp*) و هر درخواست /api/v1/videos/... یا /videoplayback: هرگز از SW عبور
   //   نکنند تا درخواست‌های Range ۲۰۶، CORS و پاسخ JSON بدون کش/تایم‌اوت ۵ ثانیه‌ای
   //   دست‌نخورده به مرورگر برسند.
-  // (ب) دارایی‌های حجیم vendor/ (مدل ~۸۰MB و WASM ~۱۴MB و mediabunny): در APP_SHELL
+  // (ب) دارایی‌های vendor/ (موتور TinyASR ~۳۲MB شامل مدل ۷ تکه‌ای و WASM، و mediabunny): در APP_SHELL
   //   precache نمی‌شوند و SW هم آن‌ها را با تایم‌اوت ۵ ثانیه‌ای قطع/کش نمی‌کند؛
   //   بارگذاری با کش HTTP خود مرورگر (همان مبدأ) انجام می‌شود.
   if (/(^|\.)chocolatemoo53\.com$/i.test(url.hostname)) return;

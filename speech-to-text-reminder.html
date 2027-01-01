@@ -8805,6 +8805,13 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 .mtg-text { width: 100%; box-sizing: border-box; min-height: 118px; max-height: 220px; resize: vertical; padding: 9px 10px; border: 1.5px solid #dbe4ee; border-radius: 11px; background: #fbfdff; font-family: inherit; font-size: 13px; line-height: 1.9; color: #1f2933; }
 .mtg-actions { display: flex; flex-wrap: wrap; gap: 7px; margin: 9px 0 12px; }
 .mtg-actions .btn { padding: 8px 12px !important; font-size: 11.5px !important; border-radius: 11px !important; }
+/* 🔧 v289.148: جعبهٔ ذخیره‌سازی دائمی/آفلاین موتور TinyASR */
+.mtg-offline-box { border: 1px solid #cfe0f4; background: #f7fbff; border-radius: 11px; padding: 7px 9px; margin: 0 0 9px; }
+.mtg-offline-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 5px; }
+.mtg-offline-actions .btn { padding: 6px 10px !important; font-size: 11px !important; border-radius: 10px !important; }
+.mtg-offline-info { font-size: 10.5px; line-height: 1.8; color: #455a64; }
+.mtg-offline-info.ok { color: #1b5e20; }
+.mtg-offline-info.warn { color: #795548; }
 .mtg-archive-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; border-top: 1px solid #e6edf5; padding-top: 10px; margin-bottom: 8px; }
 .mtg-archive-head h3 { margin: 0; font-size: 13px; color: #37474f; font-weight: 800; }
 .mtg-archive-head .btn { padding: 6px 10px !important; font-size: 11px !important; border-radius: 10px !important; }
@@ -8838,6 +8845,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 @media (max-width: 600px) {
     #meetingRecorderOverlay .modal { padding: 13px 11px 11px !important; }
     .mtg-controls .btn { flex: 1 1 auto; }
+    .mtg-offline-actions .btn { flex: 1 1 auto; }
     #mtgPdfFrame { height: 340px; }
     .mtg-list { max-height: 270px; }
 }
@@ -10288,14 +10296,14 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
         </div>
         <p class="mtg-intro">
             صدای اتاق را به‌صورت <b>پیوسته</b> ضبط کنید؛ صداهای دور و ضعیف با تقویت بهره و فشرده‌ساز بهتر شنیده می‌شوند.
-            هم‌زمان صوت به <b>متن</b> تبدیل می‌شود: موتور <b>محلی Whisper</b> داخل همین مرورگر اجرا می‌شود و پس از بارگذاری اولیه (بار اول حدود ۴۲ مگابایت روی گوشی با مدل سبک Tiny یا ۸۰ مگابایت روی رایانه با مدل Base، از خود برنامه) <b>به اینترنت نیازی ندارد</b>. فایل صوتی و متن در آرشیو همین دستگاه می‌مانند و می‌توانید متن نهایی را ویرایش و به <b>PDF</b> تبدیل کنید.
+            هم‌زمان صوت به <b>متن</b> تبدیل می‌شود: موتور <b>محلی TinyASR</b> (متن‌باز و رایگان تلگرام، مجوز Apache-2.0) داخل همین مرورگر اجرا می‌شود؛ بار اول حدود ۳۲ مگابایت (یک مدل دوزبانه برای فارسی و انگلیسی، از خود برنامه) دریافت و پس از بررسی اندازه و SHA-256 در <b>حافظهٔ دائمی مرورگر (IndexedDB)</b> ذخیره می‌شود؛ بنابراین پس از آن، حتی پس از بستن تب یا برنامه و بدون اینترنت، <b>به اینترنت نیازی ندارد</b> و از همان دستگاه بارگذاری می‌شود. فایل صوتی و متن در آرشیو همین دستگاه می‌مانند و می‌توانید متن نهایی را ویرایش و به <b>PDF</b> تبدیل کنید.
         </p>
         <label class="mtg-label" for="mtgTitleInput">عنوان جلسه</label>
         <input id="mtgTitleInput" type="text" maxlength="120" autocomplete="off" placeholder="مثلاً جلسهٔ هفتگی هیئت‌مدیره…" oninput="mtgOnMetaInput()">
         <div class="mtg-opts">
             <label class="mtg-opt"><input type="checkbox" id="mtgSttToggle" checked onchange="mtgSttToggleChanged()"> تبدیل آنی صدا به متن (موتور محلی)</label>
             <label class="mtg-opt">زبان تشخیص:
-                <select id="mtgSttLang" title="زبان گفتار برای موتور محلی Whisper" onchange="mtgSttLangChanged()">
+                <select id="mtgSttLang" title="زبان گفتار برای موتور محلی TinyASR (فارسی/انگلیسی)" onchange="mtgSttLangChanged()">
                     <option value="fa" selected>فارسی</option>
                     <option value="en">English</option>
                 </select>
@@ -10310,6 +10318,13 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
             </label>
         </div>
         <div id="mtgSttNote" class="mtg-stt-note" role="status" aria-live="polite" style="display:none;"></div>
+        <div class="mtg-offline-box" id="mtgOfflineBox">
+            <div class="mtg-offline-actions">
+                <button type="button" class="btn btn-secondary" id="mtgOfflineSaveBtn" onclick="mtgOfflineSave()">💾 ذخیره برای استفادهٔ آفلاین</button>
+                <button type="button" class="btn btn-secondary" id="mtgOfflineClearBtn" onclick="mtgOfflineClear()">🗑 پاک‌کردن ذخیرهٔ آفلاین</button>
+            </div>
+            <div id="mtgOfflineInfo" class="mtg-offline-info" role="status" aria-live="polite">وضعیت حافظهٔ آفلاین TinyASR: در حال بررسی…</div>
+        </div>
         <div class="mtg-controls">
             <button type="button" class="btn btn-primary" id="mtgStartBtn" onclick="mtgStartRecording()">● شروع ضبط</button>
             <button type="button" class="btn btn-danger" id="mtgStopBtn" onclick="mtgStopRecording()" disabled>■ توقف و ذخیره</button>
@@ -10349,7 +10364,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
             </div>
         </div>
         <div id="mtgArchiveList" class="mtg-list" aria-live="polite"></div>
-        <div class="mtg-foot">🔒 صدا و متن فقط در حافظهٔ همین مرورگر (IndexedDB) ذخیره می‌شوند و به سرور فرستاده نمی‌شوند. پاک‌کردن داده‌های سایت، آرشیو را هم پاک می‌کند؛ برای نگهداری بلندمدت از دکمهٔ «دانلود» استفاده کنید. تشخیص صوت با موتور محلی Whisper داخل همین مرورگر انجام می‌شود؛ روی گوشی مدل سبک whisper-tiny (حدود ۴۲ مگابایت) و روی رایانه مدل whisper-base (حدود ۸۰ مگابایت) بار اول از خود برنامه بارگذاری می‌شود و بعد از آن بدون اینترنت هم کار می‌کند. کیفیت متن به وضوح صدا و قدرت دستگاه بستگی دارد؛ متن هر ۴ تا ۷ ثانیه یک‌بار اضافه می‌شود و در پایان، بخش باقی‌مانده هم پردازش می‌گردد. اگر موتور محلی در دسترس نباشد، تشخیص با سرویس گفتار مرورگر (در صورت پشتیبانی و اتصال اینترنت) امتحان می‌شود. PDF ساخته‌شده تصویری و غیرقابل جستجوی متنی است.</div>
+        <div class="mtg-foot">🔒 صدا و متن فقط در حافظهٔ همین مرورگر (IndexedDB) ذخیره می‌شوند و به سرور فرستاده نمی‌شوند. پاک‌کردن داده‌های سایت، آرشیو و حافظهٔ آفلاین موتور را هم پاک می‌کند؛ برای نگهداری بلندمدت از دکمهٔ «دانلود» استفاده کنید. تشخیص صوت با موتور محلی TinyASR (متن‌باز تلگرام، مجوز Apache-2.0) داخل همین مرورگر انجام می‌شود؛ یک مدل دوزبانهٔ فارسی/انگلیسی (en-fa) به حجم حدود ۳۲ مگابایت بار اول از خود برنامه (در ۷ تکهٔ حداکثر ۵ مگابایتی، برای آپلود مطمئن روی گیت‌هاب) بارگذاری و پس از تأیید اندازه و SHA-256 در پایگاه‌دادهٔ مستقل yadavar_tinyasr_db ذخیره می‌شود و بعد از آن، حتی پس از بستن تب یا مرورگر، بدون اینترنت هم کار می‌کند (دکمهٔ «💾 ذخیره برای استفادهٔ آفلاین» این کار را تضمین و وضعیت را نشان می‌دهد؛ اگر مرورگر ذخیره‌سازی دائمی را رد کند یا دادهٔ سایت پاک شود، بار بعدی دوباره به اینترنت نیاز دارد). کیفیت متن به وضوح صدا و قدرت دستگاه بستگی دارد؛ متن هر ۴ تا ۷ ثانیه یک‌بار اضافه می‌شود و در پایان، بخش باقی‌مانده هم پردازش می‌گردد. اگر موتور محلی در دسترس نباشد، تشخیص با سرویس گفتار مرورگر (در صورت پشتیبانی و اتصال اینترنت) امتحان می‌شود. PDF ساخته‌شده تصویری و غیرقابل جستجوی متنی است.</div>
     </div>
 </div>
 
@@ -15009,6 +15024,86 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی میزبان وب
 //   بارگذاری شوند (deployهای قبلی news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.148-2027-01-01 (الزام کاربر: «من ذخیره سازی دایمی میخواهم و آفلاین» — ذخیرهٔ دائمی و آفلاین موتور TinyASR)
+// ۱) مشکل: تا v289.147 دارایی‌های TinyASR (~۳۲MB) فقط در RAM همان Worker و کش HTTP مرورگر بودند؛ سرویس‌ورکر طبق
+//   قاعدهٔ ۳۱ درخواست‌های /vendor/ را عبور می‌دهد و کش نمی‌کند، پس پس از بستن تب/کشتن مرورگر یا reload بدون اینترنت،
+//   manifest با cache:'no-cache' دریافت نمی‌شد و موتور محلی با خطای شبکه از کار می‌افتاد.
+// ۲) راه‌حل: کارگر vendor/tinyasr/stt-worker.js هر دارایی تأییدشده (manifest، هستهٔ WASM، VAD، ۷ تکهٔ مدل و
+//   اسکریپت‌های stt-worker.js/stt-worklet.js) را پس از بررسی اندازه و sha256 در IndexedDB مستقل «yadavar_tinyasr_db»
+//   نسخهٔ ۱ (استورهای assets و info) ذخیره می‌کند؛ بار بعد اول از حافظهٔ دستگاه می‌خواند (با تطبیق اندازه/sha256 با
+//   manifest و حذف رکورد خراب)، manifest اول از شبکه با مهلت ۸ ثانیه و در نبود شبکه از نسخهٔ ذخیره‌شده می‌آید، پیام
+//   ready شامل خلاصهٔ offline (hits/misses/saved) است و پیام‌های cache-status/clear-cache اضافه شدند؛ رکوردهای خارج از
+//   manifest جاری پاک‌سازی می‌شوند. صفحه در صورت شکست بارگذاری مستقیم Worker (آفلاین پس از پاک‌شدن کش HTTP) همان
+//   اسکریپت Worker را از IndexedDB به‌صورت Blob با پیام config(base) اجرا می‌کند و Worklet را هم در صورت وجود از
+//   حافظهٔ آفلاین می‌خواند؛ در نهایت ScriptProcessor جایگزین است.
+// ۳) رابط کاربری پنل جلسه: دکمهٔ «💾 ذخیره برای استفادهٔ آفلاین» (mtgOfflineSaveBtn) + «🗑 پاک‌کردن ذخیرهٔ آفلاین»
+//   (mtgOfflineClearBtn) + نوار وضعیت (mtgOfflineInfo) شامل کامل/ناقص/در حال ذخیره، حجم، وضعیت
+//   navigator.storage.persist/persisted؛ متن‌های معرفی/یادداشت/پیشرفت/پانویس از «حافظهٔ مرورگر» به «حافظهٔ دائمی
+//   مرورگر (IndexedDB) و کار بدون اینترنت پس از بستن تب/مرورگر» اصلاح شدند. درخواست persist هنگام ذخیره و ضبط
+//   انجام می‌شود؛ مرورگر می‌تواند آن را رد کند یا داده را با پاک‌کردن دادهٔ سایت/فضای کم پاک کند (صادقانه در UI گفته می‌شود).
+// ۴) سرویس‌ورکر: CACHE_NAME → yadavar-cache-v289148؛ APP_SHELL همچنان فقط leaflet، عبور هم‌مبدأ /vendor/ و پاک‌سازی
+//   کش‌ها دست‌نخورده؛ IDB_VERSION=2 در sw.js و 3 در HTML و yadavar_db/yadavar_meeting_db دست‌نخورده‌اند.
+// ۵) بدون تغییر در Edge Functionها/SQL/manifest.json (۱۲۹۹ بایت) و قابلیت‌های v289.131..v289.147؛ نیازی به redeploy
+//   هیچ Edge Function نیست؛ فقط HTML، sw.js، version.txt و vendor/tinyasr/stt-worker.js (کل پوشهٔ vendor/tinyasr طبق
+//   v289.147) روی میزبان وب بارگذاری شوند (deployهای معلق news v289.137-news و product-search v289.136-aggregator
+//   طبق قبل در انتظار کاربرند).
+// ════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.147-2027-01-01 (الزام کاربر: رفع گیرکردن آپلود گیت‌هاب + افزودن موتور تبدیل صوت به متن فارسی تلگرام TinyASR)
+// ۱) مشکل: آپلود پروژه روی گیت‌هاب وسط راه گیر می‌کرد؛ سنگین‌ترین بخش پروژه پوشهٔ vendor/whisper
+//   (۱۳۸٬۱۹۴٬۰۴۸ بایت شامل onnxruntime-web با فایل ۱۴٬۲۶۴٬۸۳۸ بایتی، transformers.min.js و مدل‌های
+//   whisper-base/whisper-tiny با ۱۳ تکهٔ ۱۰ مگابایتی و ۳ manifest) بود.
+// ۲) راه‌حل: محتوای vendor/whisper به‌طور کامل حذف و با موتور TinyASR (متن‌باز تلگرام؛
+//   github.com/dkaraush/tinyasr@388ffb2، مجوز Apache-2.0) و مدل دوزبانهٔ en-fa از
+//   huggingface.co/TelegramMessenger/TinyASR جایگزین شد: مجموع دارایی‌ها ۳۲٬۹۱۹٬۶۹۳ بایت در
+//   ۱۴ فایل (هستهٔ relaxed ۸۸۱٬۲۰۱B + هستهٔ ساده ۸۸۵٬۹۷۷B + silero_vad.onnx.gz ۱٬۹۳۶٬۸۶۱B +
+//   مدل gzip ۳۰٬۱۱۱٬۶۳۱B در ۷ تکهٔ ۵٬۰۰۰٬۰۰۰ بایتی به‌جز تکهٔ آخر ۱۱۱٬۶۳۱B + worklet + worker +
+//   manifest + LICENSE؛ با README.md مجموعاً ۱۵ فایل پوشه)؛ بزرگ‌ترین فایل ۵MB است تا آپلود دستی گیت‌هاب پایدار بماند.
+// ۳) فایل tinyasr.manifest.json (فرمت yadavar-tinyasr-manifest-v1) نام/اندازه/sha256 همهٔ فایل‌ها و
+//   تکه‌ها را دارد؛ کارگر vendor/tinyasr/stt-worker.js پیش از استفاده manifest را سخت‌گیرانه بررسی
+//   می‌کند، هستهٔ relaxed را در صورت WebAssembly.validate وگرنه هستهٔ ساده را برمی‌دارد، هر فایل/تکه را
+//   با اندازهٔ دقیق و sha256 (در صورت وجود crypto.subtle) بررسی می‌کند، مدل gzip را تکه‌به‌تکه مستقیم
+//   به DecompressionStream('gzip') می‌دهد (بدون نگه‌داشتن هم‌زمان نسخهٔ فشرده و بازشده) و با
+//   tinyasr_load/tinyasr_file_new/tinyasr_file_push/tinyasr_file_next/tinyasr_file_finish کار می‌کند.
+// ۴) تشخیص با یک مدل واحد برای فارسی و انگلیسی (زبان صریح fa/en در هر اجرا، beam=1)؛ رابط کاربری،
+//   پیام‌های پیش‌بارگذاری/آماده/خطا و پانویس پنل «ضبط جلسه» به TinyASR (~۳۲MB، یک مدل) به‌روز شد.
+//   Worklet از vendor/tinyasr/stt-worklet.js بارگذاری می‌شود؛ mtgLocalSupported حالا DecompressionStream
+//   را هم لازم می‌داند تا در مرورگرهای قدیمی مستقیم Web Speech استفاده شود.
+// ۵) سرویس‌ورکر: CACHE_NAME → v289147؛ دارایی‌های vendor/ همچنان precache نمی‌شوند و درخواست‌های
+//   هم‌مبدأ /vendor/ از SW عبور نمی‌کنند. yadavar_db/IDB_VERSION=3 (HTML) و ۲ (sw.js) و
+//   yadavar_meeting_db دست‌نخورده‌اند.
+// ۶) بدون تغییر در Edge Functionها/SQL/manifest.json (۱۲۹۹ بایت) و قابلیت‌های v289.131..v289.146؛
+//   نیازی به redeploy هیچ Edge Function نیست؛ علاوه بر HTML، sw.js و version.txt، پوشهٔ
+//   vendor/tinyasr باید روی میزبان وب بارگذاری شود و پوشهٔ قدیمی vendor/whisper حذف گردد
+//   (deployهای معلق news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.146-2026-12-28 (الزام کاربر: آپلود کل پروژه روی گیت‌هاب — هیچ فایلی بزرگ‌تر از ۲۰MB نباشد)
+// ۱) مشکل: سه فایل مدل ONNX در vendor/whisper/models بزرگ‌تر از سقف ۲۰MB گیت‌هاب بودند و کل پوشهٔ
+//   vendor/ قابل آپلود نبود: whisper-base/onnx/decoder_model_merged_quantized.onnx
+//   (۵۳٬۶۹۳٬۳۱۵ بایت)، whisper-tiny/onnx/decoder_model_merged_quantized.onnx (۳۰٬۷۶۷٬۷۶۵ بایت) و
+//   whisper-base/onnx/encoder_model_quantized.onnx (۲۳٬۲۰۱٬۳۱۴ بایت).
+// ۲) راه‌حل: هر سه فایل بدون تغییر حتی یک بایت به تکه‌های ≤ ۱۰٬۰۰۰٬۰۰۰ بایت شکسته شدند
+//   (<فایل>.onnx.part1..N) و کنار هر کدام manifest <فایل>.onnx.parts.json (قالب yadavar-onnx-parts-v1:
+//   total، chunkSize، count، sha256 اصلی و نام/اندازهٔ هر تکه) قرار گرفت؛ فایل‌های اصلی از پروژه
+//   حذف شدند. whisper-base: encoder ۳ تکه، decoder ۶ تکه؛ whisper-tiny: decoder ۴ تکه (۱۳ تکه + ۳
+//   manifest). encoder سبک whisper-tiny (۱۰٬۱۲۴٬۹۱۰ بایت) از قبل زیر ۲۰MB بود و تک‌فایل ماند.
+// ۳) کارگر vendor/whisper/stt-worker.js (v289.146): env.fetch را می‌پوشاند؛ برای هر URL پایانی .onnx
+//   اول manifest کنارش را می‌خواند، تکه‌ها را به ترتیب با fetch اصلی می‌گیرد، اندازهٔ هر تکه و مجموع را
+//   با total بررسی می‌کند و به صورت Response جریانی با content-length واقعی به transformers.js
+//   می‌دهد تا پیشرفت loaded/total مثل قبل نمایش داده شود و نتیجهٔ کامل مثل قبل در کش
+//   transformers-cache (کلید همان URL .onnx) ذخیره شود؛ بار دوم بدون شبکه. اگر manifest نبود
+//   (۴۰۴)، همان فایل تک‌فایلی خوانده می‌شود؛ خطای manifest/تکه پیام فارسی روشن می‌دهد و مسیر
+//   جایگزین خودکار Tiny→Base دست‌نخورده است. هیچ URL/CDN خارجی اضافه نشد.
+// ۴) بدون تغییر: manifest.json، Edge Functionها، SQL، yadavar_db/yadavar_meeting_db و IDB_VERSIONها
+//   (۳ در HTML، ۲ در sw.js)، APP_SHELL سرویس‌ورکر (فقط leaflet) و رفتارهای v289.137..v289.145.
+//   ⚠️ صادقانه: آپلود واقعی روی گیت‌هاب و دستگاه اندروید واقعی در این محیط قابل تست نیست؛
+//   بررسی‌ها روی Chrome دسکتاپ با پروفایل تازه/سرور محلی (دریافت واقعی تکه‌ها و بازسازی مدل
+//   بایت‌به‌بایت با sha256 اصلی) انجام شد. برای گیت‌هاب کل پوشهٔ yadavar (شامل HTML، sw.js،
+//   version.txt و کل vendor/ با تکه‌ها و manifestها) را آپلود کنید؛ هر فایل اکنون < ۲۰MB است.
+//   نیازی به redeploy هیچ Edge Function نیست (deployهای معلق قبلی: news v289.137-news و
+//   product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
+// ════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
 // ════════════════════════════════════════════════════════════════════
 // 🔧 v289.145-2026-12-28 (رفع دو باگ گزارش‌شدهٔ کاربر روی گوشی: «تایپ هیچ کلمه‌ای» و «دانلود صدا تنها درست است ویدیو با صدا خراب است»)
 // ۱) ضبط جلسه — تشخیص گفتار محلی روی گوشی (رفع «هیچ کلمه‌ای تایپ نمی‌شود»):
@@ -15106,7 +15201,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   vendor/ (whisper و mediabunny.min.js) هم باید روی میزبان وب بارگذاری شود (deployهای معلق
 //   news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.145-2026-12-28-mobile-stt-compat-mp4';
+const APP_VERSION = 'v289.148-2027-01-01-tinyasr-offline-cache';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -55346,7 +55441,7 @@ let _mtgViewer = null;                // {id, kind, url, blob, name, title}
 // 🔧 v289.143: trackMode ('track' = ارسال ترک صوتی ضبط به start(track)، 'mic' = میکروفون مستقیم)،
 //   enabledThisRun/gotResult/lastFail/captureFails برای نگهداشت علت واقعی قطع تشخیص پس از توقف
 let _mtgSR = { active: false, rec: null, watchdog: null, restartTimer: null, lastEventAt: 0, cycleStart: 0, fatal: false, interim: '', backoff: 0, netFails: 0, token: 0, trackMode: '', enabledThisRun: false, gotResult: false, lastFail: '', failCode: '', captureFails: 0, cycles: 0, noTrackArg: false, engine: '' };
-// 🔧 v289.144: وضعیت موتور محلی Whisper (worker + AudioWorklet + بافر ۱۶kHz + صف قطعه‌ها)
+// 🔧 v289.144: وضعیت موتور محلی تشخیص صوت (worker + AudioWorklet + بافر ۱۶kHz + صف قطعه‌ها؛ از v289.147: TinyASR)
 let _mtgLocal = null;
 
 // ─── قالب‌بندی اعداد/زمان/حجم/نام فایل ───────────────────────────────
@@ -55486,6 +55581,7 @@ function openMeetingRecorder() {
     mtgRefreshArchive();
     // 🔧 v289.145: بارگذاری مدل محلی در پس‌زمینه با باز شدن پنل جلسه (پیش از زدن «شروع ضبط»)
     setTimeout(function () { try { mtgSttPreload(); } catch (e) {} }, 80);
+    setTimeout(function () { try { Promise.resolve(mtgOfflineUiRefresh()).catch(function () {}); } catch (e) {} }, 90);
     setTimeout(function () {
         try {
             const inp = mtgEl('mtgTitleInput');
@@ -55947,20 +56043,22 @@ function mtgPersistDone(meta, pending) {
 //   (خروجی بهره/فشرده‌ساز یا استریم خام) به تشخیص داده می‌شود تا میکروفون دوم باز نشود.
 //   در مرورگرهای قدیمی‌تر که آرگومان را نمی‌پذیرند، rec.start() بدون آرگومان تلاش می‌شود
 //   و علت واقعی خطا در #mtgSttNote و نشان وضعیت نگه داشته می‌شود (پنهان نمی‌شود).
-// ─── 🔧 v289.144/145: موتور محلی تشخیص گفتار Whisper (کاملاً داخل مرورگر) ──────
+// ─── 🔧 v289.144/145/147: موتور محلی تشخیص گفتار TinyASR (کاملاً داخل مرورگر) ─────
 //   مسیر اصلی: صدای زنده از همان ترک ضبط (mtgSRTrack) با AudioWorklet (یا ScriptProcessor جایگزین)
 //   گرفته می‌شود، به 16kHz تک‌کاناله تبدیل می‌گردد، در قطعه‌های ۳٫۶ تا ۶٫۵ ثانیه‌ای با برش در سکوت
-//   تقسیم می‌شود و در Worker محلی (vendor/whisper/stt-worker.js + whisper-tiny روی گوشی یا whisper-base
-//   روی رایانه + onnxruntime-web محلی) به متن تبدیل می‌شود. هیچ سرور/CDN خارجی در مسیر نیست؛
-//   Web Speech فقط جایگزین اضطراری است.
+//   تقسیم می‌شود و در Worker محلی (vendor/tinyasr/stt-worker.js + هستهٔ WebAssembly موتور TinyASR
+//   + silero_vad.onnx.gz + مدل دوزبانهٔ en-fa.tzf.gz که به ۷ تکهٔ ≤ ۵ مگابایتی شکسته شده) به متن
+//   تبدیل می‌شود. TinyASR متن‌باز تلگرام (github.com/dkaraush/tinyasr، مجوز Apache-2.0) است؛
+//   هیچ سرور/CDN خارجی در مسیر نیست و Web Speech فقط جایگزین اضطراری است.
 // 🔧 v289.145 (رفع «هیچ کلمه‌ای تایپ نمی‌شود» روی گوشی):
-//   ۱) مدل سبک whisper-tiny q8 (~۴۲MB) روی گوشی/دستگاه کم‌حافظه و whisper-base (~۸۰MB) روی رایانه؛
-//      اگر tiny روی میزبان نبود کارگر خودکار Base را بار می‌کند.
-//   ۲) Worker/مدل با باز شدن پنل جلسه در پس‌زمینه پیش‌بارگذاری می‌شود و بین جلسه‌ها زنده می‌ماند.
-//   ۳) صدای ضبط‌شده از همان لحظهٔ اول در صف می‌ماند و پس از آماده‌شدن مدل (حتی بعد از توقف) پردازش
+//   ۱) Worker/مدل با باز شدن پنل جلسه در پس‌زمینه پیش‌بارگذاری می‌شود و بین جلسه‌ها زنده می‌ماند.
+//   ۲) صدای ضبط‌شده از همان لحظهٔ اول در صف می‌ماند و پس از آماده‌شدن مدل (حتی بعد از توقف) پردازش
 //      می‌شود؛ دیگر با توقف زودهنگام دور ریخته نمی‌شود.
-//   ۴) اگر AudioWorklet در گوشی هیچ بلوکی نداد، خودکار ScriptProcessor جایگزین می‌شود؛ نبود PCM،
+//   ۳) اگر AudioWorklet در گوشی هیچ بلوکی نداد، خودکار ScriptProcessor جایگزین می‌شود؛ نبود PCM،
 //      توقف طولانی بارگذاری و خطاها با پیام روشن و تشخیص در یادداشت پنل گزارش می‌شوند.
+// 🔧 v289.147: جایگزینی Whisper (~۴۲/۸۰MB، ۳۰+ فایل و چند فایل ۱۰–۱۴MB که آپلود گیت‌هاب را وسط راه
+//   گیر می‌انداخت) با TinyASR (~۳۲MB، ۱۵ فایل پوشه و بزرگ‌ترین فایل ۵MB با manifest خودتوصیف و بررسی sha256)؛ یک مدل
+//   دوزبانه برای فارسی و انگلیسی؛ tinyasr_file_new با زبان صریح fa/en در هر اجرا.
 const MTG_STT_LANG_KEY = 'yadavar_mtg_stt_lang_v1';
 function mtgSttLangLoad() {
     try {
@@ -55977,26 +56075,20 @@ function mtgSttLang() {
 function mtgSttLangChanged() {
     try { localStorage.setItem(MTG_STT_LANG_KEY, mtgSttLang()); } catch (e) {}
 }
-// 🔧 v289.145: مدل سبک whisper-tiny روی گوشی/دستگاه کم‌حافظه (بار اول ~۴۲MB، حدود ۳ برابر سریع‌تر)
-// و whisper-base روی رایانه. اگر مدل سبک روی میزبان موجود نباشد، کارگر خودکار به whisper-base برمی‌گردد.
+// 🔧 v289.145/147/148: یک مدل واحد TinyASR دوزبانه (en-fa) برای گوشی و رایانه؛ کل دارایی‌ها حدود ۳۲MB
+// (هستهٔ WASM ~۰٫۹MB + VAD ~۱٫۹MB + مدل gzip ~۳۰MB در ۷ تکهٔ ≤ ۵MB) و از v289.148 پس از بررسی اندازه/sha256
+// در حافظهٔ دائمی IndexedDB (پایگاه‌دادهٔ مستقل yadavar_tinyasr_db) ذخیره می‌شود؛ بارهای بعدی حتی پس از بستن تب/مرورگر
+// و بدون اینترنت از همان حافظه بارگذاری می‌شوند (نه فقط RAM یا کش HTTP).
 function mtgSttModelInfo(id) {
-    if (id === 'whisper-tiny') return { id: 'whisper-tiny', label: 'Tiny (سبک)', mb: '۴۲' };
-    return { id: 'whisper-base', label: 'Base (دقیق)', mb: '۸۰' };
+    return { id: 'tinyasr-en-fa', label: 'دوزبانهٔ فارسی/انگلیسی', mb: '۳۲' };
 }
 function mtgLocalPickModel() {
-    try {
-        const ua = String(navigator.userAgent || '');
-        const mobile = /Android|iPhone|iPad|iPod|Mobile|HarmonyOS|Opera Mini/i.test(ua);
-        const mem = Number(navigator.deviceMemory || 0);
-        const cores = Number(navigator.hardwareConcurrency || 0);
-        if (mobile || (mem > 0 && mem <= 4) || (cores > 0 && cores <= 4)) return 'whisper-tiny';
-    } catch (e) {}
-    return 'whisper-base';
+    return 'tinyasr-en-fa';
 }
 function mtgLocalSupported() {
     try {
         const AC = window.AudioContext || window.webkitAudioContext;
-        return !!(AC && window.Worker && typeof WebAssembly !== 'undefined');
+        return !!(AC && window.Worker && typeof WebAssembly !== 'undefined' && typeof DecompressionStream === 'function');
     } catch (e) { return false; }
 }
 function mtgRms(arr, start, len) {
@@ -56007,6 +56099,330 @@ function mtgRms(arr, start, len) {
     for (let i = start; i < end; i++) { const v = arr[i]; s += v * v; }
     return Math.sqrt(s / n);
 }
+// ─── 🔧 v289.148: حافظهٔ دائمی و آفلاین TinyASR (IndexedDB مستقل از yadavar_db/yadavar_meeting_db) ───
+// کارگر این پایگاه‌داده را پر می‌کند (هر دارایی پس از تأیید اندازه/sha256) و صفحه وضعیت/پاک‌سازی/اجرای آفلاین
+// کارگر و ورک‌لت را از همان‌جا انجام می‌دهد. کش SW دست‌نخورده می‌ماند و /vendor/ همچنان از SW عبور می‌کند.
+const MTG_TINY_DB_NAME = 'yadavar_tinyasr_db';
+const MTG_TINY_DB_VER = 1;
+const MTG_TINY_STORE = 'assets';
+const MTG_TINY_INFO = 'info';
+let _mtgTinyDbPromise = null;
+let _mtgOfflineUiTimer = null;
+let _mtgTinyLastState = null;
+function mtgTinyBytes(data) {
+    if (!data) return null;
+    if (data instanceof Uint8Array) return data;
+    if (data instanceof ArrayBuffer) return new Uint8Array(data);
+    if (ArrayBuffer.isView(data)) return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+    return null;
+}
+function mtgTinyOpenDB() {
+    if (!('indexedDB' in window)) return Promise.reject(new Error('IndexedDB unavailable'));
+    if (_mtgTinyDbPromise) return _mtgTinyDbPromise;
+    _mtgTinyDbPromise = new Promise(function (resolve, reject) {
+        let req;
+        try { req = indexedDB.open(MTG_TINY_DB_NAME, MTG_TINY_DB_VER); } catch (e) { _mtgTinyDbPromise = null; reject(e); return; }
+        req.onupgradeneeded = function () {
+            const db = req.result;
+            if (!db.objectStoreNames.contains(MTG_TINY_STORE)) db.createObjectStore(MTG_TINY_STORE, { keyPath: 'name' });
+            if (!db.objectStoreNames.contains(MTG_TINY_INFO)) db.createObjectStore(MTG_TINY_INFO, { keyPath: 'name' });
+        };
+        req.onsuccess = function () {
+            const db = req.result;
+            try { db.onversionchange = function () { try { db.close(); } catch (e) {} _mtgTinyDbPromise = null; }; } catch (e) {}
+            resolve(db);
+        };
+        req.onerror = function () { _mtgTinyDbPromise = null; reject(req.error || new Error('IDB open failed')); };
+        req.onblocked = function () { _mtgTinyDbPromise = null; reject(new Error('IDB blocked')); };
+    });
+    return _mtgTinyDbPromise;
+}
+function mtgTinyIdbGet(store, key) {
+    return mtgTinyOpenDB().then(function (db) {
+        return new Promise(function (resolve, reject) {
+            let tx;
+            try { tx = db.transaction([store], 'readonly'); } catch (e) { reject(e); return; }
+            let r;
+            try { r = tx.objectStore(store).get(key); } catch (e) { reject(e); return; }
+            r.onsuccess = function () { resolve(r.result || null); };
+            r.onerror = function () { reject(r.error || tx.error); };
+            tx.onerror = function () { reject(tx.error); };
+            tx.onabort = function () { reject(tx.error); };
+        });
+    });
+}
+function mtgTinyIdbAll(store) {
+    return mtgTinyOpenDB().then(function (db) {
+        return new Promise(function (resolve, reject) {
+            let tx;
+            try { tx = db.transaction([store], 'readonly'); } catch (e) { reject(e); return; }
+            let r;
+            try { r = tx.objectStore(store).getAll(); } catch (e) { reject(e); return; }
+            r.onsuccess = function () { resolve(r.result || []); };
+            r.onerror = function () { reject(r.error || tx.error); };
+            tx.onerror = function () { reject(tx.error); };
+            tx.onabort = function () { reject(tx.error); };
+        });
+    });
+}
+async function mtgTinySha256Hex(bytes) {
+    try {
+        if (window.crypto && crypto.subtle && typeof crypto.subtle.digest === 'function') {
+            const dig = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+            let s = '';
+            for (let i = 0; i < dig.length; i++) s += (dig[i] < 16 ? '0' : '') + dig[i].toString(16);
+            return s;
+        }
+    } catch (e) {}
+    return null;
+}
+function mtgOfflineFmtMb(bytes) {
+    const n = Math.max(0, Number(bytes) || 0);
+    if (!n) return '۰';
+    const mb = n / 1048576;
+    return toPersianDigits(mb >= 10 ? mb.toFixed(0) : mb.toFixed(1));
+}
+// وضعیت کامل/ناقص بودن حافظهٔ آفلاین بر اساس info و manifest ذخیره‌شده (بدون خواندن ۳۲MB داده)
+async function mtgTinyCacheState() {
+    const st = { supported: !!window.indexedDB, complete: false, bytes: 0, count: 0, requiredBytes: 0, partsHave: 0, partsTotal: 0, wasmOk: false, haveVad: false, haveManifest: false, haveScripts: false, savedAt: 0, note: '', persisted: null, usage: null, quota: null };
+    try {
+        if (navigator.storage && typeof navigator.storage.persisted === 'function') st.persisted = !!(await navigator.storage.persisted());
+    } catch (e) {}
+    try {
+        if (navigator.storage && typeof navigator.storage.estimate === 'function') {
+            const est = await navigator.storage.estimate();
+            if (est) { st.usage = est.usage || 0; st.quota = est.quota || 0; }
+        }
+    } catch (e) {}
+    if (!st.supported) { st.note = 'IndexedDB در دسترس نیست'; return st; }
+    let items = [];
+    try { items = await mtgTinyIdbAll(MTG_TINY_INFO); } catch (e) { items = []; }
+    const have = Object.create(null);
+    for (let i = 0; i < items.length; i++) {
+        const it = items[i];
+        if (!it || !it.name) continue;
+        have[it.name] = it;
+        st.bytes += Number(it.size) || 0;
+        if ((Number(it.savedAt) || 0) > st.savedAt) st.savedAt = Number(it.savedAt) || 0;
+    }
+    st.count = items.length;
+    try {
+        const mrec = await mtgTinyIdbGet(MTG_TINY_STORE, 'tinyasr.manifest.json');
+        const raw = mrec ? mtgTinyBytes(mrec.data) : null;
+        const man = raw ? JSON.parse(new TextDecoder().decode(raw)) : null;
+        if (man && man.format === 'yadavar-tinyasr-manifest-v1' && Array.isArray(man.wasm) && man.vad && man.modelFile && Array.isArray(man.parts)) {
+            st.haveManifest = true;
+            st.requiredBytes = man.wasm[0].size + man.vad.size + man.modelFile.size;
+            const hv = have[man.vad.name];
+            st.haveVad = !!(hv && hv.size === man.vad.size && hv.sha256 === man.vad.sha256);
+            st.partsTotal = man.parts.length;
+            for (let i = 0; i < man.parts.length; i++) {
+                const p = man.parts[i]; const hh = have[p.name];
+                if (hh && hh.size === p.size && hh.sha256 === p.sha256) st.partsHave++;
+            }
+            for (let i = 0; i < man.wasm.length; i++) {
+                const w = man.wasm[i]; const hw = have[w.name];
+                if (hw && hw.size === w.size && hw.sha256 === w.sha256) { st.wasmOk = true; break; }
+            }
+        }
+    } catch (e) {}
+    st.haveScripts = !!(have['stt-worker.js'] && (Number(have['stt-worker.js'].size) || 0) > 0 && have['stt-worklet.js'] && (Number(have['stt-worklet.js'].size) || 0) > 0);
+    st.complete = !!(st.haveManifest && st.haveVad && st.wasmOk && st.partsTotal > 0 && st.partsHave === st.partsTotal && st.haveScripts);
+    if (!st.complete) {
+        if (!st.haveManifest) st.note = 'هنوز دانلود نشده است';
+        else if (!st.wasmOk) st.note = 'هستهٔ WASM کامل ذخیره نشده است';
+        else if (!st.haveVad) st.note = 'فایل VAD کامل ذخیره نشده است';
+        else if (st.partsHave !== st.partsTotal) st.note = 'تکه‌های مدل کامل ذخیره نشده‌اند (' + st.partsHave + ' از ' + st.partsTotal + ')';
+        else if (!st.haveScripts) st.note = 'اسکریپت‌های ورکر/ورک‌لت ذخیره نشده‌اند';
+        else st.note = 'ناقص';
+    }
+    return st;
+}
+async function mtgOfflineUiRefresh() {
+    const el = mtgEl('mtgOfflineInfo');
+    if (!el) return;
+    let st = null;
+    try { st = await mtgTinyCacheState(); } catch (e) { st = null; }
+    if (!st) { el.textContent = 'وضعیت حافظهٔ آفلاین TinyASR: نامشخص'; el.className = 'mtg-offline-info warn'; return; }
+    _mtgTinyLastState = st;
+    const W = _mtgSttW;
+    let txt = '', cls = '';
+    if (!mtgLocalSupported()) {
+        txt = '⚠️ مرورگر شما از موتور محلی TinyASR پشتیبانی نمی‌کند؛ ذخیرهٔ آفلاین ممکن نیست.';
+        cls = ' warn';
+    } else if (st.complete) {
+        const persistedNote = (st.persisted === true) ? '؛ ذخیره‌سازی دائمی توسط مرورگر تأیید شد' : ((st.persisted === false) ? '؛ مرورگر هنوز ذخیره‌سازی دائمی را تأیید نکرده است' : '');
+        txt = '✅ حافظهٔ آفلاین TinyASR کامل است (' + mtgOfflineFmtMb(st.bytes) + ' مگابایت' + persistedNote + ')؛ بدون اینترنت و پس از بستن تب یا مرورگر از همین دستگاه بارگذاری می‌شود.';
+        cls = ' ok';
+    } else if (W && (W.w || W.booting) && W.loading) {
+        const pct = W.progressPct || 0;
+        txt = '⏳ در حال ذخیرهٔ موتور TinyASR برای استفادهٔ آفلاین… ' + toPersianDigits(pct) + '٪ (' + mtgOfflineFmtMb(st.bytes) + ' از حدود ' + mtgOfflineFmtMb(st.requiredBytes || 32929693) + ' مگابایت)؛ لطفاً این صفحه را نبندید و اینترنت را قطع نکنید.';
+        cls = '';
+    } else {
+        txt = 'ℹ️ موتور TinyASR هنوز برای استفادهٔ آفلاین ذخیره نشده است (' + mtgOfflineFmtMb(st.bytes) + ' از حدود ' + mtgOfflineFmtMb(st.requiredBytes || 32929693) + ' مگابایت). یک‌بار با اینترنت متصل دکمهٔ «💾 ذخیره برای استفادهٔ آفلاین» را بزنید (بارگذاری خودکار مدل هم آن را ذخیره می‌کند).';
+        cls = ' warn';
+    }
+    const saveBtn = mtgEl('mtgOfflineSaveBtn'), clearBtn = mtgEl('mtgOfflineClearBtn');
+    if (saveBtn) saveBtn.disabled = !!(_mtgRecState !== 'idle');
+    if (clearBtn) clearBtn.disabled = !!(_mtgRecState !== 'idle' || !st.count);
+    el.textContent = txt;
+    el.className = 'mtg-offline-info' + cls;
+}
+function mtgOfflineUiRefreshSoon() {
+    if (_mtgOfflineUiTimer) return;
+    _mtgOfflineUiTimer = setTimeout(function () {
+        _mtgOfflineUiTimer = null;
+        try { Promise.resolve(mtgOfflineUiRefresh()).catch(function () {}); } catch (e) {}
+    }, 700);
+}
+async function mtgOfflineSave() {
+    if (!mtgLocalSupported()) {
+        try { showToast('مرورگر شما از موتور محلی TinyASR پشتیبانی نمی‌کند'); } catch (e) {}
+        try { await mtgOfflineUiRefresh(); } catch (e) {}
+        return;
+    }
+    const btn = mtgEl('mtgOfflineSaveBtn');
+    if (btn) btn.disabled = true;
+    try {
+        try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
+        if (_mtgRecState !== 'idle') {
+            try { showToast('هنگام ضبط، ذخیرهٔ آفلاین از پیش‌بارگذاری خودکار انجام می‌شود'); } catch (e) {}
+            return;
+        }
+        const model = mtgLocalPickModel();
+        const W = _mtgSttW;
+        let st = null;
+        try { st = await mtgTinyCacheState(); } catch (e) {}
+        if (st && !st.supported) {
+            await mtgOfflineUiRefresh();
+            try { showToast('مرورگر شما IndexedDB ندارد؛ ذخیرهٔ آفلاین ممکن نیست'); } catch (e) {}
+            return;
+        }
+        if (W.w && W.model === model && W.ready && st && st.complete) {
+            await mtgOfflineUiRefresh();
+            try { showToast('✅ موتور TinyASR از قبل برای استفادهٔ آفلاین ذخیره شده است'); } catch (e) {}
+            return;
+        }
+        if ((W.w || W.booting) && W.model === model && !W.failed && !W.ready) {
+            await mtgOfflineUiRefresh();
+            try { showToast('⏳ موتور TinyASR در حال بارگذاری و ذخیره برای استفادهٔ آفلاین است…'); } catch (e) {}
+            return;
+        }
+        if (W.w || W.ready || W.booting) mtgSttWorkerReset();
+        try { mtgSttWorkerEnsure(model); } catch (e) {
+            try { showToast('ساخت موتور محلی در این مرورگر ممکن نشد'); } catch (e2) {}
+        }
+        await mtgOfflineUiRefresh();
+        try { showToast('⏳ در حال ذخیرهٔ موتور TinyASR برای استفادهٔ آفلاین…'); } catch (e) {}
+    } finally {
+        const b = mtgEl('mtgOfflineSaveBtn');
+        if (b) { try { b.disabled = _mtgRecState !== 'idle'; } catch (e) {} }
+        try { Promise.resolve(mtgOfflineUiRefresh()).catch(function () {}); } catch (e) {}
+    }
+}
+async function mtgOfflineClear() {
+    if (_mtgRecState !== 'idle') {
+        try { showToast('هنگام ضبط، پاک‌کردن ذخیرهٔ آفلاین ممکن نیست'); } catch (e) {}
+        return;
+    }
+    let yes = false;
+    try { yes = window.confirm('ذخیرهٔ آفلاین موتور TinyASR (حدود ۳۲ مگابایت) از این دستگاه پاک شود؟ برای استفادهٔ دوبارهٔ آفلاین باید یک‌بار دیگر با اینترنت متصل شوید.'); } catch (e) { yes = false; }
+    if (!yes) return;
+    const W = _mtgSttW;
+    if (W.w || W.booting) mtgSttWorkerReset();
+    let cleared = false;
+    try {
+        const db = await mtgTinyOpenDB();
+        cleared = await new Promise(function (resolve) {
+            let tx;
+            try { tx = db.transaction([MTG_TINY_STORE, MTG_TINY_INFO], 'readwrite'); } catch (e) { resolve(false); return; }
+            try { tx.objectStore(MTG_TINY_STORE).clear(); tx.objectStore(MTG_TINY_INFO).clear(); } catch (e) { resolve(false); return; }
+            tx.oncomplete = function () { resolve(true); };
+            tx.onerror = function () { resolve(false); };
+            tx.onabort = function () { resolve(false); };
+        });
+    } catch (e) { cleared = false; }
+    if (_mtgRecState === 'idle') { mtgSetBadge('تشخیص صوت: غیرفعال', 'off'); mtgSRNote('', ''); }
+    await mtgOfflineUiRefresh();
+    try { showToast(cleared ? '🗑 ذخیرهٔ آفلاین TinyASR پاک شد' : 'پاک‌کردن ذخیرهٔ آفلاین ممکن نشد'); } catch (e) {}
+}
+// خواندن اسکریپت کارگر از حافظهٔ آفلاین (با بررسی اندازه و sha256 در صورت وجود crypto.subtle)
+async function mtgSttWorkerFromCache(id) {
+    try {
+        const rec = await mtgTinyIdbGet(MTG_TINY_STORE, 'stt-worker.js');
+        if (!rec) return null;
+        const data = mtgTinyBytes(rec.data);
+        if (!data || !data.length || data.length > 2000000) return null;
+        if (Number(rec.size) && data.length !== Number(rec.size)) return null;
+        if (rec.sha256) {
+            const hex = await mtgTinySha256Hex(data);
+            if (hex !== null && hex !== rec.sha256) return null;
+        }
+        return data;
+    } catch (e) { return null; }
+}
+function mtgSttWorkerAttach(W, w, id, viaCache) {
+    W.w = w; W.model = id; W.ready = false; W.loading = true; W.booted = false; W.failed = '';
+    W.progressPct = 0; W.loadStartedAt = Date.now(); W.lastProgressAt = Date.now();
+    W.booting = true; W.viaCache = !!viaCache;
+    w.onmessage = function (ev) { mtgSttWorkerOnMessage(W, w, (ev && ev.data) || {}); };
+    w.onerror = function (ev) {
+        if (W.w !== w) return;
+        if (!viaCache && !W.cacheTried) {
+            // 🔧 v289.148: اگر اسکریپت کارگر از شبکه/کش HTTP نیامد (مثلاً آفلاین پس از بستن مرورگر یا پاک‌شدن کش HTTP)،
+            // همان اسکریپت ذخیره‌شده در IndexedDB را به‌صورت Blob اجرا کن
+            try { if (ev && ev.preventDefault) ev.preventDefault(); } catch (e) {}
+            W.cacheTried = true;
+            mtgSttWorkerBootCached(W, id);
+            return;
+        }
+        const msg = 'بارگذاری موتور محلی ناموفق بود' + ((ev && ev.message) ? ': ' + String(ev.message).slice(0, 100) : '');
+        const L = W.currentL;
+        if (L && _mtgLocal === L) { mtgLocalFail(L, msg, { resetWorker: true }); return; }
+        mtgSttWorkerReset();
+        W.failed = msg;
+        if (_mtgRecState === 'idle') mtgSttPreloadUi(msg);
+    };
+    w.postMessage({ type: 'config', base: new URL('vendor/tinyasr/', document.baseURI).href });
+    w.postMessage({ type: 'load', model: id });
+    if (!W.tick) W.tick = setInterval(mtgSttPreloadTick, 5000);
+}
+function mtgSttWorkerBootCached(W, id) {
+    if (W !== _mtgSttW || W.model !== id) return;
+    const dead = W.w;
+    W.w = null;
+    try { if (dead) { dead.onmessage = null; dead.onerror = null; dead.terminate(); } } catch (e) {}
+    W.booting = true; W.loading = true; W.booted = false;
+    W.loadStartedAt = Date.now(); W.lastProgressAt = Date.now();
+    function bootFail(msg) {
+        if (W !== _mtgSttW || W.model !== id) return;
+        W.booting = false; W.loading = false;
+        const L = W.currentL;
+        if (L && _mtgLocal === L) { mtgLocalFail(L, msg, { resetWorker: true }); return; }
+        mtgSttWorkerReset();
+        W.failed = msg;
+        if (_mtgRecState === 'idle') mtgSttPreloadUi(msg);
+    }
+    mtgSttWorkerFromCache(id).then(function (src) {
+        if (W !== _mtgSttW || W.model !== id || W.w) return;
+        if (!src) { bootFail('بارگذاری موتور محلی ناموفق بود: نسخهٔ ذخیره‌شدهٔ کارگر در حافظهٔ آفلاین پیدا نشد (یک‌بار با اینترنت متصل دوباره باز کنید)'); return; }
+        let blobUrl = '', w2 = null;
+        try {
+            blobUrl = URL.createObjectURL(new Blob([src], { type: 'text/javascript' }));
+            w2 = new Worker(blobUrl, { type: 'module' });
+        } catch (e) {
+            try { if (blobUrl) URL.revokeObjectURL(blobUrl); } catch (e2) {}
+            bootFail('بارگذاری موتور محلی از حافظهٔ آفلاین ناموفق بود');
+            return;
+        }
+        W.blobUrl = blobUrl;
+        try { mtgSttWorkerAttach(W, w2, id, true); }
+        catch (e) { bootFail('بارگذاری موتور محلی از حافظهٔ آفلاین ناموفق بود'); }
+    }).catch(function () {
+        bootFail('بارگذاری موتور محلی از حافظهٔ آفلاین ناموفق بود');
+    });
+}
+
 // ─── کارگر مشترک و پیش‌بارگذاری مدل (v289.145) ─────────────────────────
 // مدل یک‌بار در Worker ماژول بارگذاری می‌شود و بین جلسه‌های ضبط همان صفحه مشترک می‌ماند؛
 // باز کردن پنل جلسه، بارگذاری را در پس‌زمینه آغاز می‌کند تا با زدن «شروع ضبط» معطل نمانیم.
@@ -56021,6 +56437,8 @@ function mtgSttWorkerReset() {
     try { if (W.w) { W.w.onmessage = null; W.w.onerror = null; W.w.terminate(); } } catch (e) {}
     W.w = null; W.model = ''; W.actualModel = ''; W.ready = false; W.loading = false; W.booted = false;
     W.progressPct = 0; W.loadStartedAt = 0; W.lastProgressAt = 0; W.failed = '';
+    try { if (W.blobUrl) { URL.revokeObjectURL(W.blobUrl); W.blobUrl = null; } } catch (e) {}
+    W.cacheTried = false; W.booting = false; W.viaCache = false;
     if (cur) cur.worker = null;
 }
 function mtgSttWorkerEnsure(model) {
@@ -56028,50 +56446,46 @@ function mtgSttWorkerEnsure(model) {
     const id = model || mtgLocalPickModel();
     if (W.w && W.model === id) return W;
     if (W.w && W.model !== id) mtgSttWorkerReset();
+    if (W.booting && W.model === id) return W;
     if (typeof Worker === 'undefined') throw new Error('no Worker');
-    const w = new Worker(new URL('vendor/whisper/stt-worker.js', document.baseURI).href, { type: 'module' });
-    W.w = w; W.model = id; W.ready = false; W.loading = true; W.booted = false; W.failed = '';
-    W.progressPct = 0; W.loadStartedAt = Date.now(); W.lastProgressAt = Date.now();
-    w.onmessage = function (ev) { mtgSttWorkerOnMessage(W, w, (ev && ev.data) || {}); };
-    w.onerror = function (ev) {
-        if (W.w !== w) return;
-        const msg = 'بارگذاری موتور محلی ناموفق بود' + ((ev && ev.message) ? ': ' + String(ev.message).slice(0, 100) : '');
-        const L = W.currentL;
-        if (L && _mtgLocal === L) { mtgLocalFail(L, msg, { resetWorker: true }); return; }
-        mtgSttWorkerReset();
-        W.failed = msg;
-        if (_mtgRecState === 'idle') mtgSttPreloadUi(msg);
-    };
-    try { w.postMessage({ type: 'load', model: id }); }
+    const w = new Worker(new URL('vendor/tinyasr/stt-worker.js', document.baseURI).href, { type: 'module' });
+    W.cacheTried = false; W.booting = true; W.viaCache = false;
+    try { mtgSttWorkerAttach(W, w, id, false); }
     catch (e) { mtgSttWorkerReset(); throw e; }
-    if (!W.tick) W.tick = setInterval(mtgSttPreloadTick, 5000);
     return W;
 }
 function mtgSttWorkerOnMessage(W, w, m) {
     if (W.w !== w) return;
     const L = W.currentL;
-    if (m.type === 'boot') { W.booted = true; W.lastProgressAt = Date.now(); return; }
+    if (m.type === 'boot') {
+        W.booted = true; W.booting = false; W.lastProgressAt = Date.now();
+        try { if (W.blobUrl) { URL.revokeObjectURL(W.blobUrl); W.blobUrl = null; } } catch (e) {}
+        return;
+    }
     if (m.type === 'progress') {
         W.lastProgressAt = Date.now();
         const tot = Number(m.total) || 0, ld = Number(m.loaded) || 0;
         if (tot > 0) W.progressPct = Math.min(99, Math.floor(ld / tot * 100));
         if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
         else if (_mtgRecState === 'idle' && !_mtgSessionId) mtgSttPreloadUi('');
+        try { mtgOfflineUiRefreshSoon(); } catch (e) {}
         return;
     }
     if (m.type === 'ready') {
-        W.ready = true; W.loading = false; W.lastProgressAt = Date.now();
-        // مدل واقعیِ بارگذاری‌شده ممکن است پس از جایگزینی خودکار Tiny→Base متفاوت باشد
+        W.ready = true; W.loading = false; W.booting = false; W.lastProgressAt = Date.now();
+        // 🔧 v289.147: مدل واقعیِ بارگذاری‌شده (tinyasr-en-fa) در W.actualModel نگه داشته می‌شود
         if (m.model) W.actualModel = String(m.model);
         W.progressPct = 100;
         if (L && _mtgLocal === L) mtgLocalOnWorker(L, m);
         else if (_mtgRecState === 'idle' && !_mtgSessionId) mtgSttPreloadUi('');
+        try { Promise.resolve(mtgOfflineUiRefresh()).catch(function () {}); } catch (e) {}
         return;
     }
     if (m.type === 'error' && m.stage === 'load') {
         const msg = 'بارگذاری موتور محلی ناموفق بود' + (m.message ? ': ' + String(m.message).slice(0, 120) : '');
         mtgSttWorkerReset();
         W.failed = msg;
+        try { Promise.resolve(mtgOfflineUiRefresh()).catch(function () {}); } catch (e) {}
         if (L && _mtgLocal === L) {
             if (L.stopping || L.cancelled) {
                 L.cancelled = true; L.ready = false;
@@ -56111,18 +56525,18 @@ function mtgSttPreloadUi(errMsg) {
     const W = _mtgSttW;
     if (errMsg) {
         mtgSetBadge('موتور محلی آماده نشد ⚠️', 'warn');
-        mtgSRNote('⚠️ ' + errMsg + '؛ با شروع ضبط، تشخیص با سرویس گفتار مرورگر (در صورت پشتیبانی و اتصال اینترنت) امتحان می‌شود. اتصال و بارگذاری پوشهٔ vendor/whisper (از جمله models/whisper-tiny) را بررسی کنید.', 'warn');
+        mtgSRNote('⚠️ ' + errMsg + '؛ با شروع ضبط، تشخیص با سرویس گفتار مرورگر (در صورت پشتیبانی و اتصال اینترنت) امتحان می‌شود. اتصال و بارگذاری پوشهٔ vendor/tinyasr (شامل tinyasr.manifest.json، هستهٔ wasm، فایل VAD و تکه‌های en-fa.tzf.gz.part1..7) را بررسی کنید؛ برای استفادهٔ آفلاین یک‌بار با اینترنت متصل شوید و دکمهٔ «💾 ذخیره برای استفادهٔ آفلاین» را بزنید.', 'warn');
         return;
     }
     if (W.ready) {
         const info = mtgSttModelInfo(W.actualModel || W.model || mtgLocalPickModel());
         mtgSetBadge('موتور محلی آماده است', 'on');
-        mtgSRNote('✅ موتور تشخیص صوت محلی Whisper (' + info.label + ') آماده است؛ با شروع ضبط، متن هر ۴ تا ۷ ثانیه یک‌بار اضافه می‌شود و بدون اینترنت کار می‌کند.', '');
+        mtgSRNote('✅ موتور تشخیص صوت محلی TinyASR (' + info.label + ') آماده است؛ با شروع ضبط، متن هر ۴ تا ۷ ثانیه یک‌بار اضافه می‌شود و بدون اینترنت کار می‌کند (دارایی‌های تأییدشده در حافظهٔ دائمی مرورگر ذخیره می‌شوند).', '');
     } else if (W.w && (W.loading || W.currentL)) {
         const info = mtgSttModelInfo(W.model || mtgLocalPickModel());
         const pct = W.progressPct || 0;
         mtgSetBadge('آماده‌سازی موتور محلی… ' + toPersianDigits(pct) + '٪', 'on');
-        mtgSRNote('⏳ موتور تشخیص صوت محلی Whisper (' + info.label + ') در حال بارگذاری در پس‌زمینه است (بار اول حدود ' + info.mb + ' مگابایت از خود برنامه؛ پس از آن در حافظهٔ مرورگر می‌ماند). با شروع ضبط هم می‌توانید صحبت کنید؛ اگر دیر شد، متن پس از توقف هم کامل می‌شود.', '');
+        mtgSRNote('⏳ موتور تشخیص صوت محلی TinyASR (' + info.label + ') در حال بارگذاری در پس‌زمینه است (بار اول حدود ' + info.mb + ' مگابایت از خود برنامه در تکه‌های حداکثر ۵ مگابایتی؛ پس از آن در حافظهٔ دائمی مرورگر (IndexedDB) ذخیره می‌شود و دفعات بعد حتی بدون اینترنت از همان حافظه بارگذاری می‌گردد). با شروع ضبط هم می‌توانید صحبت کنید؛ اگر دیر شد، متن پس از توقف هم کامل می‌شود.', '');
     }
 }
 function mtgSttPreload() {
@@ -56132,7 +56546,7 @@ function mtgSttPreload() {
         if (toggle && !toggle.checked) return;
         const model = mtgLocalPickModel();
         const W = _mtgSttW;
-        if (W.w && W.model === model && !W.failed) { mtgSttPreloadUi(''); return; }
+        if ((W.w || W.booting) && W.model === model && !W.failed) { mtgSttPreloadUi(''); return; }
         mtgSttWorkerEnsure(model);
         mtgSttPreloadUi('');
     } catch (e) { mtgSttPreloadUi('ساخت موتور محلی در این مرورگر ممکن نشد'); }
@@ -56172,10 +56586,10 @@ function mtgLocalStart() {
     if (W.ready) {
         L.ready = true;
         mtgSetBadge('در حال شنیدن (محلی)…', 'on');
-        mtgSRNote('✅ موتور محلی Whisper (' + info.label + ') فعال است (بدون اینترنت؛ زبان: ' + (L.lang === 'en' ? 'English' : 'فارسی') + '). متن هر ۴ تا ۷ ثانیه یک‌بار به کادر اضافه می‌شود.', '');
+        mtgSRNote('✅ موتور محلی TinyASR (' + info.label + ') فعال است (بدون اینترنت؛ زبان: ' + (L.lang === 'en' ? 'English' : 'فارسی') + '). متن هر ۴ تا ۷ ثانیه یک‌بار به کادر اضافه می‌شود.', '');
     } else {
         mtgSetBadge('آماده‌سازی موتور متن محلی…', 'on');
-        mtgSRNote('⏳ موتور تشخیص صوت محلی Whisper (' + info.label + ') در حال بارگذاری است؛ بار اول حدود ' + info.mb + ' مگابایت از خود برنامه دریافت می‌شود و پس از آن در حافظهٔ مرورگر می‌ماند. ضبط صوت ادامه دارد و اگر پیش از آماده‌شدن متوقف کنید، متن پس از آماده‌شدن مدل کامل می‌شود.', '');
+        mtgSRNote('⏳ موتور تشخیص صوت محلی TinyASR (' + info.label + ') در حال بارگذاری است؛ بار اول حدود ' + info.mb + ' مگابایت از خود برنامه (در تکه‌های حداکثر ۵ مگابایتی) دریافت و در حافظهٔ دائمی مرورگر (IndexedDB) ذخیره می‌شود؛ بارهای بعدی حتی بدون اینترنت از همان حافظه بارگذاری می‌شوند. ضبط صوت ادامه دارد و اگر پیش از آماده‌شدن متوقف کنید، متن پس از آماده‌شدن مدل کامل می‌شود.', '');
     }
     if (!mtgLocalTapStart(L)) { mtgLocalFail(L, L.lastTapErr || 'دریافت صدای زنده برای موتور محلی ممکن نشد'); return; }
     L.watchdog = setInterval(function () { mtgLocalWatchdog(L); }, 2000);
@@ -56197,25 +56611,47 @@ function mtgLocalTapStart(L) {
         const onBlock = function (f32) { mtgLocalOnPcm(L, f32, L.inputRate); };
         L.onBlock = onBlock;
         if (ctx.audioWorklet && typeof AudioWorkletNode !== 'undefined') {
-            const workletUrl = new URL('vendor/whisper/stt-worklet.js', document.baseURI).href;
-            ctx.audioWorklet.addModule(workletUrl).then(function () {
-                if (_mtgLocal !== L || L.tapClosed || L.stopping || L.cancelled) return;
-                try {
-                    const node = new AudioWorkletNode(ctx, 'yadavar-stt-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
-                    node.port.onmessage = function (ev) { if (_mtgLocal === L && ev && ev.data) onBlock(ev.data); };
-                    src.connect(node);
-                    node.connect(ctx.destination); // گره باید به مقصد وصل باشد تا کشیده شود؛ خروجی آن ساکت است
-                    L.node = node;
-                } catch (e) { mtgLocalTapLegacy(L, src, onBlock); }
-            }).catch(function () {
-                if (_mtgLocal !== L || L.tapClosed || L.stopping || L.cancelled) return;
-                if (!L.node && !L.legacy) mtgLocalTapLegacy(L, src, onBlock);
-            });
+            mtgSttWorkletStart(L, ctx, src, onBlock);
         } else {
             mtgLocalTapLegacy(L, src, onBlock);
         }
         return true;
     } catch (e) { L.lastTapErr = 'اتصال به صدای زنده ناموفق بود'; return false; }
+}
+// 🔧 v289.148: راه‌اندازی AudioWorklet؛ اول نسخهٔ ذخیره‌شده در حافظهٔ آفلاین (IndexedDB) به‌صورت Blob،
+// بعد مسیر مستقیم vendor/tinyasr/stt-worklet.js و در نهایت ScriptProcessor جایگزین.
+function mtgSttWorkletStart(L, ctx, src, onBlock) {
+    const directUrl = new URL('vendor/tinyasr/stt-worklet.js', document.baseURI).href;
+    function useUrl(u, revoke) {
+        let p;
+        try { p = ctx.audioWorklet.addModule(u); } catch (e) { p = Promise.reject(e); }
+        return Promise.resolve(p).then(function () {
+            if (revoke) { try { URL.revokeObjectURL(u); } catch (e) {} }
+            if (_mtgLocal !== L || L.tapClosed || L.stopping || L.cancelled) return;
+            try {
+                const node = new AudioWorkletNode(ctx, 'yadavar-stt-tap', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [1], channelCount: 1, channelCountMode: 'explicit' });
+                node.port.onmessage = function (ev) { if (_mtgLocal === L && ev && ev.data) onBlock(ev.data); };
+                src.connect(node);
+                node.connect(ctx.destination); // گره باید به مقصد وصل باشد تا کشیده شود؛ خروجی آن ساکت است
+                L.node = node;
+            } catch (e) { mtgLocalTapLegacy(L, src, onBlock); }
+        }, function (err) {
+            if (revoke) { try { URL.revokeObjectURL(u); } catch (e) {} }
+            throw err;
+        });
+    }
+    mtgTinyIdbGet(MTG_TINY_STORE, 'stt-worklet.js').then(function (rec) {
+        const bytes = rec ? mtgTinyBytes(rec.data) : null;
+        if (!bytes || !bytes.length || bytes.length > 500000) throw new Error('no-cached-worklet');
+        if (Number(rec.size) && bytes.length !== Number(rec.size)) throw new Error('bad-cached-worklet');
+        const blobUrl = URL.createObjectURL(new Blob([bytes], { type: 'text/javascript' }));
+        return useUrl(blobUrl, true);
+    }).catch(function () {
+        return useUrl(directUrl, false);
+    }).catch(function () {
+        if (_mtgLocal !== L || L.tapClosed || L.stopping || L.cancelled) return;
+        if (!L.node && !L.legacy) mtgLocalTapLegacy(L, src, onBlock);
+    });
 }
 function mtgLocalTapLegacy(L, src, onBlock) {
     try {
@@ -56293,10 +56729,10 @@ function mtgLocalTryCut(L, force) {
 function mtgLocalEnqueue(L, chunk) {
     if (!L || L.cancelled || !chunk || !chunk.length) return;
     const dur = chunk.length / 16000;
-    if (dur < 0.45) return; // قطعهٔ خیلی کوتاه معمولاً سکوت/نویز است و Whisper روی آن توهم می‌زند
+    if (dur < 0.45) return; // قطعهٔ خیلی کوتاه معمولاً سکوت/نویز است و مدل روی آن متن ناخواسته نمی‌سازد
     if (mtgRms(chunk, 0, chunk.length) < 0.0012) return; // سکوت تقریباً کامل
     L.queue.push(chunk);
-    // 🔧 v289.145: اگر پردازش از ضبط عقب افتاد، دو قطعهٔ قدیمی را (تا سقف ~۲۶ ثانیه، کمتر از ۳۰ ثانیهٔ Whisper)
+    // 🔧 v289.145: اگر پردازش از ضبط عقب افتاد، دو قطعهٔ قدیمی را (تا سقف ~۲۶ ثانیه)
     // ادغام کن؛ اگر هر دو بزرگ بودند قدیمی‌تر کنار گذاشته می‌شود تا صف از کنترل خارج نشود.
     while (L.queue.length > 4) {
         const a = L.queue.shift(), b = L.queue.shift();
@@ -56332,7 +56768,7 @@ function mtgLocalCleanText(raw, lang) {
         .replace(/[♪♫]+/g, ' ')
         .replace(/\s+/g, ' ').trim();
     if (!t) return '';
-    // حذف توهم‌های رایج Whisper روی قطعه‌های کوتاه/کم‌صدا
+    // حذف متن‌های ناخواستهٔ رایج روی قطعه‌های کوتاه/کم‌صدا
     if (/^(thank you( for watching)?|thanks for watching|please subscribe|subscribe to my channel|شکرگزار|ممنون از تماشای شما)[\s.!…]*$/i.test(t)) return '';
     // اگر یک جملهٔ کوتاه پشت‌سرهم تکرار شده بود، یک نسخه نگه دار
     for (let i = 0; i < 2; i++) t = t.replace(/([^.!?؟]{4,}[.!?؟])\s*\1+/g, '$1');
@@ -56390,13 +56826,12 @@ function mtgLocalOnWorker(L, m) {
                 mtgSRNote('⏳ در حال آماده‌سازی موتور محلی برای پردازش متن ذخیره‌شده… ' + toPersianDigits(pct) + '٪', '');
             } else if (L.active) {
                 mtgSetBadge('بارگذاری موتور محلی… ' + toPersianDigits(pct) + '٪', 'on');
-                mtgSRNote('⏳ بارگذاری موتور تشخیص صوت محلی Whisper (' + (L.model === 'whisper-tiny' ? 'Tiny' : 'Base') + '): ' + toPersianDigits(pct) + '٪ (بار اول حدود ' + (L.model === 'whisper-tiny' ? '۴۲' : '۸۰') + ' مگابایت از خود برنامه؛ پس از آن در حافظهٔ مرورگر می‌ماند). ضبط صوت ادامه دارد و اگر پیش از آماده‌شدن متوقف کنید، متن پس از آماده‌شدن کامل می‌شود.', '');
+                mtgSRNote('⏳ بارگذاری موتور تشخیص صوت محلی TinyASR (' + mtgSttModelInfo(L.model).label + '): ' + toPersianDigits(pct) + '٪ (بار اول حدود ' + mtgSttModelInfo(L.model).mb + ' مگابایت از خود برنامه در تکه‌های حداکثر ۵ مگابایتی؛ پس از آن در حافظهٔ دائمی مرورگر (IndexedDB) ذخیره می‌شود و دفعات بعد حتی بدون اینترنت از همان حافظه بارگذاری می‌گردد). ضبط صوت ادامه دارد و اگر پیش از آماده‌شدن متوقف کنید، متن پس از آماده‌شدن کامل می‌شود.', '');
             }
         }
         return;
     }
     if (m.type === 'ready') {
-        const pickedModel = L.model;
         const actualModel = m.model ? String(m.model) : '';
         L.ready = true;
         if (actualModel) L.model = actualModel;
@@ -56411,9 +56846,7 @@ function mtgLocalOnWorker(L, m) {
         if (L.token !== _mtgSR.token || !_mtgSR.active) return;
         mtgShowInterim('');
         mtgSetBadge('در حال شنیدن (محلی)…', 'on');
-        let fallbackNote = '';
-        if (actualModel && actualModel !== pickedModel) fallbackNote = ' (مدل سبک در دسترس نبود؛ مدل Base استفاده شد)';
-        mtgSRNote('✅ موتور محلی Whisper (' + info.label + ')' + fallbackNote + ' فعال است (بدون اینترنت؛ زبان: ' + (L.lang === 'en' ? 'English' : 'فارسی') + '). متن هر ۴ تا ۷ ثانیه یک‌بار به کادر اضافه می‌شود.', '');
+        mtgSRNote('✅ موتور محلی TinyASR (' + info.label + ') فعال است (بدون اینترنت؛ زبان: ' + (L.lang === 'en' ? 'English' : 'فارسی') + '). متن هر ۴ تا ۷ ثانیه یک‌بار به کادر اضافه می‌شود.', '');
         mtgLocalPump(L);
         if (L.busy) mtgShowInterim('در حال تبدیل گفتار به متن…');
         return;
@@ -56621,8 +57054,8 @@ function mtgSRStart() {
     _mtgSR.cycles = 0;
     _mtgSR.noTrackArg = false;
     _mtgSR.engine = '';
-    // 🔧 v289.144: مسیر اصلی = موتور محلی Whisper داخل مرورگر (بدون اینترنت)؛
-    //   Web Speech فقط وقتی که مرورگر WebAudio/Worker/WASM نداشته باشد یا موتور محلی خطا دهد.
+    // 🔧 v289.144/147: مسیر اصلی = موتور محلی TinyASR داخل مرورگر (بدون اینترنت)؛
+    //   Web Speech فقط وقتی که مرورگر WebAudio/Worker/WASM/DecompressionStream نداشته باشد یا موتور محلی خطا دهد.
     if (mtgLocalSupported()) {
         _mtgSR.active = true;
         _mtgSR.fatal = false;
