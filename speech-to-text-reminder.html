@@ -10279,6 +10279,30 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
     </div>
 </div>
 
+<style>
+/* 🔧 v289.150: پرسش موتور تشخیص صوت (گوگل آنلاین پیش‌فرض / موتور محلی TinyASR آفلاین) */
+#sttEngineOverlay { z-index: 2147483000; }
+.stt-engine-modal { max-width: 440px; width: calc(100% - 28px); padding: 18px 16px 14px; text-align: center; }
+.stt-engine-modal h3 { margin: 0 0 10px; font-size: 17px; color: #1f3550; }
+.stt-engine-msg { margin: 0 0 12px; font-size: 13.5px; line-height: 1.9; color: #37474f; }
+.stt-engine-actions { display: flex; flex-direction: column; gap: 8px; }
+.stt-engine-btn { width: 100%; padding: 11px 12px; font-size: 14px; font-weight: 700; border-radius: 12px; }
+.stt-engine-hint { margin-top: 10px; font-size: 12px; line-height: 1.8; color: #607d8b; }
+</style>
+<!-- 🔧 v289.150: پرسش موتور تشخیص صوت — پیش‌فرض همیشه گوگل (آنلاین و آفلاین)؛ موتور محلی فقط با انتخاب خود کاربر -->
+<div class="modal-overlay" id="sttEngineOverlay" onclick="if(event.target===this) sttEngineChoose(null)">
+    <div class="modal stt-engine-modal" role="dialog" aria-modal="true" aria-labelledby="sttEngineTitle" onclick="event.stopPropagation()">
+        <h3 id="sttEngineTitle">🎙️ موتور تشخیص صوت</h3>
+        <p id="sttEngineMsg" class="stt-engine-msg"></p>
+        <div class="stt-engine-actions">
+            <button type="button" class="btn btn-primary stt-engine-btn" id="sttEngineGoogleBtn" onclick="sttEngineChoose('google')">🌐 گوگل (آنلاین) — پیش‌فرض</button>
+            <button type="button" class="btn btn-secondary stt-engine-btn" id="sttEngineLocalBtn" onclick="sttEngineChoose('local')">💻 موتور محلی TinyASR (آفلاین)</button>
+            <button type="button" class="btn btn-secondary stt-engine-btn" id="sttEngineCancelBtn" onclick="sttEngineChoose(null)">انصراف</button>
+        </div>
+        <div id="sttEngineHint" class="stt-engine-hint"></div>
+    </div>
+</div>
+
 <!-- ════════════════════════════════════════════════════════════════════
      🔧 v289.142 (الزام کاربر — ۲۰۲۶-۱۲-۲۸): پنل «ضبط جلسه و پیاده‌سازی متن» —
      ضبط پیوستهٔ صدای اتاق با MediaRecorder + تقویت صدای دور (WebAudio Gain +
@@ -10296,12 +10320,12 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
         </div>
         <p class="mtg-intro">
             صدای اتاق را به‌صورت <b>پیوسته</b> ضبط کنید؛ صداهای دور و ضعیف با تقویت بهره و فشرده‌ساز بهتر شنیده می‌شوند.
-            هم‌زمان صوت به <b>متن</b> تبدیل می‌شود: موتور <b>محلی TinyASR</b> (متن‌باز و رایگان تلگرام، مجوز Apache-2.0) داخل همین مرورگر اجرا می‌شود؛ بار اول حدود ۳۲ مگابایت (یک مدل دوزبانه برای فارسی و انگلیسی، از خود برنامه) دریافت و پس از بررسی اندازه و SHA-256 در <b>حافظهٔ دائمی مرورگر (IndexedDB)</b> ذخیره می‌شود؛ بنابراین پس از آن، حتی پس از بستن تب یا برنامه و بدون اینترنت، <b>به اینترنت نیازی ندارد</b> و از همان دستگاه بارگذاری می‌شود. فایل صوتی و متن در آرشیو همین دستگاه می‌مانند و می‌توانید متن نهایی را ویرایش و به <b>PDF</b> تبدیل کنید.
+            هم‌زمان صوت به <b>متن</b> تبدیل می‌شود. هنگام شروع ضبط پرسیده می‌شود: موتور آنلاین <b>گوگل</b> (پیش‌فرض وقتی اینترنت وصل است) یا موتور محلی TinyASR (آفلاین)؛ اگر اینترنت قطع باشد همان گوگل پیش‌فرض می‌ماند و می‌توانید خودتان موتور محلی را انتخاب کنید. اگر موتور محلی انتخاب شود: موتور <b>محلی TinyASR</b> (متن‌باز و رایگان تلگرام، مجوز Apache-2.0) داخل همین مرورگر اجرا می‌شود؛ بار اول حدود ۳۲ مگابایت (یک مدل دوزبانه برای فارسی و انگلیسی، از خود برنامه) دریافت و پس از بررسی اندازه و SHA-256 در <b>حافظهٔ دائمی مرورگر (IndexedDB)</b> ذخیره می‌شود؛ بنابراین پس از آن، حتی پس از بستن تب یا برنامه و بدون اینترنت، <b>به اینترنت نیازی ندارد</b> و از همان دستگاه بارگذاری می‌شود. فایل صوتی و متن در آرشیو همین دستگاه می‌مانند و می‌توانید متن نهایی را ویرایش و به <b>PDF</b> تبدیل کنید.
         </p>
         <label class="mtg-label" for="mtgTitleInput">عنوان جلسه</label>
         <input id="mtgTitleInput" type="text" maxlength="120" autocomplete="off" placeholder="مثلاً جلسهٔ هفتگی هیئت‌مدیره…" oninput="mtgOnMetaInput()">
         <div class="mtg-opts">
-            <label class="mtg-opt"><input type="checkbox" id="mtgSttToggle" checked onchange="mtgSttToggleChanged()"> تبدیل آنی صدا به متن (موتور محلی)</label>
+            <label class="mtg-opt"><input type="checkbox" id="mtgSttToggle" checked onchange="mtgSttToggleChanged()"> تبدیل آنی صدا به متن (هنگام شروع، موتور پرسیده می‌شود: گوگل یا محلی)</label>
             <label class="mtg-opt">زبان تشخیص:
                 <select id="mtgSttLang" title="زبان گفتار برای موتور محلی TinyASR (فارسی/انگلیسی)" onchange="mtgSttLangChanged()">
                     <option value="fa" selected>فارسی</option>
@@ -15024,6 +15048,45 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   ⚠️ نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی میزبان وب
 //   بارگذاری شوند (deployهای قبلی news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
 // ════════════════════════════════════════════════════════════════════
+// 🔧 v289.150-2027-01-01 (الزام کاربر: «موبایل و مبالغ رو مثل قبل درست نمینویسه . درسش کن» + «این استفاده از موتور محلی با گوگل رو از کاربر بپرسد وقتی اینترنت وصل هست پیش فرض گوگل باشد مگر کاربر خودش محلی را بخواهد و اینترنت قطع هست هم گوگل بماند بگوید به کاربر خودش محلی کند» — پرسش موتور تشخیص صوت + رفع نوشتن موبایل و مبالغ)
+// ۱) مشکل: در v289.149 موتور محلی TinyASR به‌طور خودکار در همهٔ میکروفون‌ها فعال شده بود؛ کاربر گزارش داد
+//   «موبایل و مبالغ را مثل قبل درست نمی‌نویسد» و خواست خودش بین گوگل و موتور محلی انتخاب کند: وقتی اینترنت
+//   وصل است پیش‌فرض گوگل باشد مگر خودش محلی را بخواهد؛ وقتی اینترنت قطع است هم گوگل بماند و به کاربر بگوید
+//   خودش محلی را انتخاب کند.
+// ۲) پرسش موتور (sttEngineAsk / sttEngineChoose / sttEngineCancel + کادر #sttEngineOverlay): هنگام روشن‌کردن
+//   هر میکروفون (تسک/یادآور، یادداشت‌ها، شرح سند حسابداری، متن رکورد حسابداری و ضبط جلسه) از کاربر پرسیده
+//   می‌شود «گوگل (آنلاین)» یا «موتور محلی TinyASR (آفلاین)»؛ دکمهٔ گوگل همیشه اول و پیش‌فرض است (آنلاین و
+//   آفلاین). اگر اینترنت قطع باشد متن کادر می‌گوید «موتور گوگل بدون اینترنت کار نمی‌کند؛ همان گوگل می‌ماند و
+//   برای تشخیص صوت آفلاین خودتان موتور محلی TinyASR را انتخاب کنید». انصراف یا Back = لغو شروع ضبط؛ کادر در
+//   نقشه‌های _OVERLAY_ID_BY_TYPE/_CLOSE_FN_BY_TYPE و closeModalByType ثبت شده (بستن با Back/صفحهٔ دیگر امن).
+//   اگر مرورگر موتور محلی را پشتیبانی نکند اصلاً پرسیده نمی‌شود و همان مسیر قبلی Web Speech (گوگل) می‌ماند؛
+//   در تست‌های G1/G2 که locSttSupported=false است نیز رفتار قبلی دست‌نخورده می‌ماند. startAdding در حالت آفلاین
+//   خودکار ضبط محلی را شروع نمی‌کند؛ فرم تایپ با پیام راهنمای انتخاب محلی نمایش داده می‌شود. پنل جلسه هم
+//   هنگام شروع ضبط (تیک تبدیل متن روشن) می‌پرسد و mtgSRStart(engine) فقط با engine==='local' موتور محلی و
+//   در غیر این صورت Web Speech را اجرا می‌کند؛ متن راهنمای پنل و برچسب تیک به‌روز شد (پیش‌بارگذاری و دکمه‌های
+//   حافظهٔ آفلاین دست‌نخورده).
+// ۳) اصلاح نوشتن موبایل و مبالغ (بخش ۵ حساس + موتور محلی):
+//   الف) tryParseDigitSequence: «و» فقط وقتی نادیده گرفته می‌شود که دنبالهٔ رقم‌ها تک‌رقمی (موبایل رقم‌به‌رقم)
+//   باشد؛ قبلاً «۱۰ و ۳۰» → «۱۰۳۰»، «۲۵۰ و ۵۰» → «۲۵۰۵۰» و «۲۰۰ و ۵۰۰۰۰۰» → «۲۰۰۵۰۰۰۰۰» می‌شد. همچنین
+//   اگر مدل محلی «صفر» را در شروع موبایل «صف» بنویسد و دست‌کم ۶ رقم تک‌رقمی پشتش بیاید، همان ۰ حساب می‌شود.
+//   ب) tryParseNumberSeq: «و» قبل از کلمهٔ غیرعددی مصرف نمی‌شود (مثل «۲ میلیون و پاک» → «۲٬۰۰۰٬۰۰۰ و پاک») و
+//   فهرست اعداد («۱۰ و ۳۰»، «۲۰۰ و ۵۰۰۰۰۰») جمع زده نمی‌شود؛ ترکیب‌های فارسی مثل «دویست و پنجاه»،
+//   «۲ میلیون و پانصد هزار»، «دو هزار و پانصد» مثل قبل درست می‌مانند.
+//   پ) برش صدای locStt: پس از ۳٫۶ ثانیه فقط در سکوت واقعی (RMS<0.004) بریده می‌شود و بین ۶٫۵ تا سقف سخت ۱۴
+//   ثانیه فقط با سکوت برش می‌خورد؛ قبلاً برش اجباری ۶٫۵ ثانیه‌ای وسط «پانصد هزار» آن را «۵۰۰۰۰.» و «هزار»
+//   می‌کرد و مبلغ ۲٬۵۰۰٬۰۰۰ به‌صورت ۲٬۰۵۰٬۰۰۰ + ۱٬۰۰۰ تومان نوشته می‌شد.
+//   ت) دنبالهٔ عددی بین قطعه‌ها: locSttNumSplitTail/locSttNumMerge/locSttFlushNumTail + onDrained در locSttFinishDrain؛
+//   در locSttAppendField دنبالهٔ عددی ناتمام هر قطعه (اعداد، کلمات عددی، و، واحد پول) به‌صورت پیش‌نمایش نمایش
+//   داده می‌شود و با قطعهٔ بعدی ادغام و یک‌بار تبدیل می‌شود و در پایان تخلیهٔ صف نهایی می‌شود (تایپ دستی کاربر
+//   مثل قبل محفوظ است). در یادداشت‌ها _notesLocPend/_notesLocFeedLocal/_notesLocFlushPend همین کار را می‌کنند.
+//   مثال واقعی: قطعهٔ «... مبلغ ۲ میلیون» + قطعهٔ «و ۵۰۰۰۰۰ تومان...» قبلاً «۲٬۰۰۰٬۰۰۰ و ۵۰۰٬۰۰۰ تومان» و
+//   «۰۹۱۲۳ ۴۵۶۷۸۹» می‌شد؛ اکنون «۲٬۵۰۰٬۰۰۰ تومان» و «۰۹۱۲۳۴۵۶۷۸۹» یکپارچه نوشته می‌شود.
+// ۴) سرویس‌ورکر: CACHE_NAME → yadavar-cache-v289150؛ APP_SHELL همچنان فقط leaflet، عبور هم‌مبدأ /vendor/ و
+//   IDB_VERSION (۳ در HTML، ۲ در sw.js) دست‌نخورده؛ هیچ Edge Function/SQL/manifest.json/vendor/tinyasr تغییری
+//   نکرده است؛ نیازی به redeploy هیچ Edge Function نیست؛ فقط HTML، sw.js و version.txt روی میزبان وب بارگذاری
+//   شوند (deployهای معلق news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
+// ════════════════════════════════════════════════════════════════════
+// ════════════════════════════════════════════════════════════════════
 // 🔧 v289.149-2027-01-01 (الزام کاربر: «از این مدل در جاهای دیگر برنامه که تبدیل صوت به متن داریم و فقط از موتور آنلاین گوگل استفاده می‌شد استفاده کن» — موتور محلی آفلاین TinyASR در همهٔ میکروفون‌های تبدیل صوت به متن)
 // ۱) مشکل: تا v289.148 موتور محلی TinyASR فقط در پنل «ضبط جلسه» به کار می‌رفت و چهار میکروفون دیگر
 //   برنامه (ضبط تسک/یادآور، یادداشت‌ها، شرح سند حسابداری و متن رکورد حسابداری) همچنان فقط از
@@ -15232,7 +15295,7 @@ button:focus-visible, a:focus-visible, [onclick]:focus-visible, input:focus-visi
 //   vendor/ (whisper و mediabunny.min.js) هم باید روی میزبان وب بارگذاری شود (deployهای معلق
 //   news v289.137-news و product-search v289.136-aggregator طبق قبل در انتظار کاربرند).
 // ════════════════════════════════════════════════════════════════════
-const APP_VERSION = 'v289.149-2027-01-01-tinyasr-all-stt';
+const APP_VERSION = 'v289.150-2027-01-01-stt-choice-numfix';
 console.log('[Page] APP_VERSION =', APP_VERSION);
 // 🔧 v193: نمایش نسخه در credit footer
 (function() {
@@ -15643,14 +15706,36 @@ function tryParseDigitSequence(tokens, startIdx) {
     // مثال: "شصت" (60) + "چهار" (4) → "64" (نه "604")
     // برای این کار، آخرین رقم جمع‌آوری‌شده را ذخیره می‌کنیم.
     let lastTensValue = 0;  // آخرین مقدار ده‌گانی (10, 20, ..., 90)
+    let allSingleDigits = true;  // 🔧 v289.150: همهٔ اجزای جمع‌شده تک‌رقمی‌اند؟ (برای مجاز بودن «و» بین ارقام موبایل)
 
     while (i < tokens.length) {
         let word = tokens[i].replace(/[\u200c\u200d]/g, '');
         word = word.replace(/تا$/, '').replace(/[.,،؛:!؟()«»]/g, '');
 
+        // 🔧 v289.150: مدل محلی «صفر» را در شروع شمارهٔ موبایل گاهی «صف» می‌نویسد («صف نه یک دو سه…»)؛ فقط وقتی
+        // «صف» بلافاصله با دست‌کم ۶ رقم تک‌رقمی/رقمی دنبال شود، به‌جای صفر (۰) حساب می‌شود.
+        if (word === 'صف' && collectedCount === 0) {
+            let _dcount = 0, _j = i + 1;
+            while (_j < tokens.length && _dcount < 6) {
+                let _w = tokens[_j].replace(/[\u200c\u200d]/g, '').replace(/تا$/, '').replace(/[.,،؛:!؟()«»]/g, '');
+                let _v = PERSIAN_NUM_WORDS[_w];
+                if (_v === undefined) { if (/^\d$/.test(_w) || /^[۰-۹]$/.test(_w)) _v = 1; }
+                if (_v !== undefined && _v >= 0 && _v <= 9) { _dcount++; _j++; continue; }
+                break;
+            }
+            if (_dcount >= 6) {
+                digits += '0';
+                collectedCount++;
+                i++;
+                continue;
+            }
+        }
+
         // "و" connector — skip (but only if we've already started collecting)
+        // 🔧 v289.150: «و» فقط در دنباله‌ای که همهٔ اجزایش تک‌رقمی‌اند (شمارهٔ موبایل رقم‌به‌رقم) نادیده گرفته می‌شود؛
+        // «۱۰ و ۳۰» یا «۲۵۰ و ۵۰» نباید به هم بچسبند (قبلاً «۱۰۳۰» و «۲۵۰۵۰» می‌شد).
         if (word === 'و' || word === 'وا' || word === 'وَ') {
-            if (collectedCount > 0) { i++; continue; }
+            if (collectedCount > 0 && allSingleDigits) { i++; continue; }
             else { break; }
         }
 
@@ -15678,6 +15763,7 @@ function tryParseDigitSequence(tokens, startIdx) {
             if (val % 10 === 0) {
                 // ده‌گان خالص (10, 20, 30, ..., 90)
                 lastTensValue = val;
+                allSingleDigits = false;
                 i++;
                 continue;
             } else {
@@ -15690,6 +15776,7 @@ function tryParseDigitSequence(tokens, startIdx) {
                     collectedCount++;
                 }
                 digits += String(val);
+                allSingleDigits = false;
                 collectedCount++;
                 i++;
                 continue;
@@ -15699,6 +15786,7 @@ function tryParseDigitSequence(tokens, startIdx) {
         // 🔧 اگر lastTensValue داریم و الان یک رقم (0-9) آمد، ترکیب کن
         if (val !== undefined && val < 10 && lastTensValue > 0) {
             // مثال: lastTensValue=60, val=4 → "64"
+            allSingleDigits = false;
             digits += String(lastTensValue + val);
             lastTensValue = 0;
             collectedCount++;
@@ -15740,6 +15828,7 @@ function tryParseDigitSequence(tokens, startIdx) {
             if (collectedCount === 0 && latinMatch[1].charAt(0) === '0') {
                 firstTokenWasLeadingZeroString = true;
             }
+            if (latinMatch[1].length > 1) allSingleDigits = false;
             digits += latinMatch[1];
             collectedCount++;
             i++;
@@ -15759,6 +15848,7 @@ function tryParseDigitSequence(tokens, startIdx) {
             if (collectedCount === 0 && latin.charAt(0) === '0') {
                 firstTokenWasLeadingZeroString = true;
             }
+            if (latin.length > 1) allSingleDigits = false;
             digits += latin;
             collectedCount++;
             i++;
@@ -15827,9 +15917,21 @@ function tryParseNumberSeq(tokens, startIdx) {
         word = word.replace(/تا$/, '').replace(/[.,،؛:!؟()«»]/g, '');
 
         // "و" connector
+        // 🔧 v289.150: «و» فقط وقتی مصرف می‌شود که عدد معناداری بعدش باشد؛ اگر بعدش کلمهٔ غیرعددی بیاید
+        // («۲ میلیون و پاک») یا فهرست دو عدد باشد («۱۰ و ۳۰»، «۲۰۰ و ۵۰۰۰۰۰»)، «و» حفظ و شمارش متوقف می‌شود.
         if (word === 'و' || word === 'وا' || word === 'وَ') {
-            if (foundAny) { i++; continue; }
-            else { break; }
+            if (!foundAny) break;
+            if (i + 1 >= tokens.length) break;
+            let _nw = tokens[i + 1].replace(/[\u200c\u200d]/g, '');
+            _nw = _nw.replace(/تا$/, '').replace(/[.,،؛:!؟()«»]/g, '');
+            let _nv = PERSIAN_NUM_WORDS[_nw];
+            if (_nv === undefined) { const _m = _nw.match(/^(\d+)$/); if (_m) _nv = parseInt(_m[1], 10); }
+            if (_nv === undefined) { const _pm = _nw.match(/^([۰-۹]+)$/); if (_pm) _nv = parseInt(_nw.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)), 10); }
+            if (_nv === undefined) break;
+            const _isTensOnly = (segment >= 10 && segment <= 90 && segment % 10 === 0);
+            if (_isTensOnly && _nv >= 10 && _nv < 100) break;         // «ده و سی» فهرست است نه ۴۰
+            if (total === 0 && segment >= 100 && _nv >= 100) break;   // «۲۰۰ و ۵۰۰۰۰۰» را به هم نچسبان
+            i++; continue;
         }
 
         let val = PERSIAN_NUM_WORDS[word];
@@ -18539,14 +18641,27 @@ function taskSafeStart(attempt) {
         setTimeout(function() { if (taskRecActive && taskRecObj === myObj) taskSafeStart((attempt || 0) + 1); }, wait);
     }
 }
-function startRecording() {
+function startRecording(engine) {
     if (!isSpeechSupported()) {
         showToast('مرورگر شما از تبدیل صوت به متن پشتیبانی نمی‌کند. لطفاً از Chrome یا Edge استفاده کنید.');
         return;
     }
-    // 🔧 v289.149: موتور محلی TinyASR اولویت دارد و آفلاین کار می‌کند؛ فقط اگر موتور محلی پشتیبانی نشود
-    // رفتار قدیمی «آفلاین = تایپ دستی» اجرا می‌شود.
-    const locOk = (typeof locSttSupported === 'function' && locSttSupported());
+    // 🔧 v289.150: اول از کاربر می‌پرسیم «گوگل یا موتور محلی؟» — پیش‌فرض گوگل (آنلاین و آفلاین)؛
+    // موتور محلی فقط اگر خود کاربر انتخاب کند. اگر مرورگر موتور محلی را پشتیبانی نکند مستقیماً گوگل.
+    if (!engine) {
+        if (typeof sttEngineAsk !== 'function' || typeof sttEngineLocalAvailable !== 'function' || !sttEngineLocalAvailable()) {
+            startRecording('google');
+            return;
+        }
+        sttEngineAsk().then(function (choice) {
+            if (!choice) return;               // انصراف یا بسته‌شدن پرسش با Back
+            if (isRecording) return;           // در این فاصله ضبط دیگری شروع شده
+            startRecording(choice);
+        });
+        return;
+    }
+    // 🔧 v289.149/150: موتور محلی فقط وقتی «انتخاب کاربر» local باشد؛ در غیر این صورت مسیر Web Speech (گوگل).
+    const locOk = (engine === 'local') && (typeof locSttSupported === 'function' && locSttSupported());
     if (!navigator.onLine && !locOk) {
         document.getElementById('modalOverlay').classList.add('active');
         document.getElementById('formSection').style.display = 'block';
@@ -18558,7 +18673,7 @@ function startRecording() {
         document.getElementById('saveBtn').style.display = '';
         if (!document.getElementById('itemDeadline').value) setQuickDeadline(1);
         else updateDeadlineDisplay(document.getElementById('itemDeadline').value);
-        showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم در این مرورگر پشتیبانی نمی‌شود. متن را تایپ کنید.');
+        showToast('اینترنت قطع است و موتور گوگل بدون اینترنت کار نمی‌کند. برای ضبط آفلاین دوباره میکروفون را بزنید و «موتور محلی TinyASR» را انتخاب کنید، یا متن را تایپ کنید.');
         setTimeout(() => document.getElementById('itemText').focus(), 100);
         return;
     }
@@ -18618,7 +18733,9 @@ function startRecording() {
                 taskLocSess = null;
                 if (isRecording) { try { stopRecording(); } catch (e) {} }
                 try { showToast('⚠️ ' + msg); } catch (e) {}
-            }
+            },
+            // 🔧 v289.150: پایان تخلیهٔ صف — دنبالهٔ عددی معلق (مثلاً شمارهٔ موبایل در پایان جمله) نهایی شود
+            onDrained: function () { if (myTaskLocGen !== taskLocGen) return; try { locSttFlushNumTail(); } catch (e) {} }
         });
         if (!taskLocSess) {
             // سازگاری: اگر ساخت نشست محلی ممکن نشد و مرورگر Web Speech دارد، مسیر قبلی
@@ -20350,15 +20467,15 @@ function startAdding(prefilledDeadline, prefilledText) {
     // skip می‌کرد و مستقیم فرم تایپ می‌رفت. حالا فقط navigator.onLine (مثل
     // میک اصلی) — اگر مرورگر آنلاین بگوید، ضبط خودکار شروع می‌شود حتی اگر
     // هدر چشمک بزند. اگر واقعاً آفلاین باشد، فرم تایپ نمایش داده می‌شود.
-    // 🔧 v289.149: اگر موتور محلی TinyASR پشتیبانی شود، آفلاین هم ضبط خودکار شروع می‌شود
-    const _startLocOk = (typeof locSttSupported === 'function' && locSttSupported());
-    if (!navigator.onLine && !_startLocOk) {
+    // 🔧 v289.150: در حالت آفلاین پیش‌فرض همان گوگل می‌ماند و خودکار ضبط محلی شروع نمی‌شود؛ فرم تایپ نمایش
+    // داده می‌شود و اگر کاربر ضبط آفلاین بخواهد، خودش میکروفون را می‌زند و «موتور محلی TinyASR» را انتخاب می‌کند.
+    if (!navigator.onLine) {
         document.getElementById('formSection').style.display = 'block';
-        // 🔧 نمایش همهٔ دکمه‌ها در حالت آفلاین (میکروفون هم دیده شود — شاید آنلاین شد)
+        // 🔧 نمایش همهٔ دکمه‌ها در حالت آفلاین (میکروفون هم دیده شود — شاید آنلاین شد یا کاربر محلی را انتخاب کند)
         document.getElementById('reRecordBtn').style.display = '';
         document.getElementById('saveBtn').style.display = '';
         if (!prefilledDeadline) setQuickDeadline(1);
-        showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم پشتیبانی نمی‌شود. متن را تایپ کنید یا ضبط را امتحان کنید.');
+        showToast('اینترنت قطع است. برای ضبط آفلاین، دکمهٔ میکروفون را بزنید و «موتور محلی TinyASR» را انتخاب کنید، یا متن را تایپ کنید.');
         setTimeout(() => document.getElementById('itemText').focus(), 100);
         return;
     }
@@ -21826,7 +21943,9 @@ const _OVERLAY_ID_BY_TYPE = {
     // 🔧 v289.141: صفحهٔ دانلود ویدیو از شبکه‌های اجتماعی
     socialDownloader: 'socialDownloaderOverlay',
     // 🔧 v289.142: صفحهٔ ضبط جلسه و پیاده‌سازی متن
-    meetingRecorder: 'meetingRecorderOverlay'
+    meetingRecorder: 'meetingRecorderOverlay',
+    // 🔧 v289.150: پرسش موتور تشخیص صوت (گوگل/محلی)
+    sttEngine: 'sttEngineOverlay'
 };
 const _CLOSE_FN_BY_TYPE = {
     calendar: 'closeCalendar', contacts: 'closeContacts', notes: 'closeNotes', hamburger: 'closeHamburgerMenu',
@@ -21850,7 +21969,7 @@ const _CLOSE_FN_BY_TYPE = {
     accSearchResults: 'closeAccSearchResults', accReport: 'closeAccReport', accReportResults: 'closeAccReportResults',
     accSearchPersonPicker: 'accCloseSearchPersonPicker', accPersonPicker: 'accClosePersonPicker',
     accDatePicker: 'accCloseDatePicker', accGroupPicker: 'accCloseGroupPicker', accSubgroupPicker: 'accCloseSubgroupPicker',
-    accDocForm: 'closeAccDocForm', accRecordForm: 'accCloseRecordForm'
+    accDocForm: 'closeAccDocForm', accRecordForm: 'accCloseRecordForm', sttEngine: 'sttEngineCancel'
 };
 // شمارندهٔ ایمنی برای رد شدن خودکار از markerهای کهنهٔ تاریخچه (ضد حلقهٔ بی‌پایان)
 let _navStaleSkips = 0;
@@ -22138,6 +22257,7 @@ function closeModalByType(type) {
         'socialDownloader': 'socialDownloaderOverlay',
         // 🔧 v289.142: صفحهٔ ضبط جلسه و پیاده‌سازی متن — Back موبایل آن را می‌بندد و ضبط را ذخیره می‌کند
         'meetingRecorder': 'meetingRecorderOverlay',
+        'sttEngine': 'sttEngineOverlay',
         'notes': 'notesOverlay',
         'contactPicker': 'contactPickerOverlay',
         'contactActionMenu': 'contactActionMenuOverlay',
@@ -22179,6 +22299,10 @@ function closeModalByType(type) {
         if (typeof meetingOnForceClose === 'function') {
             try { meetingOnForceClose(); } catch(e) {}
         }
+    }
+    if (type === 'sttEngine') {
+        // 🔧 v289.150: بستن پرسش موتور (Back/انصراف/باز شدن صفحهٔ دیگر) = لغو شروع ضبط
+        try { if (typeof _sttEngineCancelPending === 'function') _sttEngineCancelPending(); } catch(e) {}
     }
     if (overlayId) {
         const el = document.getElementById(overlayId);
@@ -43079,14 +43203,27 @@ function accDocSafeStart(attempt) {
         setTimeout(function() { if (accDocRecActive && accDocRecObj === myObj) accDocSafeStart((attempt || 0) + 1); }, wait);
     }
 }
-function accDocStartRec() {
+function accDocStartRec(engine) {
     if (!isSpeechSupported()) {
         showToast('مرورگر شما از تبدیل صوت به متن پشتیبانی نمی‌کند. لطفاً از Chrome یا Edge استفاده کنید.');
         return;
     }
-    const locOk = (typeof locSttSupported === 'function' && locSttSupported());
+    // 🔧 v289.150: پرسش موتور — پیش‌فرض گوگل (آنلاین/آفلاین)؛ محلی فقط با انتخاب خود کاربر
+    if (!engine) {
+        if (typeof sttEngineAsk !== 'function' || typeof sttEngineLocalAvailable !== 'function' || !sttEngineLocalAvailable()) {
+            accDocStartRec('google');
+            return;
+        }
+        sttEngineAsk().then(function (choice) {
+            if (!choice) return;
+            if (accDocRecActive) return;
+            accDocStartRec(choice);
+        });
+        return;
+    }
+    const locOk = (engine === 'local') && (typeof locSttSupported === 'function' && locSttSupported());
     if (!navigator.onLine && !locOk) {
-        showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم پشتیبانی نمی‌شود — شرح سند را تایپ کنید');
+        showToast('اینترنت قطع است و موتور گوگل بدون اینترنت کار نمی‌کند. برای ضبط آفلاین دوباره میکروفون را بزنید و «موتور محلی TinyASR» را انتخاب کنید، یا شرح سند را تایپ کنید.');
         return;
     }
     // 🔧 v244 (الزام کاربر: «هیچوقت جملات قبل را پاک نکند»): seed از متن
@@ -43123,7 +43260,8 @@ function accDocStartRec() {
                 accDocLocSess = null;
                 if (accDocRecActive) { try { accDocStopRec(); } catch (e) {} }
                 try { showToast('⚠️ ' + msg); } catch (e) {}
-            }
+            },
+            onDrained: function () { if (myAccDocLocGen !== accDocLocGen) return; try { locSttFlushNumTail(); } catch (e) {} }
         });
         if (!accDocLocSess) {
             accDocRecObj = buildAccDocSR();
@@ -43308,14 +43446,27 @@ function accRecSafeStart(attempt) {
         setTimeout(function() { if (accRecRecActive && accRecRecObj === myObj) accRecSafeStart((attempt || 0) + 1); }, wait);
     }
 }
-function accRecStartRec() {
+function accRecStartRec(engine) {
     if (!isSpeechSupported()) {
         showToast('مرورگر شما از تبدیل صوت به متن پشتیبانی نمی‌کند. لطفاً از Chrome یا Edge استفاده کنید.');
         return;
     }
-    const locOk = (typeof locSttSupported === 'function' && locSttSupported());
+    // 🔧 v289.150: پرسش موتور — پیش‌فرض گوگل (آنلاین/آفلاین)؛ محلی فقط با انتخاب خود کاربر
+    if (!engine) {
+        if (typeof sttEngineAsk !== 'function' || typeof sttEngineLocalAvailable !== 'function' || !sttEngineLocalAvailable()) {
+            accRecStartRec('google');
+            return;
+        }
+        sttEngineAsk().then(function (choice) {
+            if (!choice) return;
+            if (accRecRecActive) return;
+            accRecStartRec(choice);
+        });
+        return;
+    }
+    const locOk = (engine === 'local') && (typeof locSttSupported === 'function' && locSttSupported());
     if (!navigator.onLine && !locOk) {
-        showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم پشتیبانی نمی‌شود — متن رکورد را تایپ کنید');
+        showToast('اینترنت قطع است و موتور گوگل بدون اینترنت کار نمی‌کند. برای ضبط آفلاین دوباره میکروفون را بزنید و «موتور محلی TinyASR» را انتخاب کنید، یا متن رکورد را تایپ کنید.');
         return;
     }
     accRecRecAccum = document.getElementById('accRecText').value || '';
@@ -43350,7 +43501,8 @@ function accRecStartRec() {
                 accRecLocSess = null;
                 if (accRecRecActive) { try { accRecStopRec(); } catch (e) {} }
                 try { showToast('⚠️ ' + msg); } catch (e) {}
-            }
+            },
+            onDrained: function () { if (myAccRecLocGen !== accRecLocGen) return; try { locSttFlushNumTail(); } catch (e) {} }
         });
         if (!accRecLocSess) {
             accRecRecObj = buildAccRecSR();
@@ -52803,6 +52955,7 @@ let _notesLocStopping = false;  // در حال پردازش باقی‌ماند�
 let _notesLocStopToken = null;
 let _notesLocDrainSess = null;  // 🔧 v289.149: نشست محلی در حال تخلیهٔ صف پس از توقف
 let _notesLocGen = 0;           // 🔧 v289.149: نسل نشست محلی یادداشت (جلوگیری از درج نتیجهٔ کهنه)
+let _notesLocPend = '';         // 🔧 v289.150: دنبالهٔ عددی ناتمام یادداشت (ادغام با قطعهٔ بعدی موتور محلی)
 let _notesTargetGroup = null;  // 🔧 گروه فعلی یادداشت (null = یادداشت عمومی)
 
 // 🔧 ساخت کلید localStorage برای یک گروه خاص
@@ -53260,6 +53413,22 @@ document.addEventListener('selectionchange', function() {
     }
 });
 
+// 🔧 v289.150: تغذیهٔ قطعهٔ نهایی موتور محلی در یادداشت — دنبالهٔ عددی ناتمام (مثل شمارهٔ موبایل یا مبلغ) نگه داشته
+// می‌شود و با قطعهٔ بعدی یک‌بار تبدیل می‌شود تا عدد/مبلغ در مرز قطعه‌ها نصف نشود.
+function _notesLocFeedLocal(rawText) {
+    const raw = String(rawText || '').trim();
+    if (!raw) return;
+    const combined = _notesLocPend ? locSttNumMerge(_notesLocPend, raw) : raw;
+    const parts = locSttNumSplitTail(combined);
+    _notesLocPend = parts.tail || '';
+    if (parts.safe) _notesCommitInterim(parts.safe);
+}
+function _notesLocFlushPend() {
+    if (!_notesLocPend) return;
+    const p = _notesLocPend;
+    _notesLocPend = '';
+    try { _notesCommitInterim(p); } catch (e) {}
+}
 // 🔧 v289.149: بستن همگام یادداشت با موتور محلی — شیر میکروفون/صف لغو، interim معلق نهایی،
 // و نسل نشست باطل می‌شود تا هیچ onFinal دیرهنگامی پس از بستن/تعویض گروه چیزی درج نکند.
 function _notesLocAbortForClose() {
@@ -53274,6 +53443,7 @@ function _notesLocAbortForClose() {
         _notesRecording = false;
         const b = document.getElementById('notesMicBtn');
         if (b) { b.classList.remove('recording'); b.title = 'ضبط صوت'; }
+        try { _notesLocFlushPend(); } catch (e) {}   // 🔧 v289.150: دنبالهٔ عددی معلق در گروه قبلی ذخیره شود
         _notesCommitPendingInterim();
     }
     return had;
@@ -53286,6 +53456,7 @@ function _notesLocFinishStop() {
     // 🔧 v234: متن در حین ضبط به‌صورت زنده در محتوا نوشته شده (مثل تیتر
     // اسناد حسابداری). در اینجا فقط کارهای پایانی را انجام می‌دهیم:
     // interim معلق نهایی می‌شود، persist نهایی، ریست لنگر، بازگردانی اسکرول، و Toast.
+    try { _notesLocFlushPend(); } catch (e) {}   // 🔧 v289.150: دنبالهٔ عددی معلق (پایان جمله) نهایی شود
     _notesCommitPendingInterim();   // M (v260): حرفِ ناتمامِ interim از دست نرود
     var content = document.getElementById('notesContent');
     var notesBody = document.querySelector('.notes-body');
@@ -53305,7 +53476,7 @@ function _notesLocFinishStop() {
     if (notesBody) notesBody.scrollTop = savedScroll;
 }
 
-function toggleNotesRecording() {
+function toggleNotesRecording(engine) {
     if (_notesRecording) {
         // 🔧 توقف ضبط — کل متن جمع‌آوری‌شده را بنویس
         _notesRecording = false;
@@ -53340,13 +53511,27 @@ function toggleNotesRecording() {
         showToast('مرورگر از تشخیص صوت پشتیبانی نمی‌کند');
         return;
     }
-    const locOk = (typeof locSttSupported === 'function' && locSttSupported());
+    // 🔧 v289.150: پرسش موتور — پیش‌فرض گوگل (آنلاین/آفلاین)؛ محلی فقط با انتخاب خود کاربر
+    if (!engine) {
+        if (typeof sttEngineAsk !== 'function' || typeof sttEngineLocalAvailable !== 'function' || !sttEngineLocalAvailable()) {
+            toggleNotesRecording('google');
+            return;
+        }
+        sttEngineAsk().then(function (choice) {
+            if (!choice) return;
+            if (_notesRecording) return;
+            toggleNotesRecording(choice);
+        });
+        return;
+    }
+    const locOk = (engine === 'local') && (typeof locSttSupported === 'function' && locSttSupported());
     if (!navigator.onLine && !locOk) {
-        showToast('اینترنت در دسترس نیست و موتور محلی TinyASR هم پشتیبانی نمی‌شود. ضبط کار نمی‌کند.');
+        showToast('اینترنت قطع است و موتور گوگل بدون اینترنت کار نمی‌کند. برای ضبط آفلاین دوباره میکروفون را بزنید و «موتور محلی TinyASR» را انتخاب کنید.');
         return;
     }
     // 🔧 v289.149: اگر توقف محلی قبلی هنوز در حال اتمام بود، همان را نهایی کن تا لنگر جدید سالم شروع شود
     if (_notesLocStopping) { _notesLocFinishStop(); }
+    _notesLocPend = '';   // 🔧 v289.150: دنبالهٔ عددی معلق از ضبط قبلی پاک شود
     const myNotesLocGen = ++_notesLocGen;
     // 🔧 v180: فریز کردن موقعیت کرسر برای درج در پایان ضبط
     // اگر کرسر در محتواست، یک کپی از آن می‌گیریم تا در پایان ضبط استفاده کنیم.
@@ -53376,7 +53561,7 @@ function toggleNotesRecording() {
             onFinal: function (text) {
                 if (myNotesLocGen !== _notesLocGen) return;
                 if (_notesRecording || _notesLocStopping) {
-                    _notesCommitInterim(text);
+                    _notesLocFeedLocal(text);   // 🔧 v289.150: ادغام دنبالهٔ عددی ناتمام با قطعهٔ تازه
                     _notesPersistFlush(true);
                 } else {
                     _notesAccumulatedText += text + ' ';
@@ -53389,6 +53574,7 @@ function toggleNotesRecording() {
                 _notesRecording = false;
                 const b = document.getElementById('notesMicBtn');
                 if (b) { b.classList.remove('recording'); b.title = 'ضبط صوت'; }
+                try { _notesLocFlushPend(); } catch (e) {}   // 🔧 v289.150: دنبالهٔ عددی معلق ذخیره شود
                 if (wasStopping) {
                     try { _notesLocFinishStop(); } catch (e) {}
                 } else if (_notesAccumulatedText.trim()) {
@@ -55975,6 +56161,15 @@ async function mtgStartRecording() {
         return;
     }
     const epoch = _mtgFormEpoch;
+    // 🔧 v289.150: پرسش موتور تشخیص صوت — پیش‌فرض گوگل (آنلاین/آفلاین)؛ موتور محلی فقط با انتخاب خود کاربر.
+    // اگر مرورگر موتور محلی را پشتیبانی نکند یا تیک تبدیل متن خاموش باشد، پرسشی پرسیده نمی‌شود و همان گوگل می‌ماند.
+    const sttWanted = !!(mtgEl('mtgSttToggle') && mtgEl('mtgSttToggle').checked);
+    let sttEngine = 'google';
+    if (sttWanted && typeof sttEngineAsk === 'function' && typeof sttEngineLocalAvailable === 'function' && sttEngineLocalAvailable()) {
+        try { sttEngine = await sttEngineAsk(); } catch (e) { sttEngine = null; }
+        if (!sttEngine) return;   // انصراف کاربر
+        if (_mtgRecState !== 'idle' || epoch !== _mtgFormEpoch) return;
+    }
     _mtgStartingCancel = false;
     _mtgRecState = 'starting';
     mtgUpdateButtons('starting');
@@ -55984,7 +56179,7 @@ async function mtgStartRecording() {
     _mtgSR.captureFails = 0; _mtgSR.trackMode = ''; _mtgSR.noTrackArg = false; _mtgSR.engine = '';
     _mtgLocal = null;
     mtgSRNote('', '');
-    const sttWanted = !!(mtgEl('mtgSttToggle') && mtgEl('mtgSttToggle').checked);
+    // sttWanted بالاتر (قبل از پرسش موتور) تعریف شد
     const gainVal = parseFloat((mtgEl('mtgGainSelect') && mtgEl('mtgGainSelect').value) || '2') || 2;
     let rawStream = null;
     try {
@@ -56118,7 +56313,7 @@ async function mtgStartRecording() {
     mtgRequestPersist();
     mtgWakeRequest();
     mtgSetStatus('🔴 در حال ضبط پیوسته… صدا و متن ذخیره می‌شوند. ضبط را متوقف نکنید تا جلسه کامل ثبت شود.', 'rec');
-    if (sttWanted) mtgSRStart();
+    if (sttWanted) mtgSRStart(sttEngine);
     else {
         _mtgSR.enabledThisRun = false;
         _mtgSR.lastFail = '';
@@ -57350,6 +57545,104 @@ function mtgLocalDrain(maxMs) {
 // ════════════════════════════════════════════════════════════════════
 let _locSttSess = null;
 let _locSttSeqGlobal = 0;
+// ════════════════════════════════════════════════════════════════════
+// 🔧 v289.150: پرسش «موتور گوگل یا موتور محلی TinyASR؟» — پیش‌فرض همیشه گوگل (آنلاین و آفلاین)؛
+// موتور محلی فقط وقتی انتخاب می‌شود که خود کاربر آن را بخواهد. آفلاین، گوگل همان پیش‌فرض می‌ماند و پیام
+// به کاربر می‌گوید برای کار آفلاین خودش «موتور محلی TinyASR» را انتخاب کند. اگر مرورگر موتور محلی را
+// پشتیبانی نکند اصلاً پرسیده نمی‌شود و همان مسیر قبلی Web Speech اجرا می‌شود.
+// ════════════════════════════════════════════════════════════════════
+let _sttEngineResolve = null;
+let _locSttNumPend = '';          // 🔧 v289.150: دنبالهٔ عددی ناتمام قطعهٔ قبلی موتور محلی (ادغام با قطعهٔ بعدی)
+let _locSttNumField = '';         // فیلدی که _locSttNumPend به آن تعلق دارد
+let _locSttNumLastO = null;        // آخرین توصیف‌گر فیلد برای نهایی‌کردن دنبالهٔ معلق در پایان تخلیهٔ صف
+function sttEngineLocalAvailable() {
+    try { return typeof locSttSupported === 'function' && locSttSupported(); } catch (e) { return false; }
+}
+function _sttEngineTakePending() { const r = _sttEngineResolve; _sttEngineResolve = null; return r; }
+function _sttEngineCancelPending() { const r = _sttEngineTakePending(); if (r) { try { r(null); } catch (e) {} } }
+function sttEngineAsk() {
+    return new Promise(function (resolve) {
+        if (!sttEngineLocalAvailable()) { resolve('google'); return; }
+        if (_sttEngineResolve) { resolve(null); return; }
+        const ov = document.getElementById('sttEngineOverlay');
+        if (!ov) { resolve('google'); return; }
+        const online = (navigator.onLine !== false);
+        const msg = document.getElementById('sttEngineMsg');
+        const hint = document.getElementById('sttEngineHint');
+        const gb = document.getElementById('sttEngineGoogleBtn');
+        const lb = document.getElementById('sttEngineLocalBtn');
+        if (msg) msg.textContent = online
+            ? 'اینترنت وصل است. کدام موتور برای تبدیل صوت به متن استفاده شود؟ پیش‌فرض «گوگل (آنلاین)» است؛ اگر موتور محلی TinyASR (آفلاین) می‌خواهید، خودتان آن را انتخاب کنید.'
+            : 'اینترنت قطع است. موتور گوگل بدون اینترنت کار نمی‌کند؛ طبق انتخاب شما همان گوگل می‌ماند. برای تشخیص صوت آفلاین، خودتان «موتور محلی TinyASR (آفلاین)» را انتخاب کنید.';
+        if (hint) hint.textContent = online
+            ? 'گوگل به اینترنت نیاز دارد و معمولاً اعداد و مبالغ را دقیق‌تر می‌نویسد؛ موتور محلی بدون اینترنت کار می‌کند.'
+            : 'اگر «گوگل» را انتخاب کنید، بدون اینترنت متن را خودتان تایپ کنید یا دوباره میکروفون را بزنید و «موتور محلی TinyASR» را انتخاب کنید.';
+        if (gb) gb.textContent = online ? '🌐 گوگل (آنلاین) — پیش‌فرض' : '🌐 گوگل (نیازمند اینترنت — همان قبلی)';
+        if (lb) lb.textContent = '💻 موتور محلی TinyASR (آفلاین)';
+        _sttEngineResolve = resolve;
+        ov.classList.add('active');
+        try { bringToFront(ov); } catch (e) {}
+        try { navPush({ view: 'modal', type: 'sttEngine' }); } catch (e) {}
+        try { trackModalOpen('sttEngine'); } catch (e) {}
+        setTimeout(function () { try { if (gb) gb.focus(); } catch (e) {} }, 40);
+    });
+}
+function sttEngineChoose(choice) {
+    const r = _sttEngineTakePending();
+    const ov = document.getElementById('sttEngineOverlay');
+    const wasOpen = !!(ov && ov.classList.contains('active'));
+    if (wasOpen) {
+        try { closeModalByType('sttEngine'); } catch (e) { try { ov.classList.remove('active'); } catch (e2) {} }
+        if (!_silentNavClose) { try { navBack(); } catch (e) {} }
+    }
+    if (r) {
+        const normalized = (choice === 'local') ? 'local' : ((choice === 'google') ? 'google' : null);
+        try { r(normalized); } catch (e) {}
+    }
+}
+function sttEngineCancel() { sttEngineChoose(null); }
+// ادغام دنبالهٔ عددی معلق با قطعهٔ تازه (بدون تکرار «و» اگر قطعه با «و» شروع شود)
+function locSttNumMerge(pend, raw) {
+    let a = String(pend || '').trim(), b = String(raw || '').trim();
+    if (!a) return b;
+    if (!b) return a;
+    if (/(^|\s)و$/.test(a) && /^و(\s|$)/.test(b)) b = b.replace(/^و\s*/, '');
+    return a + ' ' + b;
+}
+// 🔧 v289.150: جدا کردن «دنبالهٔ عددی ناتمام» از انتهای هر قطعه (اعداد، کلمات عددی، «و» و واحد پول)
+// خروجی { safe, tail }: safe متن قطعی برای تبدیل؛ tail دنباله‌ای که باید با قطعهٔ بعدی ادغام شود.
+function locSttNumSplitTail(text) {
+    const raw = String(text || '').trim();
+    if (!raw) return { safe: '', tail: '' };
+    const toks = raw.split(/\s+/);
+    function kind(tok) {
+        let w = String(tok || '').replace(/[\u200c\u200d]/g, '').replace(/^[.,،؛:!؟()«»"']+|[.,،؛:!؟()«»"']+$/g, '').replace(/تا$/, '');
+        if (!w) return '';
+        if (w === 'و' || w === 'وا' || w === 'وَ') return 'conn';
+        if (CURRENCY_WORDS.indexOf(w) >= 0) return 'cur';
+        if (PERSIAN_NUM_WORDS[w] !== undefined) return 'num';
+        if (/^[0-9۰-۹][0-9۰-۹٬,٫.\/]*$/.test(w)) return 'num';
+        if (w === 'صف') return 'num';   // 🔧 v289.150: احتمال «صفر» شنیده‌شده به‌جای «صف» در شروع شمارهٔ موبایل
+        return '';
+    }
+    let i = toks.length - 1;
+    let sawNum = false;
+    while (i >= 0) {
+        const k = kind(toks[i]);
+        if (!k) break;
+        if (k === 'num') sawNum = true;
+        i--;
+    }
+    if (!sawNum) return { safe: raw, tail: '' };
+    let cut = i + 1;
+    // توکن‌های ابتدای دنباله که «و» یا واحد پول‌اند به متن قطعی برمی‌گردند (دنباله باید با عدد شروع شود)
+    while (cut < toks.length && (kind(toks[cut]) === 'conn' || kind(toks[cut]) === 'cur')) cut++;
+    if (cut >= toks.length) return { safe: raw, tail: '' };
+    let hasNum = false;
+    for (let j = cut; j < toks.length; j++) { if (kind(toks[j]) === 'num') { hasNum = true; break; } }
+    if (!hasNum) return { safe: raw, tail: '' };
+    return { safe: toks.slice(0, cut).join(' '), tail: toks.slice(cut).join(' ') };
+}
 function locSttSupported() {
     try {
         return mtgLocalSupported() && !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -57383,6 +57676,7 @@ function locSttStart(opts) {
     // شناسهٔ اجرای یکتا بین نشست‌ها تا نتیجهٔ دیرهنگام نشست قبلی با نشست جدید قاطی نشود
     L.seq = ++_locSttSeqGlobal * 1000;
     _locSttSess = L;
+    try { _locSttNumPend = ''; _locSttNumField = ''; _locSttNumLastO = null; } catch (e) {}   // 🔧 v289.150: دنبالهٔ عددی نشست قبلی پاک شود
     L.onWorker = function (m) { locSttOnWorker(L, m); };
     let W;
     try { W = mtgSttWorkerEnsure(model); }
@@ -57548,19 +57842,25 @@ function locSttOnPcm(L, f32, rate) {
 function locSttTryCut(L, force) {
     if (!L || !L.bufLen) return;
     const MIN = Math.floor(16000 * 3.6), MAX = Math.floor(16000 * 6.5), WIN = 960;
+    // 🔧 v289.150: بین ۶٫۵ تا ۱۴ ثانیه فقط در سکوت واقعی (RMS<0.004) بریده می‌شود تا کلمه/عدد/مبلغ در وسط
+    // بریده نشود (قبلاً «۲ میلیون و ۵۰۰ هزار» به «۵۰۰۰۰.» و «هزار» تقسیم می‌شد و مبلغ اشتباه می‌شد)؛
+    // فقط اگر تا ۱۴ ثانیه سکوت واقعی نیامد، برش اجباری ۶٫۵ ثانیه‌ای انجام می‌شود.
+    const HARD = Math.floor(16000 * 14);
     let cut = 0;
     if (force) {
         cut = L.bufLen;
     } else if (L.bufLen < MIN) {
         return;
     } else if (L.bufLen >= MAX) {
-        let bestPos = MAX, bestRms = Infinity;
-        const lim = Math.min(L.bufLen, MAX + 16000);
-        for (let p = MIN; p + WIN <= lim; p += 480) {
+        // جست‌وجوی بهترین سکوت از MIN تا انتهای بافر فعلی
+        let bestPos = 0, bestRms = Infinity;
+        for (let p = MIN; p + WIN <= L.bufLen; p += 480) {
             const rr = mtgRms(L.buf, p, WIN);
             if (rr < bestRms) { bestRms = rr; bestPos = p + (WIN >> 1); }
         }
-        cut = (bestRms < 0.012) ? bestPos : MAX;
+        if (bestRms < 0.004 && bestPos > 0) cut = bestPos;
+        else if (L.bufLen >= HARD) cut = MAX;
+        else return;
     } else {
         const s = L.bufLen - WIN;
         if (s >= MIN && mtgRms(L.buf, s, WIN) < 0.004) cut = L.bufLen - (WIN >> 1);
@@ -57621,6 +57921,8 @@ function locSttFinishDrain(L) {
     if (_mtgSttW.currentL === L) _mtgSttW.currentL = null;
     L.worker = null;
     if (_locSttSess === L) _locSttSess = null;
+    // 🔧 v289.150: پایان تخلیهٔ صف — دنبالهٔ عددی معلق (شمارهٔ موبایل/مبلغ در پایان جمله) نهایی و درج شود
+    if (L.opts && typeof L.opts.onDrained === 'function') { try { L.opts.onDrained(); } catch (e) {} }
     const r = L.drainResolve; L.drainResolve = null;
     if (r) r();
 }
@@ -57782,22 +58084,61 @@ function locSttWatchdog(L) {
     }
 }
 // افزودن یک عبارت نهایی موتور محلی به فیلد منبع (تسک/شرح سند/متن رکورد) با حفظ تایپ دستی کاربر و تبدیل اعداد
+// 🔧 v289.150: افزودن یک قطعهٔ نهایی موتور محلی به فیلد — با حفظ دنبالهٔ عددی ناتمام تا قطعهٔ بعدی و
+// ادغام آن‌ها (رفع «۲٬۰۰۰٬۰۰۰ و ۵۰۰٬۰۰۰ تومان» یا «۰۹۱۲۳ ۴۵۶۷۸۹» در برش بین دو قطعه).
+// تایپ دستی کاربر مثل قبل محفوظ است: اگر فیلد با آخرین نوشتهٔ موتور فرق کند، متن کاربر مبنای ادامه می‌شود.
 function locSttAppendField(o, rawText) {
     try {
-        const txt = addNumericAfterWords(String(rawText || '').trim()).trim();
-        if (!txt) return;
+        const raw = String(rawText || '').trim();
+        if (!raw) return;
         const el = document.getElementById(o.fieldId);
         if (!el) return;
+        if (_locSttNumField !== o.fieldId) { _locSttNumField = o.fieldId; _locSttNumPend = ''; }
+        _locSttNumLastO = o;
+        let base = o.getAccum() || '';
         if (o.getLastWritten() !== null && el.value !== o.getLastWritten()) {
-            o.setAccum(el.value);
+            base = el.value;              // کاربر خودش تایپ/ویرایش کرده؛ متن او قطعی است
+            _locSttNumPend = '';          // پیش‌نمایش قبلی داخل متن کاربر قطعی شد
+            o.setAccum(base);
         }
-        let accum = o.getAccum() || '';
-        if (accum && !/[\s\n]$/.test(accum)) accum += ' ';
-        accum += txt + ' ';
-        o.setAccum(accum);
-        const nw = accum.trim();
-        o.setLastWritten(nw);
-        el.value = nw;
+        const combined = _locSttNumPend ? locSttNumMerge(_locSttNumPend, raw) : raw;
+        const parts = locSttNumSplitTail(combined);
+        _locSttNumPend = parts.tail || '';
+        let newBase = base;
+        if (parts.safe) {
+            const txt = addNumericAfterWords(parts.safe).trim();
+            if (txt) {
+                if (newBase && !/[\s\n]$/.test(newBase)) newBase += ' ';
+                newBase += txt + ' ';
+            }
+        }
+        const tailConv = _locSttNumPend ? addNumericAfterWords(_locSttNumPend).trim() : '';
+        let shown = newBase;
+        if (tailConv) { if (shown && !/[\s\n]$/.test(shown)) shown += ' '; shown += tailConv; }
+        shown = shown.trim();
+        o.setAccum(newBase);
+        o.setLastWritten(shown);
+        el.value = shown;
+        try { el.scrollTop = el.scrollHeight; } catch (e) {}
+    } catch (e) {}
+}
+// 🔧 v289.150: نهایی‌کردن دنبالهٔ عددی معلق پس از پایان تخلیهٔ صف (یا توقف/خطا)
+function locSttFlushNumTail(o) {
+    try {
+        o = o || _locSttNumLastO;
+        if (!o || _locSttNumField !== o.fieldId) return;
+        if (!_locSttNumPend) return;
+        const el = document.getElementById(o.fieldId);
+        if (!el) { _locSttNumPend = ''; return; }
+        if (o.getLastWritten() !== null && el.value !== o.getLastWritten()) { o.setAccum(el.value); _locSttNumPend = ''; return; }
+        let base = o.getAccum() || '';
+        const tailConv = addNumericAfterWords(_locSttNumPend).trim();
+        _locSttNumPend = '';
+        if (tailConv) { if (base && !/[\s\n]$/.test(base)) base += ' '; base += tailConv + ' '; }
+        const shown = base.trim();
+        o.setAccum(shown);
+        o.setLastWritten(shown);
+        el.value = shown;
         try { el.scrollTop = el.scrollHeight; } catch (e) {}
     } catch (e) {}
 }
@@ -57826,7 +58167,7 @@ function mtgSRTrack() {
     } catch (e) {}
     return null;
 }
-function mtgSRStart() {
+function mtgSRStart(engine) {
     if (_mtgSR.active) return;
     _mtgSR.enabledThisRun = true;
     _mtgSR.lastFail = '';
@@ -57837,9 +58178,9 @@ function mtgSRStart() {
     _mtgSR.cycles = 0;
     _mtgSR.noTrackArg = false;
     _mtgSR.engine = '';
-    // 🔧 v289.144/147: مسیر اصلی = موتور محلی TinyASR داخل مرورگر (بدون اینترنت)؛
-    //   Web Speech فقط وقتی که مرورگر WebAudio/Worker/WASM/DecompressionStream نداشته باشد یا موتور محلی خطا دهد.
-    if (mtgLocalSupported()) {
+    // 🔧 v289.150: موتور انتخابی کاربر — پیش‌فرض گوگل (Web Speech)؛ موتور محلی TinyASR فقط وقتی خود کاربر
+    // آن را انتخاب کرده باشد (engine === 'local'). اگر مرورگر محلی را پشتیبانی نکند، همان Web Speech اجرا می‌شود.
+    if (engine === 'local' && mtgLocalSupported()) {
         _mtgSR.active = true;
         _mtgSR.fatal = false;
         _mtgSR.interim = '';
